@@ -178,7 +178,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
 
         {priorityOpen && (
           <div
-            className="absolute top-full left-0 mt-1.5 z-[100] w-36 rounded-[8px] border border-gray-200 dark:border-slate-700/80 bg-white dark:bg-[#0a192f] shadow-xl py-1 backdrop-blur-md"
+            className="dropdown-liquid-glass absolute top-full left-0 mt-1.5 z-[100] w-36 rounded-[8px] border border-gray-200 dark:border-slate-700/80 bg-white dark:bg-[#0a192f] shadow-xl py-1 backdrop-blur-md"
             role="listbox"
           >
             {priorityOptions.map((opt) => (
@@ -235,7 +235,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
 
           {statusOpen && (
             <div
-              className="absolute top-full left-0 mt-1.5 z-[100] w-44 rounded-[8px] border border-gray-200 dark:border-slate-700/80 bg-white dark:bg-[#0a192f] shadow-xl py-1 backdrop-blur-md"
+              className="dropdown-liquid-glass absolute top-full left-0 mt-1.5 z-[100] w-44 rounded-[8px] border border-gray-200 dark:border-slate-700/80 bg-white dark:bg-[#0a192f] shadow-xl py-1 backdrop-blur-md"
               role="listbox"
             >
               {statusOptions.map((opt) => {
@@ -308,7 +308,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
 
             {settingsOpen && (
               <div
-                className="absolute top-full right-0 mt-1.5 z-[100] w-48 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#0a192f] shadow-xl py-1 backdrop-blur-md"
+                className="dropdown-liquid-glass absolute top-full right-0 mt-1.5 z-[100] w-48 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#0a192f] shadow-xl py-1 backdrop-blur-md"
                 role="menu"
               >
                 {canManage && onEdit && (

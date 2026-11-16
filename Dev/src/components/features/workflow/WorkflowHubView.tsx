@@ -1196,23 +1196,22 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
               {activeInfoBox === 999 && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-0 top-[calc(100%+8px)] z-[100] w-[92vw] sm:w-[620px] lg:w-[680px] p-4 rounded-[10px] bg-white/98 dark:bg-[#0b1324]/98 backdrop-blur-2xl border border-gray-200/90 dark:border-slate-700/90 shadow-2xl text-xs space-y-4 max-h-[82vh] overflow-y-auto custom-scrollbar"
-                  style={{ WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' }}
+                  className="dropdown-liquid-glass fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:left-0 sm:top-[calc(100%+8px)] z-[100] w-auto sm:w-[620px] lg:w-[680px] p-4 rounded-[10px] bg-white/95 dark:bg-[#0b1324]/95 backdrop-blur-2xl border border-gray-200/90 dark:border-slate-700/90 shadow-2xl text-xs space-y-4 max-h-[82vh] overflow-y-auto custom-scrollbar"
                 >
                   {/* Header */}
-                  <div className="grid grid-cols-[1fr_auto] items-center justify-between gap-3 pb-3 border-b border-gray-200/80 dark:border-slate-800">
-                    <div className="grid grid-flow-col auto-cols-max items-center gap-2">
-                      <div className="w-6 h-6 rounded-[6px] bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-sky-400 grid place-items-center">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start sm:items-center justify-between gap-3 pb-3 border-b border-gray-200/80 dark:border-slate-800">
+                    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-w-0">
+                      <div className="w-6 h-6 rounded-[6px] bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-sky-400 grid place-items-center shrink-0">
                         <Info size={14} />
                       </div>
-                      <h2 className="text-sm font-bold text-gray-900 dark:text-white tracking-tight">
+                      <h2 className="text-sm font-bold text-gray-900 dark:text-white tracking-tight min-w-0 leading-snug">
                         {isEn ? 'Phase Mechanism Guide (Project & Campaign)' : 'Cơ chế vận hành Phase (Project & Campaign)'}
                       </h2>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveInfoBox(null)}
-                      className="p-1 rounded-[6px] text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                      className="p-1 rounded-[6px] text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer transition-colors shrink-0"
                     >
                       <X size={15} />
                     </button>
@@ -1226,21 +1225,21 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
 
                     <div className="rounded-[8px] border border-gray-200/80 dark:border-slate-800 overflow-hidden bg-gray-50/50 dark:bg-slate-900/40">
                       {/* Table Header */}
-                      <div className="grid grid-cols-[1.3fr_auto_1.3fr] items-center gap-2 px-3 py-2 bg-gray-100/70 dark:bg-slate-800/80 text-[11px] font-bold text-gray-700 dark:text-slate-300 border-b border-gray-200/80 dark:border-slate-800">
+                      <div className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1.2fr)] items-center gap-2 px-3 py-2 bg-gray-100/70 dark:bg-slate-800/80 text-[11px] font-bold text-gray-700 dark:text-slate-300 border-b border-gray-200/80 dark:border-slate-800">
                         <div>{isEn ? 'Condition' : 'Điều kiện'}</div>
-                        <div className="text-center w-28">{isEn ? 'Need Phase?' : 'Có cần Phase?'}</div>
+                        <div className="text-center w-24 sm:w-28">{isEn ? 'Need Phase?' : 'Có cần Phase?'}</div>
                         <div>{isEn ? 'Reason' : 'Lý do'}</div>
                       </div>
 
                       {/* Table Rows */}
                       <div className="divide-y divide-gray-100 dark:divide-slate-800/80 text-[11.5px] text-gray-700 dark:text-slate-300">
                         {/* Row 1 */}
-                        <div className="grid grid-cols-[1.3fr_auto_1.3fr] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
+                        <div className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1.2fr)] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
                           <span className="font-medium text-gray-900 dark:text-slate-200">
                             {isEn ? 'Small project, 3–5 tasks' : 'Project nhỏ, 3–5 task'}
                           </span>
-                          <div className="w-28 grid place-content-center">
-                            <span className="inline-block px-2.5 py-1 rounded-[6px] text-[10.5px] font-extrabold tracking-tight shadow-xs bg-slate-200/90 dark:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600">
+                          <div className="w-24 sm:w-28 grid place-content-center">
+                            <span className="inline-block px-2 sm:px-2.5 py-1 rounded-[6px] text-[10px] sm:text-[10.5px] font-extrabold tracking-tight shadow-xs bg-slate-200/90 dark:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600">
                               {isEn ? 'Not needed' : 'Không cần'}
                             </span>
                           </div>
@@ -1250,12 +1249,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                         </div>
 
                         {/* Row 2 */}
-                        <div className="grid grid-cols-[1.3fr_auto_1.3fr] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
+                        <div className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1.2fr)] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
                           <span className="font-medium text-gray-900 dark:text-slate-200">
                             {isEn ? 'Project spans weeks/months' : 'Project kéo dài nhiều tuần/tháng'}
                           </span>
-                          <div className="w-28 grid place-content-center">
-                            <span className="inline-block px-2.5 py-1 rounded-[6px] text-[10.5px] font-extrabold tracking-tight shadow-xs bg-blue-600/15 dark:bg-blue-500/25 text-blue-700 dark:text-sky-300 border border-blue-400/70 dark:border-sky-500/50 ring-1 ring-blue-500/20">
+                          <div className="w-24 sm:w-28 grid place-content-center">
+                            <span className="inline-block px-2 sm:px-2.5 py-1 rounded-[6px] text-[10px] sm:text-[10.5px] font-extrabold tracking-tight shadow-xs bg-blue-600/15 dark:bg-blue-500/25 text-blue-700 dark:text-sky-300 border border-blue-400/70 dark:border-sky-500/50 ring-1 ring-blue-500/20">
                               {isEn ? 'Recommended' : 'Nên có'}
                             </span>
                           </div>
@@ -1265,12 +1264,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                         </div>
 
                         {/* Row 3 */}
-                        <div className="grid grid-cols-[1.3fr_auto_1.3fr] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
+                        <div className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1.2fr)] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
                           <span className="font-medium text-gray-900 dark:text-slate-200">
                             {isEn ? 'Multiple departments involved' : 'Nhiều phòng ban tham gia'}
                           </span>
-                          <div className="w-28 grid place-content-center">
-                            <span className="inline-block px-2.5 py-1 rounded-[6px] text-[10.5px] font-extrabold tracking-tight shadow-xs bg-blue-600/15 dark:bg-blue-500/25 text-blue-700 dark:text-sky-300 border border-blue-400/70 dark:border-sky-500/50 ring-1 ring-blue-500/20">
+                          <div className="w-24 sm:w-28 grid place-content-center">
+                            <span className="inline-block px-2 sm:px-2.5 py-1 rounded-[6px] text-[10px] sm:text-[10.5px] font-extrabold tracking-tight shadow-xs bg-blue-600/15 dark:bg-blue-500/25 text-blue-700 dark:text-sky-300 border border-blue-400/70 dark:border-sky-500/50 ring-1 ring-blue-500/20">
                               {isEn ? 'Recommended' : 'Nên có'}
                             </span>
                           </div>
@@ -1280,12 +1279,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                         </div>
 
                         {/* Row 4 */}
-                        <div className="grid grid-cols-[1.3fr_auto_1.3fr] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
+                        <div className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1.2fr)] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
                           <span className="font-medium text-gray-900 dark:text-slate-200">
                             {isEn ? 'Campaign with multiple waves' : 'Campaign có nhiều đợt triển khai'}
                           </span>
-                          <div className="w-28 grid place-content-center">
-                            <span className="inline-block px-2.5 py-1 rounded-[6px] text-[10.5px] font-extrabold tracking-tight shadow-xs bg-blue-600/15 dark:bg-blue-500/25 text-blue-700 dark:text-sky-300 border border-blue-400/70 dark:border-sky-500/50 ring-1 ring-blue-500/20">
+                          <div className="w-24 sm:w-28 grid place-content-center">
+                            <span className="inline-block px-2 sm:px-2.5 py-1 rounded-[6px] text-[10px] sm:text-[10.5px] font-extrabold tracking-tight shadow-xs bg-blue-600/15 dark:bg-blue-500/25 text-blue-700 dark:text-sky-300 border border-blue-400/70 dark:border-sky-500/50 ring-1 ring-blue-500/20">
                               {isEn ? 'Recommended' : 'Nên có'}
                             </span>
                           </div>
@@ -1295,12 +1294,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                         </div>
 
                         {/* Row 5 */}
-                        <div className="grid grid-cols-[1.3fr_auto_1.3fr] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
+                        <div className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1.2fr)] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
                           <span className="font-medium text-gray-900 dark:text-slate-200">
                             {isEn ? 'Short, one-time campaign' : 'Campaign ngắn, triển khai một lần'}
                           </span>
-                          <div className="w-28 grid place-content-center">
-                            <span className="inline-block px-2.5 py-1 rounded-[6px] text-[10.5px] font-extrabold tracking-tight shadow-xs bg-amber-500/15 dark:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-400/70 dark:border-amber-500/50 ring-1 ring-amber-500/20">
+                          <div className="w-24 sm:w-28 grid place-content-center">
+                            <span className="inline-block px-2 sm:px-2.5 py-1 rounded-[6px] text-[10px] sm:text-[10.5px] font-extrabold tracking-tight shadow-xs bg-amber-500/15 dark:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-400/70 dark:border-amber-500/50 ring-1 ring-amber-500/20">
                               {isEn ? 'Optional' : 'Không bắt buộc'}
                             </span>
                           </div>
@@ -1310,12 +1309,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                         </div>
 
                         {/* Row 6 */}
-                        <div className="grid grid-cols-[1.3fr_auto_1.3fr] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
+                        <div className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1.2fr)] items-center gap-2 px-3 py-2 bg-white/40 dark:bg-transparent">
                           <span className="font-medium text-gray-900 dark:text-slate-200">
                             {isEn ? 'Requires approval before proceeding' : 'Có bước phê duyệt trước khi tiếp tục'}
                           </span>
-                          <div className="w-28 grid place-content-center">
-                            <span className="inline-block px-2.5 py-1 rounded-[6px] text-[10.5px] font-extrabold tracking-tight shadow-xs bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 border border-emerald-700 dark:border-emerald-400 shadow-sm ring-2 ring-emerald-500/25">
+                          <div className="w-24 sm:w-28 grid place-content-center">
+                            <span className="inline-block px-2 sm:px-2.5 py-1 rounded-[6px] text-[10px] sm:text-[10.5px] font-extrabold tracking-tight shadow-xs bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 border border-emerald-700 dark:border-emerald-400 shadow-sm ring-2 ring-emerald-500/25">
                               {isEn ? 'Highly needed' : 'Rất cần'}
                             </span>
                           </div>

@@ -6,8 +6,9 @@ import { useWorkspaceRealtime } from './useWorkspaceRealtime';
 import toast from 'react-hot-toast';
 import {useTasks} from './useTasks';
 import {taskKey} from '../lib/taskTracking';
+import {isGlobalManager} from '../lib/roleScope';
 
-type Snapshot = { key: string; data: any; subtasks: any[]; comments: any[]; people: any[]; canManage: boolean };
+type Snapshot = { key: string; data: any; subtasks: any[]; comments: any[]; people: any[]; canManage: boolean; canAddSubtask: boolean };
 const sources = ['projects', 'campaigns', 'project_subtasks', 'campaign_subtasks', 'project_comments', 'activity_log', 'project_members', 'campaign_members'];
 
 export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: string) {
@@ -31,27 +32,38 @@ export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: stri
       const comments = kind === 'project'
         ? supabase.from('project_comments').select('*, author:author_id(name,avatar_url)').eq('project_id', id)
         : supabase.from('activity_log').select('id,user_id,metadata,new_value,created_at,author:user_id(name,avatar_url)').eq('entity_type', 'campaign').eq('entity_id', id).eq('action', 'comment');
-      const [p, rows, thread, people, permission] = await Promise.all([
+      const [p, rows, thread, people, permission, subtaskPerm] = await Promise.all([
         parent,
         readAll(supabase.from(`${kind}_subtasks`).select('*, assignee:assignee_id(name,avatar_url)').eq(`${kind}_id`, id).order('created_at').order('id')),
         readAll(comments.order('created_at').order('id')),
         readAll(supabase.from('users').select('id,name').eq('is_active', true).order('name').order('id')),
-        supabase.rpc('workflow_root', { k: kind, e: id })
+        supabase.rpc('workflow_root', { k: kind, e: id }),
+        supabase.rpc('workflow_subtask_create_allowed', { k: kind, e: id })
       ]);
       if (p.error) throw p.error;
       if (!p.data) throw new Error('Project/Campaign không tồn tại hoặc bạn không có quyền truy cập.');
       if (permission.error) throw permission.error;
       if (token !== request.current || current.current !== key) return;
-      setSnapshot({key, data:p.data, subtasks: ['deleted', 'archived'].includes((p.data.status || '').toLowerCase()) ? rows : rows.filter(row => !['deleted','archived'].includes(row.status)), people, // REQ-TOT-06 / Slide 4: Leader và Creator full toàn quyền ở Project/Campaign
-      canManage: Boolean(
+      const canManage = Boolean(
         permission.data === true ||
-        (profile?.id && (p.data.created_by === profile.id || p.data.owner_id === profile.id || p.data.primary_owner_id === profile.id)) ||
-        profile?.role === 'admin' ||
-        profile?.role === 'manager' ||
-        (profile as any)?.employment_level === 'leader' ||
-        (profile as any)?.role === 'leader'
-      ),
-        comments:thread.map(c => ({...c, user_id:kind === 'project' ? c.author_id : c.user_id, body:kind === 'project' ? c.body : c.metadata?.body || ''}))});
+        isGlobalManager(profile) ||
+        (profile?.id && (
+          p.data.created_by === profile.id ||
+          p.data.owner_id === profile.id ||
+          p.data.primary_owner_id === profile.id ||
+          (kind === 'campaign' && p.data.lead_id === profile.id)
+        ))
+      );
+      const canAddSubtask = Boolean(canManage || (!subtaskPerm.error && subtaskPerm.data === true));
+      setSnapshot({
+        key,
+        data: p.data,
+        subtasks: ['deleted', 'archived'].includes((p.data.status || '').toLowerCase()) ? rows : rows.filter(row => !['deleted','archived'].includes(row.status)),
+        people,
+        canManage,
+        canAddSubtask,
+        comments: thread.map(c => ({...c, user_id:kind === 'project' ? c.author_id : c.user_id, body:kind === 'project' ? c.body : c.metadata?.body || ''})),
+      });
       setError({key, message:''});
     } catch (failure: any) {
       if (token === request.current && current.current === key) {
@@ -88,5 +100,5 @@ export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: stri
     const task = byKey.get(taskKey(`${kind}_subtask`, row.id));
     return task ? {...row, status: task.status, quantity: task.quantity, subtask_total_quantity: task.subtask_total_quantity} : row;
   });
-  return { profile, data:visible?.data, subtasks, comments:visible?.comments || [], people:visible?.people || [], canManage:visible?.canManage || false, loading:!visible && !error, error, busy, refresh, mutate };
+  return { profile, data:visible?.data, subtasks, comments:visible?.comments || [], people:visible?.people || [], canManage:visible?.canManage || false, canAddSubtask:visible?.canAddSubtask || false, loading:!visible && !error, error, busy, refresh, mutate };
 }

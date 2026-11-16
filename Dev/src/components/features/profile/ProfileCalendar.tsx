@@ -490,13 +490,13 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
             {selectedRangeLabel}
             <ChevronDown size={14} className={`transition-transform ${rangeOpen ? 'rotate-180' : ''}`} />
           </ActionButton>
-          {rangeOpen && <FilterPopover anchorRef={rangeMenuRef} panelRef={rangePanelRef} align="right" onClose={() => setRangeOpen(false)} className="absolute right-0 top-[calc(100%+8px)] z-50 flex w-[280px] flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800 sm:w-[320px] sm:flex-row">
+          {rangeOpen && <FilterPopover anchorRef={rangeMenuRef} panelRef={rangePanelRef} align="right" onClose={() => setRangeOpen(false)} className="absolute right-0 top-[calc(100%+8px)] z-50 grid w-[280px] grid-cols-1 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800 sm:w-[320px] sm:grid-cols-[minmax(0,1fr)_8rem]">
             
             {/* Calendar Grid */}
-            <div className="p-3 sm:flex-1">
-              <div className="mb-2 flex items-center justify-between">
+            <div className="p-3 min-w-0">
+              <div className="mb-2 grid grid-cols-[auto_1fr_auto] items-center justify-between">
                 <button type="button" onClick={() => { let m = pickerMonth - 1; let y = pickerYear; if (m < 0) { m = 11; y--; }; setPickerMonth(m); setPickerYear(y); }} className="rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-slate-700"><ChevronLeft size={14}/></button>
-                <span className="text-xs font-bold text-gray-900 dark:!text-white">{lang === 'vi' ? `Tháng ${pickerMonth + 1}, ${pickerYear}` : `${new Date(pickerYear, pickerMonth, 1).toLocaleString('en-US', { month: 'long' })}, ${pickerYear}`}</span>
+                <span className="text-xs font-bold text-center text-gray-900 dark:!text-white">{lang === 'vi' ? `Tháng ${pickerMonth + 1}, ${pickerYear}` : `${new Date(pickerYear, pickerMonth, 1).toLocaleString('en-US', { month: 'long' })}, ${pickerYear}`}</span>
                 <button type="button" onClick={() => { let m = pickerMonth + 1; let y = pickerYear; if (m > 11) { m = 0; y++; }; setPickerMonth(m); setPickerYear(y); }} className="rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-slate-700"><ChevronRight size={14}/></button>
               </div>
               <div className="grid grid-cols-7 gap-1 text-center">
@@ -561,8 +561,8 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
             </div>
 
             {/* Presets */}
-            <div className="flex flex-col border-t border-gray-100 bg-gray-50 dark:border-slate-700 dark:bg-slate-900 sm:w-32 sm:border-l sm:border-t-0">
-              <div className="flex-1 p-2 space-y-1 overflow-y-auto">
+            <div className="grid grid-rows-[1fr_auto] border-t border-slate-200/70 bg-[#eef5ff]/40 dark:border-slate-700/80 dark:bg-[#0d1c33]/50 sm:border-l sm:border-t-0">
+              <div className="p-2 space-y-1 overflow-y-auto">
                 {ranges.map(option => (
                   <button key={option.id} type="button" onClick={() => selectRange(option.id)} className={`block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold ${range === option.id ? 'bg-white text-primary shadow-sm dark:bg-slate-800' : 'text-gray-600 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-slate-700'}`}>
                     {option.label}

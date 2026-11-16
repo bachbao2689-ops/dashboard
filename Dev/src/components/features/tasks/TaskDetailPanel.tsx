@@ -2,7 +2,8 @@ import {useReadEntityNotifications} from '../../../hooks/useReadEntityNotificati
 import {useTaskDetailVisibility} from '../../../hooks/useTaskDetailVisibility';
 import {useSmartDrawerOutsideClose} from '../../../hooks/useSmartDrawerOutsideClose';
 import React, { useEffect, useState, useRef } from 'react';
-import { X, Clock, User, Calendar, AlignLeft, Edit3, Save, ListTodo, Plus, Trash2, Check, ChevronDown } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { X, Clock, User, Calendar, AlignLeft, Edit3, Save, ListTodo, Plus, Trash2, Check, ChevronDown, ArrowLeft, ChevronRight } from 'lucide-react';
 import { TaskComments } from '../comments/TaskComments';
 import { supabase } from '../../../services/supabase';
 import { useAuthStore } from '../../../store/authStore';
@@ -27,6 +28,9 @@ interface TaskDetailPanelProps {
   task: any | null;
   isOpen: boolean;
   onClose: () => void;
+  onBack?: () => void;
+  onOpenParent?: (target: { kind: 'project' | 'campaign'; id: string; name?: string }) => void;
+  backLabel?: string;
   onTaskUpdated?: (task?: any) => void;
   floating?: boolean;
   embedded?: boolean;
@@ -41,8 +45,58 @@ export const TaskDetailPanel: React.FC<TaskDetailPanelProps> = (props) => {
   return <TaskDetailPanelContent {...props} task={resolved} focusChecklistItemId={(props.task as any)?.checklist_item_id || props.focusChecklistItemId} />;
 };
 
-const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, onClose, onTaskUpdated, floating = false, embedded = false, commentsFocusToken = 0, assignablePeople, focusChecklistItemId }) => {
+const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, onClose, onBack, onOpenParent, backLabel, onTaskUpdated, floating = false, embedded = false, commentsFocusToken = 0, assignablePeople, focusChecklistItemId }) => {
   const { t, lang } = useTranslation();
+  const navigate = useNavigate();
+  const projectName = task?.project?.name || (task as any)?.project_name || null;
+  const campaignName = task?.campaign?.name || (task as any)?.campaign_name || null;
+  const projectId = task?.project?.id || task?.project_id || null;
+  const campaignId = task?.campaign?.id || task?.campaign_id || null;
+  const parentKind: 'project' | 'campaign' | null = (projectName || projectId)
+    ? 'project'
+    : (campaignName || campaignId)
+    ? 'campaign'
+    : null;
+  const parentTitle = parentKind === 'project'
+    ? (projectName || (lang === 'en' ? 'Project' : 'Dự án'))
+    : parentKind === 'campaign'
+    ? (campaignName || (lang === 'en' ? 'Campaign' : 'Chiến dịch'))
+    : null;
+  const rawParentId = parentKind === 'project' ? projectId : parentKind === 'campaign' ? campaignId : null;
+  const resolvedParentId = rawParentId != null && String(rawParentId).trim() !== '' ? String(rawParentId) : null;
+
+  const openParentProjectOrCampaign = () => {
+    if (!parentKind || !resolvedParentId) return;
+    if (onOpenParent) {
+      onOpenParent({ kind: parentKind, id: resolvedParentId, name: parentTitle || undefined });
+      return;
+    }
+    navigate(
+      parentKind === 'campaign'
+        ? `/projects?campaign=${resolvedParentId}`
+        : `/projects?project=${resolvedParentId}`,
+      { state: { canGoBack: true } }
+    );
+  };
+
+  const isDirectParentBack = Boolean(!onBack && parentKind && resolvedParentId);
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+      return;
+    }
+    if (parentKind && resolvedParentId) {
+      openParentProjectOrCampaign();
+      return;
+    }
+    onClose();
+  };
+
+  const resolvedBackLabel = isDirectParentBack
+    ? lang === 'en'
+      ? `Quick view & edit ${parentKind === 'campaign' ? 'Campaign' : 'Project'}: ${parentTitle}`
+      : `Mở nhanh ${parentKind === 'campaign' ? 'Chiến dịch' : 'Dự án'}: ${parentTitle}`
+    : backLabel || (lang === 'en' ? 'Back' : 'Quay lại');
   useTaskDetailVisibility(isOpen);
   useReadEntityNotifications('task',task?.id,isOpen&&Boolean(task));
   const readOnly=useMobileReadOnly(false);
@@ -848,9 +902,47 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
         className={embedded ? 'flex flex-col h-full min-h-0 w-full bg-white dark:bg-[#0a192f]' : `dashboard-detail-drawer bg-white dark:bg-[#0a192f] shrink-0 ${isOpen ? 'w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--task-panel-width)] xl:max-w-[min(var(--task-panel-width),50vw)] shadow-drawer-task border border-blue-500/20 opacity-100 pointer-events-auto drawer-slide-in' : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'} ${floating ? 'z-[110]' : 'z-[70]'} ${!resizing ? 'transition-[width,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
       >
         {isOpen && !embedded && <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />}
-        <div className="flex justify-between items-center px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
-          <div><span className="text-xs font-semibold px-3 py-1.5 rounded-[6px] uppercase tracking-wider border border-gray-200 dark:border-slate-700">{task?.task_ref || 'TASK'}</span></div>
-          <div className="flex items-center gap-1"><button aria-label={t('common.closeTaskDetail')} onClick={onClose} className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400"><X className="w-5 h-5" /></button></div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
+          <div className="grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
+            {isDirectParentBack ? (
+              <button
+                type="button"
+                onClick={handleBack}
+                className="min-h-[44px] xl:min-h-[34px] px-2.5 rounded-[8px] border border-gray-200/80 dark:border-slate-700/80 bg-slate-50/90 hover:bg-blue-50/80 dark:bg-slate-800/70 dark:hover:bg-slate-700 text-gray-700 hover:text-[#002e6d] dark:text-slate-200 dark:hover:text-white text-xs font-semibold inline-grid grid-flow-col auto-cols-max items-center gap-1.5 transition-colors cursor-pointer"
+                title={resolvedBackLabel}
+                aria-label={resolvedBackLabel}
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span>
+                  {parentKind === 'campaign'
+                    ? (lang === 'en' ? 'Campaign' : 'Chiến dịch')
+                    : (lang === 'en' ? 'Project' : 'Dự án')}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleBack}
+                className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                title={resolvedBackLabel}
+                aria-label={resolvedBackLabel}
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+            )}
+            <span className="text-xs font-semibold px-3 py-1.5 rounded-[6px] uppercase tracking-wider border border-gray-200 dark:border-slate-700 truncate">{task?.task_ref || 'TASK'}</span>
+          </div>
+          <div className="grid grid-flow-col auto-cols-max items-center gap-1 shrink-0">
+            <button
+              type="button"
+              aria-label={t('common.closeTaskDetail')}
+              title={t('common.close')}
+              onClick={onClose}
+              className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] grid place-items-center p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
         {task && <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-6 md:px-8 space-y-7">
 <section>
@@ -1086,25 +1178,35 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{t('tasks.col.projectCampaign')}</p>
-                {task.project?.name ? (
-                  <span className="inline-block max-w-full truncate px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800">
-                    {task.project.name}
-                  </span>
-                ) : task.campaign?.name ? (
-                  <span className="inline-block max-w-full truncate px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
-                    {task.campaign.name}
-                  </span>
-                ) : (task as any).project_name ? (
-                  <span className="inline-block max-w-full truncate px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800">
-                    {(task as any).project_name}
-                  </span>
-                ) : (task as any).campaign_name ? (
-                  <span className="inline-block max-w-full truncate px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
-                    {(task as any).campaign_name}
-                  </span>
-                ) : (
-                  <b className="text-sm text-gray-400">{t('common.unlinked')}</b>
-                )}
+                {(() => {
+                  if (!parentKind || !parentTitle) {
+                    return <b className="text-sm text-gray-400">{t('common.unlinked')}</b>;
+                  }
+                  const badgeTone = parentKind === 'campaign'
+                    ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                    : 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800';
+                  const hoverTone = parentKind === 'campaign'
+                    ? 'hover:bg-amber-100/80 dark:hover:bg-amber-950/70 hover:border-amber-300 dark:hover:border-amber-700'
+                    : 'hover:bg-violet-100/80 dark:hover:bg-violet-950/70 hover:border-violet-300 dark:hover:border-violet-700';
+                  if (resolvedParentId) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={openParentProjectOrCampaign}
+                        title={parentTitle}
+                        className={`inline-grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 max-w-full px-2.5 py-1 rounded-[6px] text-xs font-semibold border transition-colors cursor-pointer text-left ${badgeTone} ${hoverTone}`}
+                      >
+                        <span className="truncate">{parentTitle}</span>
+                        <ChevronRight size={12} className="shrink-0 opacity-75" />
+                      </button>
+                    );
+                  }
+                  return (
+                    <span className={`inline-block max-w-full truncate px-2.5 py-1 rounded-[6px] text-xs font-semibold border ${badgeTone}`}>
+                      {parentTitle}
+                    </span>
+                  );
+                })()}
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{t('common.department')}</p>

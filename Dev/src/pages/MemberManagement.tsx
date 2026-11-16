@@ -119,12 +119,12 @@ export function MemberManagement() {
 
   return (
     <div className="p-1 sm:p-2 pb-12">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-2 sm:py-2.5 mb-4 shrink-0 relative z-50">
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] md:items-center justify-between gap-4 py-2 sm:py-2.5 mb-4 shrink-0 relative z-50">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">{t('members.title')}</h1>
-                  </div>
+        </div>
         
-        <div className="mobile-actions-row flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
+        <div className="mobile-actions-row grid grid-flow-col auto-cols-max items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
 
           <StatusFilterDropdown
             value={roleFilter}
@@ -167,7 +167,7 @@ export function MemberManagement() {
                 setRoleFilter('');
                 setStatusFilter('active');
               }}
-              className="h-9 px-2.5 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-500 hover:text-gray-900 dark:hover:text-white text-xs font-medium flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+              className="h-9 px-2.5 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-500 hover:text-gray-900 dark:hover:text-white text-xs font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
               title={t('projects.clearFilters')}
             >
 
@@ -179,7 +179,7 @@ export function MemberManagement() {
             <ActionButton icon={<Plus size={15} />}
               type="button"
               onClick={() => setIsInviteModalOpen(true)}
-              className="btn-add-new h-9 flex items-center gap-1.5 px-3.5 rounded-[8px] font-medium text-xs shadow-2xs cursor-pointer"
+              className="btn-add-new h-9 inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-3.5 rounded-[8px] font-medium text-xs shadow-2xs cursor-pointer"
             >
 
               <span className="hidden sm:inline">{t('members.invite')}</span>
@@ -190,7 +190,121 @@ export function MemberManagement() {
 
       {searchParams.has('permissions') && !loading && !permissionMember && <p role="alert" className="mb-4 rounded-[8px] border border-gray-200 p-3 text-sm text-gray-700 dark:border-slate-700 dark:text-gray-300">Không tìm thấy tài khoản hoặc bạn không có quyền phân quyền tài khoản này. <button type="button" onClick={closePermissions} className="font-semibold text-primary dark:text-blue-300">Đóng</button></p>}
       <div className="glass-panel rounded-[8px] border border-white/20 bg-white/50 dark:bg-black/20 backdrop-blur-md overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile & Tablet List (< xl) - Zero Flexbox */}
+        <div className="xl:hidden divide-y divide-black/5 dark:divide-white/5">
+          {loading ? (
+            <div className="px-4 py-8 text-center text-sm text-gray-500">{t('common.loading')}</div>
+          ) : filteredMembers.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-gray-500">{t('members.noMembers')}</div>
+          ) : (
+            memberGroups.map(([departmentName, departmentMembers]) => {
+              const isCollapsed = collapsedDepartments.includes(departmentName);
+              return (
+                <div key={`mobile-dept-${departmentName}`} className="divide-y divide-black/5 dark:divide-white/5">
+                  <div className="bg-gray-50/90 dark:bg-slate-800/70 px-3.5 py-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCollapsedDepartments(current =>
+                          current.includes(departmentName)
+                            ? current.filter(name => name !== departmentName)
+                            : [...current, departmentName]
+                        )
+                      }
+                      className="grid grid-flow-col auto-cols-max items-center gap-2 font-semibold text-sm text-gray-800 dark:text-gray-100 cursor-pointer text-left"
+                    >
+                      <span>{isCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}</span>
+                      <span>{departmentName}</span>
+                      <span className="text-xs font-normal text-gray-500">({departmentMembers.length})</span>
+                    </button>
+                  </div>
+                  {!isCollapsed &&
+                    departmentMembers.map(member => (
+                      <div key={`mobile-member-${member.id}`} className="p-3.5 grid gap-2.5 bg-white/40 dark:bg-transparent">
+                        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700 grid place-items-center overflow-hidden shrink-0">
+                            {member.avatar_url ? (
+                              <img src={member.avatar_url} alt={member.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <User size={20} className="text-gray-500" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm text-gray-900 dark:text-white truncate">
+                              {member.name || t('common.unassigned')}
+                            </p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                              {member.email || '—'}
+                            </p>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-[6px] text-[10.5px] font-semibold shrink-0 ${getStatusColor(member.status || 'pending')}`}>
+                            {member.status === 'active' ? t('members.active').toUpperCase() : t('members.removed').toUpperCase()}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center justify-between gap-2 pt-1 border-t border-black/5 dark:border-white/5 text-xs">
+                          <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0 overflow-hidden text-gray-600 dark:text-gray-300">
+                            <span className="truncate font-medium text-gray-800 dark:text-gray-200">
+                              {member.job_title || member.employment_level || '—'}
+                            </span>
+                            {member.employment_level && member.job_title && (
+                              <span className="text-[11px] text-gray-400 shrink-0">· {member.employment_level}</span>
+                            )}
+                          </div>
+
+                          <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                            {canEditAccess && member.id !== profile?.id && (member.role !== 'admin' || isAdmin(profile)) ? (
+                              <button
+                                type="button"
+                                onClick={() => openPermissions(member.id)}
+                                aria-label={`Phân quyền ${member.name}`}
+                                title="Phân quyền tài khoản"
+                                className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer ${getRoleColor(member.role)}`}
+                              >
+                                <Shield size={12} />
+                                <span>{member.role?.replace('_', ' ').toUpperCase()}</span>
+                              </button>
+                            ) : (
+                              <span className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium inline-block ${getRoleColor(member.role)}`}>
+                                {member.role?.replace('_', ' ').toUpperCase()}
+                              </span>
+                            )}
+
+                            {canDeleteMember && member.id !== profile?.id && (
+                              member.status === 'active' ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); setMemberToRemove(member); }}
+                                  title={t('common.delete')}
+                                  className="inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-950/70 dark:text-red-300 dark:hover:bg-red-900/70 border border-red-200/80 dark:border-red-800/60 shadow-2xs cursor-pointer"
+                                >
+                                  <Trash2 size={12} />
+                                  <span>{t('common.delete')}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={savingMember}
+                                  onClick={async (e) => { e.stopPropagation(); setSavingMember(true); await setMemberRemoved(member, false); setSavingMember(false); }}
+                                  title={t('members.restore')}
+                                  className="inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs cursor-pointer"
+                                >
+                                  <RotateCcw size={12} />
+                                  <span>{t('members.restore')}</span>
+                                </button>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden xl:block overflow-x-auto">
           <table ref={memberTableRef} className="w-full table-fixed text-left border-collapse">
             <colgroup>
               {memberColWidths.map((w, idx) => (

@@ -1,6 +1,6 @@
 import { useRecentItemsStore } from '../store/recentItemsStore';
 import {useWorkspaceData} from '../hooks/useWorkspaceData';
-import {taskOverdue,taskDueWithin,taskDone,taskOpen} from '../lib/taskTracking';
+import {taskOverdue,taskDueWithin,taskDone,taskOpen,taskKey} from '../lib/taskTracking';
 import {completedTaskDateMatch,visibleTaskSelection} from '../lib/taskListFilters';
 import {calendarDay} from '../lib/profileCalendar';
 import {useTrackingAvailability} from '../hooks/useTrackingAvailability';
@@ -19,6 +19,7 @@ import { useTasks } from '../hooks/useTasks';
 import { TaskModal } from '../components/features/tasks/TaskModal';
 import { TaskDetailPanel } from '../components/features/tasks/TaskDetailPanel';
 import { SubtaskDetailPanel } from '../components/features/projects/SubtaskDetailPanel';
+import { ProjectCampaignDetailPanel } from '../components/features/projects/ProjectCampaignDetailPanel';
 import { checkDateMatch } from '../components/features/projects/CampaignPanel';
 import type { FilterPerson } from '../components/common/filters';
 import { useAuthStore } from '../store/authStore';
@@ -55,6 +56,8 @@ export const TaskList: React.FC = () => {
   const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<any>(null);
+  const [parentDrawer, setParentDrawer] = useState<{ kind: 'project' | 'campaign'; id: string; name?: string } | null>(null);
+  const lastUrlTaskIdRef = useRef<string | null>(searchParams.get('task'));
   const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
   const [bulkDeleteAnchor, setBulkDeleteAnchor] = useState<{ el: HTMLElement | null; rect: AnchorRectSnapshot | null } | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<any>(null);
@@ -140,7 +143,27 @@ export const TaskList: React.FC = () => {
 
   const handleNewTask = () => {
     setSelectedTask(null);
+    setParentDrawer(null);
     setIsModalOpen(true);
+  };
+
+  const closeTaskAndClearParam = () => {
+    setParentDrawer(null);
+    setSelectedTask(null);
+    lastUrlTaskIdRef.current = null;
+    const query = new URLSearchParams(searchParams);
+    query.delete('task');
+    setSearchParams(query, { replace: true });
+  };
+
+  const openTaskInPlaceFromParent = (nextTask: any) => {
+    setParentDrawer(null);
+    setSelectedTask(nextTask);
+    const nextTaskId = String(nextTask.id);
+    lastUrlTaskIdRef.current = nextTaskId;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('task', nextTaskId);
+    setSearchParams(nextParams, { replace: true });
   };
 
   useEffect(() => {
@@ -164,6 +187,13 @@ export const TaskList: React.FC = () => {
 
   useEffect(() => {
     const taskId = searchParams.get('task');
+    if (taskId !== lastUrlTaskIdRef.current) {
+      lastUrlTaskIdRef.current = taskId;
+      setParentDrawer(null);
+      if (!taskId) {
+        setSelectedTask(null);
+      }
+    }
     if (taskId && tasks.length) {
       const task = tasks.find(item => item.id === taskId);
       if (task) {
@@ -182,7 +212,7 @@ export const TaskList: React.FC = () => {
   const actions=useTaskListActions(tasks,profileId,refetch);
   const {deletingIds}=actions;
   const handleBulkComplete=async()=>{if(await actions.complete(visibleSelectedTasks))setSelectedTasks([]);};
-  useEffect(()=>{setSelectedTask((current:any)=>current?tasks.find(t=>t.id===current.id)||null:null);},[tasks]);
+  useEffect(()=>{setSelectedTask((current:any)=>current?tasks.find(t=>t.id===current.id)||current:null);},[tasks]);
   const toggleSelectTask = (id: string) => {
     if (selectedTasks.includes(id)) {
       setSelectedTasks(selectedTasks.filter(taskId => taskId !== id));
@@ -225,8 +255,8 @@ export const TaskList: React.FC = () => {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const inSevenDays = new Date(today); inSevenDays.setDate(today.getDate() + 7);
 
-  const handleBulkDelete=async()=>{setIsBulkDeleteModalOpen(false);setBulkDeleteAnchor(null);const removed=await actions.remove(visibleSelectedTasks);setSelectedTasks(current=>current.filter(id=>!removed.includes(id)));};
-  const handleSingleDelete=async()=>{if(!taskToDelete)return;const key=taskToDelete.id;setTaskToDelete(null);await actions.remove([key]);};
+  const handleBulkDelete=async()=>{setIsBulkDeleteModalOpen(false);setBulkDeleteAnchor(null);const removed=await actions.remove(visibleSelectedTasks);setSelectedTasks(current=>current.filter(id=>!removed.includes(id)));if(selectedTask&&removed.includes(String(selectedTask.id)))closeTaskAndClearParam();};
+  const handleSingleDelete=async()=>{if(!taskToDelete)return;const key=taskToDelete.id;setTaskToDelete(null);const removed=await actions.remove([key]);if(selectedTask&&removed.includes(String(selectedTask.id)))closeTaskAndClearParam();};
 
   const handleTaskStatusChange = async (task: any, nextStatus: string) => {
     try {
@@ -373,8 +403,8 @@ export const TaskList: React.FC = () => {
   }, [filteredTasks, groupBy]);
 
   return (
-    <TaskListLayout panelKey={isModalOpen ? 'create' : selectedTask?.id || null}>
-      <div className="task-list-main" data-detail-open={!!selectedTask}>
+    <TaskListLayout panelKey={isModalOpen ? 'create' : parentDrawer ? `${parentDrawer.kind}:${parentDrawer.id}` : selectedTask?.id || null}>
+      <div className="task-list-main" data-detail-open={Boolean(selectedTask || parentDrawer)}>
         {error && <p role="alert">{error}</p>}
         <div ref={toolbarContainerRef} className="w-full">
           <TaskListToolbar
@@ -447,7 +477,12 @@ export const TaskList: React.FC = () => {
           toggleSelectTask={toggleSelectTask}
           onOpenTask={task => {
             setIsModalOpen(false);
+            setParentDrawer(null);
             setSelectedTask(task);
+            lastUrlTaskIdRef.current = String(task.id);
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.set('task', task.id);
+            setSearchParams(nextParams, { replace: true });
             useRecentItemsStore.getState().addItem({
               id: String(task.id),
               title: task.title,
@@ -469,14 +504,15 @@ export const TaskList: React.FC = () => {
         />
       </div>
 
-      {selectedTask && (selectedTask.id.startsWith('ps-') || selectedTask.id.startsWith('cs-')) ? (
+      {!parentDrawer && selectedTask && (selectedTask.id.startsWith('ps-') || selectedTask.id.startsWith('cs-')) ? (
         <SubtaskDetailPanel
           subtask={{ ...selectedTask, id: selectedTask.id.slice(3) }}
           entityType={selectedTask.id.startsWith('ps-') ? 'project_subtask' : 'campaign_subtask'}
           parentName={selectedTask.project?.name || selectedTask.campaign?.name}
           profile={profile}
           people={allPeople as any}
-          onClose={() => {setSelectedTask(null); const query=new URLSearchParams(searchParams);query.delete("task");setSearchParams(query,{replace:true});}}
+          onClose={closeTaskAndClearParam}
+          onOpenParent={({ kind, id, name }) => setParentDrawer({ kind, id, name })}
           onUpdated={updated => {
             if (updated) setSelectedTask((current: any) => ({ ...current, ...updated, id: current.id }));
             void refetch();
@@ -485,12 +521,58 @@ export const TaskList: React.FC = () => {
       ) : (
         <TaskDetailPanel
           task={selectedTask}
-          isOpen={!!selectedTask}
-          onClose={() => {setSelectedTask(null); const query=new URLSearchParams(searchParams);query.delete("task");setSearchParams(query,{replace:true});}}
+          isOpen={Boolean(selectedTask && !parentDrawer)}
+          onClose={closeTaskAndClearParam}
+          onOpenParent={({ kind, id, name }) => setParentDrawer({ kind, id, name })}
           onTaskUpdated={(updated) => {
             if (updated) setSelectedTask((current: any) => ({ ...current, ...updated }));
             refetch();
           }}
+        />
+      )}
+
+      {parentDrawer && (
+        <ProjectCampaignDetailPanel
+          item={{
+            id: parentDrawer.id,
+            name: parentDrawer.name || (parentDrawer.kind === 'campaign' ? t('projects.campaigns') : t('projects.projects')),
+          }}
+          kind={parentDrawer.kind}
+          onBack={() => setParentDrawer(null)}
+          backLabel={
+            selectedTask
+              ? (lang === 'en' ? `Back to task: ${selectedTask.title}` : `Quay lại công việc: ${selectedTask.title}`)
+              : (lang === 'en' ? 'Back' : 'Quay lại')
+          }
+          onClose={closeTaskAndClearParam}
+          onOpenSubtask={(subtask, subKind) => {
+            const rawId = String(subtask.id).replace(/^(ps|cs)-/, '');
+            const prefixedId = taskKey(subKind, rawId);
+            const matched = tasks.find(item => String(item.id) === prefixedId || String(item.id) === rawId);
+            openTaskInPlaceFromParent(
+              matched || {
+                ...subtask,
+                id: prefixedId,
+                ...(subKind === 'project_subtask'
+                  ? { project_id: parentDrawer.id, project: { id: parentDrawer.id, name: parentDrawer.name } }
+                  : { campaign_id: parentDrawer.id, campaign: { id: parentDrawer.id, name: parentDrawer.name } }),
+              }
+            );
+          }}
+          onOpenTask={(task) => {
+            const taskId = String(task.id);
+            const matched = tasks.find(item => String(item.id) === taskId);
+            openTaskInPlaceFromParent(
+              matched || {
+                ...task,
+                id: taskId,
+                ...(parentDrawer.kind === 'project'
+                  ? { project_id: parentDrawer.id, project: task.project || { id: parentDrawer.id, name: parentDrawer.name } }
+                  : { campaign_id: parentDrawer.id, campaign: task.campaign || { id: parentDrawer.id, name: parentDrawer.name } }),
+              }
+            );
+          }}
+          onUpdated={() => void refetch()}
         />
       )}
 

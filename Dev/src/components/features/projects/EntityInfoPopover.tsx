@@ -211,7 +211,7 @@ export const EntityInfoPopover: React.FC<EntityInfoPopoverProps> = ({
             }}
             onMouseLeave={handleMouseLeave}
             onClick={e => e.stopPropagation()}
-            className={`fixed z-[9999] w-[min(350px,calc(100vw-24px))] p-3.5 rounded-[12px] dark:rounded-[8px] border shadow-[inset_0_1.5px_1px_0_rgba(255,255,255,1),inset_0_0_14px_0_rgba(255,255,255,0.45),0_12px_28px_-6px_rgba(0,46,109,0.12),0_2px_6px_-1px_rgba(0,0,0,0.03)] dark:shadow-2xl bg-gradient-to-br from-white/95 to-[#f5faff]/90 border-white/90 ring-1 ring-[#dce8fa] backdrop-blur-xl text-gray-800 animate-in fade-in zoom-in-95 space-y-3 pointer-events-auto dark:bg-none dark:ring-0 dark:bg-[#0a192f] dark:text-slate-100 ${
+            className={`dropdown-liquid-glass fixed z-[9999] w-[min(350px,calc(100vw-24px))] p-3.5 rounded-[12px] dark:rounded-[8px] border shadow-[inset_0_1.5px_1px_0_rgba(255,255,255,1),inset_0_0_14px_0_rgba(255,255,255,0.45),0_12px_28px_-6px_rgba(0,46,109,0.12),0_2px_6px_-1px_rgba(0,0,0,0.03)] dark:shadow-2xl bg-gradient-to-br from-white/95 to-[#f5faff]/90 border-white/90 ring-1 ring-[#dce8fa] backdrop-blur-xl text-gray-800 animate-in fade-in zoom-in-95 space-y-3 pointer-events-auto dark:bg-none dark:ring-0 dark:bg-[#0a192f] dark:text-slate-100 ${
               isCampaign
                 ? 'dark:border-amber-700/60 dark:shadow-amber-500/10'
                 : 'dark:border-violet-700/60 dark:shadow-violet-500/10'

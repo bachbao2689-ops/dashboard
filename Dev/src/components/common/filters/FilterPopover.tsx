@@ -84,9 +84,12 @@ export function FilterPopover({anchorRef, panelRef, align = 'left', onClose, chi
     ? align === 'right' ? 'bottom right' : 'bottom left'
     : align === 'right' ? 'top right' : 'top left';
 
+  const {className = '', ...restProps} = props;
+
   return createPortal(
     <div
-      {...props}
+      {...restProps}
+      className={`dropdown-liquid-glass ${className}`}
       data-filter-popover="true"
       ref={panelRef}
       style={{

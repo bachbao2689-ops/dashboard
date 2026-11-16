@@ -414,7 +414,7 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                           {draftPlusOpen && (
                             <div
                               onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 top-full mt-1 w-44 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-1 animate-in fade-in zoom-in-95 duration-150 grid grid-cols-1 gap-1"
+                              className="dropdown-liquid-glass absolute right-0 top-full mt-1 w-44 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-1 animate-in fade-in zoom-in-95 duration-150 grid grid-cols-1 gap-1"
                             >
                               <button
                                 type="button"
@@ -874,7 +874,7 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                         {draftBottomPlusOpen && (
                           <div
                             onClick={(e) => e.stopPropagation()}
-                            className="absolute left-0 bottom-full mb-1 w-full bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-1 animate-in fade-in zoom-in-95 duration-150 grid grid-cols-1 gap-1"
+                            className="dropdown-liquid-glass absolute left-0 bottom-full mb-1 w-full bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-1 animate-in fade-in zoom-in-95 duration-150 grid grid-cols-1 gap-1"
                           >
                             <button
                               type="button"

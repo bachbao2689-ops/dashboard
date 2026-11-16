@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react';
 import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
 import {FolderKanban, Megaphone, ChevronDown, ChevronUp, Search, User, Clock, ArrowLeft, X, Info} from 'lucide-react';
 import {Avatar} from '../../common/Avatar';
+import {FilterPopover} from '../../common/filters/FilterPopover';
 
 export function WorkflowScopeHeader({
   model,
@@ -12,6 +14,24 @@ export function WorkflowScopeHeader({
   onToggleKpis?: () => void;
 }) {
   const {isEn, entityFilter, isTitleDropdownOpen, setIsTitleDropdownOpen, searchEntityQuery, setSearchEntityQuery, currentEntity, selectedEntityId, isCampaign, filteredEntities, handleFilterChange, handleSelectEntity, handleBackToHub, entities, daysRemaining, entityTimeline, subTeamMembers, leadInfo} = model;
+  const dropdownAnchorRef = useRef<HTMLDivElement>(null);
+  const dropdownPanelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isTitleDropdownOpen) return;
+    const handleDocumentClick = (e: MouseEvent) => {
+      if (
+        dropdownAnchorRef.current &&
+        !dropdownAnchorRef.current.contains(e.target as Node) &&
+        !dropdownPanelRef.current?.contains(e.target as Node)
+      ) {
+        setIsTitleDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleDocumentClick);
+    return () => document.removeEventListener('mousedown', handleDocumentClick);
+  }, [isTitleDropdownOpen, setIsTitleDropdownOpen]);
+
   if (!currentEntity) return null;
 
   const primaryLeads = (currentEntity?.pics && currentEntity.pics.length > 1) 
@@ -75,11 +95,12 @@ export function WorkflowScopeHeader({
       </div>
 
       {/* Main Title as Filter Dropdown */}
-      <div className="relative my-0.5 min-w-0 max-w-full">
+      <div ref={dropdownAnchorRef} className="relative my-0.5 min-w-0 max-w-full">
         <button
           type="button"
           onClick={() => setIsTitleDropdownOpen(!isTitleDropdownOpen)}
-          className={`inline-grid grid-flow-col auto-cols-max max-w-full min-w-0 items-center gap-2.5 px-3 py-2 -ml-1 rounded-[10px] border transition-all duration-200 group text-left focus:outline-none cursor-pointer w-fit shadow-2xs ${
+          aria-expanded={isTitleDropdownOpen}
+          className={`inline-grid grid-cols-[auto_minmax(0,1fr)_auto] max-w-full min-w-0 items-center gap-2.5 px-3 py-2 -ml-1 rounded-[10px] border transition-all duration-200 group text-left focus:outline-none cursor-pointer w-fit shadow-2xs ${
             isTitleDropdownOpen
               ? isCampaign
                 ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300/80 dark:border-amber-700/60 shadow-xs'
@@ -95,7 +116,7 @@ export function WorkflowScopeHeader({
           }`}>
             {isCampaign ? <Megaphone size={18} /> : <FolderKanban size={18} />}
           </div>
-          <h1 className={`min-w-0 max-w-[min(650px,50vw)] truncate text-base sm:text-lg font-extrabold text-gray-900 dark:text-white tracking-tight transition-colors ${
+          <h1 className={`min-w-0 max-w-full xl:max-w-[min(650px,50vw)] truncate text-base sm:text-lg font-extrabold text-gray-900 dark:text-white tracking-tight transition-colors ${
             isCampaign ? 'group-hover:text-amber-600 dark:group-hover:text-amber-300' : 'group-hover:text-violet-600 dark:group-hover:text-violet-300'
           }`}>
             {currentEntity.name.startsWith('[Project]') || currentEntity.name.startsWith('[Campaign]') 
@@ -121,20 +142,22 @@ export function WorkflowScopeHeader({
 
         {/* Dropdown Menu to choose Project / Campaign */}
         {isTitleDropdownOpen && (
-          <>
-            <div
-              className="fixed inset-0 z-40 bg-transparent"
-              onClick={() => setIsTitleDropdownOpen(false)}
-            />
-            <div className="absolute z-50 left-0 top-full mt-2 w-[min(24rem,calc(100vw-3rem))] p-2 rounded-[8px] bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 shadow-2xl animate-in fade-in zoom-in-95">
-              <div className="relative mb-2">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <FilterPopover
+            anchorRef={dropdownAnchorRef}
+            panelRef={dropdownPanelRef}
+            align="left"
+            onClose={() => setIsTitleDropdownOpen(false)}
+            className="w-[min(24rem,calc(100vw-24px))] p-2 rounded-[12px] grid grid-rows-[auto_1fr] gap-1 animate-in fade-in zoom-in-95 duration-200"
+          >
+            <div className="space-y-2">
+              <div className="relative">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                 <input
                   type="text"
                   value={searchEntityQuery}
                   onChange={e => setSearchEntityQuery(e.target.value)}
                   placeholder={isEn ? "Search project or campaign..." : "Tìm kiếm dự án hoặc chiến dịch..."}
-                  className="w-full pl-8 pr-8 py-1.5 text-xs rounded-[8px] border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white outline-none focus:border-violet-500"
+                  className="w-full pl-8 pr-8 py-1.5 text-xs rounded-[8px] border border-gray-200/80 dark:border-slate-700/80 bg-white/75 dark:bg-slate-900/75 text-gray-900 dark:text-white outline-none focus:border-violet-500"
                   autoFocus
                 />
                 {searchEntityQuery && (
@@ -150,71 +173,71 @@ export function WorkflowScopeHeader({
               </div>
 
               {!model.canManagePhases && (
-                <div className="mb-2 p-2 rounded-[6px] bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-[11px] font-semibold text-amber-700 dark:text-amber-300 grid grid-flow-col auto-cols-max items-center gap-1.5">
+                <div className="p-2 rounded-[6px] bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-[11px] font-semibold text-amber-700 dark:text-amber-300 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5">
                   <Info size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
                   <span>{isEn ? 'You are not authorized to create Phases' : 'Bạn không được phân quyền tạo Phase'}</span>
                 </div>
               )}
+            </div>
 
-                  <div className="max-h-60 overflow-y-auto custom-scrollbar space-y-1">
-                    <div className="px-2 py-1 text-[10px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">
-                      {!model.isSearchingEntities
-                        ? (isEn ? 'Recent • Active' : 'Gần đây • Đang hoạt động')
-                        : (isEn ? 'Search results (including completed)' : 'Kết quả tìm kiếm (gồm cả mục đã xong)')}
-                    </div>
-                    {filteredEntities.length === 0 ? (
-                      <div className="p-3 text-center text-xs text-gray-400">
-                        {isEn ? 'No matching projects found' : 'Không tìm thấy dự án phù hợp'}
-                      </div>
-                    ) : (
-                      filteredEntities.map(e => {
-                        const isSelected = e.id === selectedEntityId;
-                        const isCompleted = Boolean((e as any).isCompletedEntity);
-                        return (
-                          <button
-                            key={e.id}
-                            type="button"
-                            onClick={() => {
-                              handleSelectEntity(e.id);
-                              setIsTitleDropdownOpen(false);
-                            }}
-                            className={`w-full text-left p-2.5 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center gap-2 transition-colors cursor-pointer ${
-                              isSelected
-                                ? e.type === 'campaign'
-                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold'
-                                  : 'bg-violet-500/15 text-violet-700 dark:text-violet-300 font-bold'
-                                : 'hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-200'
-                            }`}
-                          >
-                            <div className="grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
-                              {e.type === 'campaign' ? (
-                                <Megaphone size={14} className="shrink-0 text-amber-500" />
-                              ) : (
-                                <FolderKanban size={14} className="shrink-0 text-violet-500" />
-                              )}
-                              <span className="truncate">{e.name}</span>
-                            </div>
-                            <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
-                              {isCompleted && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[6px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                  {isEn ? 'Done' : 'Hoàn thành'}
-                                </span>
-                              )}
-                              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-[6px] ${
-                                e.type === 'campaign' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'bg-violet-500/15 text-violet-600 dark:text-violet-300'
-                              }`}>
-                                {e.type === 'campaign' ? 'Campaign' : 'Project'}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
+            <div className="max-h-60 min-h-0 overflow-y-auto custom-scrollbar space-y-1 pt-1">
+              <div className="px-2 py-1 text-[10px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">
+                {!model.isSearchingEntities
+                  ? (isEn ? 'Recent • Active' : 'Gần đây • Đang hoạt động')
+                  : (isEn ? 'Search results (including completed)' : 'Kết quả tìm kiếm (gồm cả mục đã xong)')}
+              </div>
+              {filteredEntities.length === 0 ? (
+                <div className="p-3 text-center text-xs text-gray-400">
+                  {isEn ? 'No matching projects found' : 'Không tìm thấy dự án phù hợp'}
                 </div>
-              </>
-            )}
-          </div>
+              ) : (
+                filteredEntities.map(e => {
+                  const isSelected = e.id === selectedEntityId;
+                  const isCompleted = Boolean((e as any).isCompletedEntity);
+                  return (
+                    <button
+                      key={e.id}
+                      type="button"
+                      onClick={() => {
+                        handleSelectEntity(e.id);
+                        setIsTitleDropdownOpen(false);
+                      }}
+                      className={`w-full text-left p-2.5 rounded-[8px] text-xs grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 min-w-0 overflow-hidden transition-colors cursor-pointer ${
+                        isSelected
+                          ? e.type === 'campaign'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold'
+                            : 'bg-violet-500/15 text-violet-700 dark:text-violet-300 font-bold'
+                          : 'hover:bg-slate-900/5 dark:hover:bg-slate-800/70 text-gray-700 dark:text-gray-200'
+                      }`}
+                    >
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-w-0">
+                        {e.type === 'campaign' ? (
+                          <Megaphone size={14} className="shrink-0 text-amber-500" />
+                        ) : (
+                          <FolderKanban size={14} className="shrink-0 text-violet-500" />
+                        )}
+                        <span className="block min-w-0 truncate" title={e.name}>{e.name}</span>
+                      </div>
+                      <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                        {isCompleted && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[6px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            {isEn ? 'Done' : 'Hoàn thành'}
+                          </span>
+                        )}
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-[6px] ${
+                          e.type === 'campaign' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'bg-violet-500/15 text-violet-600 dark:text-violet-300'
+                        }`}>
+                          {e.type === 'campaign' ? 'Campaign' : 'Project'}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </FilterPopover>
+        )}
+      </div>
 
           {/* Time row: Timeline + Workload còn mấy ngày (Requirement 2) */}
           <div className="grid grid-flow-col auto-cols-max items-center gap-2 text-xs text-gray-500 dark:text-gray-400">

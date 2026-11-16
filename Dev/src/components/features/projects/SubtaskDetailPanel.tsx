@@ -3,11 +3,12 @@ import {useTaskDetailVisibility} from '../../../hooks/useTaskDetailVisibility';
 import {useSmartDrawerOutsideClose} from '../../../hooks/useSmartDrawerOutsideClose';
 import {hasCanonicalNotifications} from '../../../store/notificationStore';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { workflowDateError } from '../../../lib/workflowCalendar';
 import { TaskComments } from '../comments/TaskComments';
 import { Avatar } from '../../common/Avatar';
 
-import { AlignLeft, Calendar, Edit3, ImagePlus, User, X, Clock, Save, ListTodo, Trash2, Plus, Check, ArrowLeft, ChevronDown } from 'lucide-react';
+import { AlignLeft, Calendar, Edit3, ImagePlus, User, X, Clock, Save, ListTodo, Trash2, Plus, Check, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {useMobileReadOnly} from '../../../hooks/useMobileReadOnly';
 import { supabase } from '../../../services/supabase';
@@ -72,6 +73,9 @@ interface SubtaskDetailPanelProps {
   profile: { id?: number; name?: string } | null;
   people: Person[];
   onClose: () => void;
+  onBack?: () => void;
+  onOpenParent?: (target: { kind: 'project' | 'campaign'; id: string; name?: string }) => void;
+  backLabel?: string;
   onUpdated: (subtask?: Subtask) => void;
 }
 
@@ -81,13 +85,54 @@ export const SubtaskDetailPanel: React.FC<SubtaskDetailPanelProps> = (props) => 
   return <SubtaskDetailPanelContent {...props} subtask={resolved} focusChecklistItemId={(props.subtask as any)?.checklist_item_id || props.focusChecklistItemId} />;
 };
 
-const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask, profile, people, onClose, onUpdated, entityType = 'project_subtask', parentName, embedded = false, commentsFocusToken = 0, assignablePeople, focusChecklistItemId }) => {
+const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask, profile, people, onClose, onBack, onOpenParent, backLabel, onUpdated, entityType = 'project_subtask', parentName, embedded = false, commentsFocusToken = 0, assignablePeople, focusChecklistItemId }) => {
   const { t, lang } = useTranslation();
+  const navigate = useNavigate();
   useTaskDetailVisibility(Boolean(subtask));
   useReadEntityNotifications(entityType,subtask?.id,Boolean(subtask));
   const readOnly=useMobileReadOnly(false);
   const [parentDetails, setParentDetails] = useState<ParentDetails | null>(null);
   const [parentLoading, setParentLoading] = useState(false);
+
+  const parentKind: 'project' | 'campaign' = entityType === 'campaign_subtask' ? 'campaign' : 'project';
+  const rawParentId = parentKind === 'campaign'
+    ? (subtask?.campaign_id || (subtask as any)?.campaign?.id)
+    : (subtask?.project_id || (subtask as any)?.project?.id);
+  const resolvedParentId = rawParentId != null && String(rawParentId).trim() !== '' ? String(rawParentId) : null;
+  const parentTitle = parentDetails?.name || parentName || (parentKind === 'campaign' ? t('projects.col.campaign') : t('projects.col.project'));
+
+  const openParentProjectOrCampaign = () => {
+    if (!resolvedParentId) return;
+    if (onOpenParent) {
+      onOpenParent({ kind: parentKind, id: resolvedParentId, name: parentTitle });
+      return;
+    }
+    navigate(
+      parentKind === 'campaign'
+        ? `/projects?campaign=${resolvedParentId}`
+        : `/projects?project=${resolvedParentId}`,
+      { state: { canGoBack: true } }
+    );
+  };
+
+  const isDirectParentBack = Boolean(!onBack && resolvedParentId);
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+      return;
+    }
+    if (resolvedParentId) {
+      openParentProjectOrCampaign();
+      return;
+    }
+    onClose();
+  };
+
+  const resolvedBackLabel = isDirectParentBack
+    ? lang === 'en'
+      ? `Quick view & edit ${parentKind === 'campaign' ? 'Campaign' : 'Project'}: ${parentTitle}`
+      : `Mở nhanh ${parentKind === 'campaign' ? 'Chiến dịch' : 'Dự án'}: ${parentTitle}`
+    : backLabel || (lang === 'en' ? 'Back' : 'Quay lại');
   const [commentFocus, setCommentFocus] = useState(0);
 
 
@@ -179,7 +224,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
     const loadParent = async () => {
       const { data: parent, error } = await (entityType === 'project_subtask'
         ? supabase.from('projects').select('name,priority,department_id,start_date,due_date').eq('id', parentId).maybeSingle()
-        : supabase.from('campaigns').select('name,department_id,start_date,due_date,end_date').eq('id', parentId).maybeSingle());
+        : supabase.from('campaigns').select('name,department_id,start_date,end_date').eq('id', parentId).maybeSingle());
       if (!active) return;
       if (error || !parent) {
         if (error) console.warn('Could not load subtask parent', error.message);
@@ -193,7 +238,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
         departmentName = department?.name || null;
       }
       if (active) {
-        setParentDetails({ name: parent.name, priority: 'priority' in parent ? parent.priority as string : null, departmentId: parent.department_id, departmentName, start_date: (parent as any).start_date || null, due_date: (parent as any).due_date || null, end_date: (parent as any).end_date || null });
+        setParentDetails({ name: parent.name, priority: 'priority' in parent ? parent.priority as string : null, departmentId: parent.department_id, departmentName, start_date: (parent as any).start_date || null, due_date: (parent as any).due_date || (parent as any).end_date || null, end_date: (parent as any).end_date || null });
         setParentLoading(false);
       }
     };
@@ -966,20 +1011,35 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
         className={embedded ? 'flex flex-col h-full min-h-0 w-full bg-white dark:bg-[#0a192f]' : `dashboard-detail-drawer opacity-100 bg-white dark:bg-[#0a192f] shrink-0 w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--panel-width)] xl:max-w-[min(var(--panel-width),50vw)] shadow-drawer-subtask border border-blue-500/20 z-[90] drawer-slide-in ${!resizing ? 'transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
       >
       {!embedded && <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />}
-      <div className="flex justify-between items-center px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
-        <div className="grid grid-flow-col auto-cols-max items-center gap-2">
-          {embedded && (
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
+        <div className="grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
+          {isDirectParentBack ? (
             <button
               type="button"
-              onClick={onClose}
-              className="p-1.5 -ml-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white transition-colors grid place-items-center cursor-pointer"
-              title={lang === 'en' ? 'Back' : 'Quay lại'}
-              aria-label={lang === 'en' ? 'Back' : 'Quay lại'}
+              onClick={handleBack}
+              className="min-h-[44px] xl:min-h-[34px] px-2.5 rounded-[8px] border border-gray-200/80 dark:border-slate-700/80 bg-slate-50/90 hover:bg-blue-50/80 dark:bg-slate-800/70 dark:hover:bg-slate-700 text-gray-700 hover:text-[#002e6d] dark:text-slate-200 dark:hover:text-white text-xs font-semibold inline-grid grid-flow-col auto-cols-max items-center gap-1.5 transition-colors cursor-pointer"
+              title={resolvedBackLabel}
+              aria-label={resolvedBackLabel}
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>
+                {parentKind === 'campaign'
+                  ? (lang === 'en' ? 'Campaign' : 'Chiến dịch')
+                  : (lang === 'en' ? 'Project' : 'Dự án')}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleBack}
+              className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+              title={resolvedBackLabel}
+              aria-label={resolvedBackLabel}
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
           )}
-          <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg tracking-wide ${
+          <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg tracking-wide truncate ${
             entityType === 'campaign_subtask'
               ? 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
               : 'bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800'
@@ -987,7 +1047,17 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
             {entityType === 'campaign_subtask' ? 'Task in Campaign' : 'Task in Project'}
           </span>
         </div>
-        <div className="flex items-center gap-1"><button aria-label={t('common.close')} onClick={onClose} className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400"><X className="w-5 h-5" /></button></div>
+        <div className="grid grid-flow-col auto-cols-max items-center gap-1 shrink-0">
+          <button
+            type="button"
+            aria-label={t('common.close')}
+            title={t('common.close')}
+            onClick={onClose}
+            className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] grid place-items-center p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-6 md:px-8 space-y-7">
         <section>
@@ -1206,15 +1276,34 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
               <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
                 {entityType === 'campaign_subtask' ? t('projects.col.campaign') : t('projects.col.project')}
               </p>
-              {entityType === 'campaign_subtask' ? (
-                <span className={`inline-grid grid-flow-col auto-cols-max items-center px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 max-w-full ${parentLoading ? 'h-4 w-24 animate-pulse' : ''}`}>
-                  <span className="truncate">{parentLoading ? '' : parentDetails?.name || parentName || t('projects.col.campaign')}</span>
-                </span>
-              ) : (
-                <span className={`inline-grid grid-flow-col auto-cols-max items-center px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800 max-w-full ${parentLoading ? 'h-4 w-24 animate-pulse' : ''}`}>
-                  <span className="truncate">{parentLoading ? '' : parentDetails?.name || parentName || t('projects.col.project')}</span>
-                </span>
-              )}
+              {(() => {
+                const badgeTone = parentKind === 'campaign'
+                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                  : 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800';
+                const hoverTone = parentKind === 'campaign'
+                  ? 'hover:bg-amber-100/80 dark:hover:bg-amber-950/70 hover:border-amber-300 dark:hover:border-amber-700'
+                  : 'hover:bg-violet-100/80 dark:hover:bg-violet-950/70 hover:border-violet-300 dark:hover:border-violet-700';
+
+                if (resolvedParentId && !parentLoading) {
+                  return (
+                    <button
+                      type="button"
+                      onClick={openParentProjectOrCampaign}
+                      title={parentTitle}
+                      className={`inline-grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 px-2.5 py-1 rounded-[6px] text-xs font-semibold border max-w-full transition-colors cursor-pointer text-left ${badgeTone} ${hoverTone}`}
+                    >
+                      <span className="truncate">{parentTitle}</span>
+                      <ChevronRight size={12} className="shrink-0 opacity-75" />
+                    </button>
+                  );
+                }
+
+                return (
+                  <span className={`inline-grid grid-cols-[minmax(0,1fr)_auto] items-center px-2.5 py-1 rounded-[6px] text-xs font-semibold border max-w-full ${badgeTone} ${parentLoading ? 'h-4 w-24 animate-pulse' : ''}`}>
+                    <span className="truncate">{parentLoading ? '' : parentTitle}</span>
+                  </span>
+                );
+              })()}
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">

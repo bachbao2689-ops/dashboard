@@ -2,7 +2,7 @@ import { ActionButton } from '../../common/ActionButton';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
-import { Bell, BellOff, Camera, Edit3, LogOut, Mail, Settings, Shield, X } from 'lucide-react';
+import { Bell, BellOff, Camera, Edit3, LogOut, Mail, Settings, Shield, Sparkles, X } from 'lucide-react';
 import { useAuthStore, assertOwnAuthAccount } from '../../../store/authStore';
 import { useUiStore } from '../../../store/uiStore';
 import { supabase } from '../../../services/supabase';
@@ -28,6 +28,8 @@ export const ProfileHeader: React.FC<{ role: string }> = ({ role }) => {
 
   const notificationsMuted = useUiStore((state) => state.notificationsMuted);
   const toggleNotificationsMuted = useUiStore((state) => state.toggleNotificationsMuted);
+  const introDisabled = useUiStore((state) => state.introDisabled);
+  const toggleIntroDisabled = useUiStore((state) => state.toggleIntroDisabled);
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [initialEditTab, setInitialEditTab] = useState<'profile' | 'password'>('profile');
@@ -51,7 +53,7 @@ export const ProfileHeader: React.FC<{ role: string }> = ({ role }) => {
       computeAnchoredPopoverCoords(
         rect,
         272,
-        152,
+        196,
         window.innerWidth,
         window.innerHeight,
         8,
@@ -123,6 +125,21 @@ export const ProfileHeader: React.FC<{ role: string }> = ({ role }) => {
           ? 'Notifications enabled'
           : 'Đã bật lại thông báo',
       { id: 'profile-notif-mute' }
+    );
+  };
+
+  const handleToggleIntroDisabled = () => {
+    const nextDisabled = !introDisabled;
+    toggleIntroDisabled();
+    toast.success(
+      nextDisabled
+        ? isEn
+          ? 'Startup intro disabled'
+          : 'Đã tắt intro khởi động'
+        : isEn
+          ? 'Startup intro enabled'
+          : 'Đã bật lại intro khởi động',
+      { id: 'profile-intro-toggle' }
     );
   };
 
@@ -323,79 +340,119 @@ export const ProfileHeader: React.FC<{ role: string }> = ({ role }) => {
               left: `${menuCoords.left}px`,
               zIndex: 9999,
             }}
-            className="w-[272px] max-w-[calc(100vw-24px)] rounded-[14px] border border-white/95 dark:border-slate-800/90 bg-white/95 dark:bg-[#071325]/95 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,46,109,0.14),0_2px_8px_rgba(0,0,0,0.04),inset_0_1.5px_1px_0_rgba(255,255,255,1)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.7)] text-xs text-gray-700 dark:text-slate-200 animate-in fade-in zoom-in-95 duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden"
+            className="dropdown-liquid-glass w-[272px] max-w-[calc(100vw-24px)] rounded-[14px] border border-white/95 dark:border-slate-800/90 bg-white/95 dark:bg-[#071325]/95 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,46,109,0.14),0_2px_8px_rgba(0,0,0,0.04),inset_0_1.5px_1px_0_rgba(255,255,255,1)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.7)] text-xs text-gray-700 dark:text-slate-200 animate-in fade-in zoom-in-95 duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden"
           >
-            {/* Compact Header matching chat CommentPreviewPopover UX/UI */}
-            <div className="grid grid-cols-[1fr_auto] items-center px-3.5 py-2.5 border-b border-slate-200/75 dark:border-slate-800/80 bg-slate-50/80 dark:bg-[#0a192f]/80">
-              <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
-                <Settings size={14} className="text-[#002e6d] dark:text-sky-400" />
-                <span className="font-bold text-gray-900 dark:text-white">
-                  {isEn ? 'Settings' : 'Cài đặt'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSettingsMenuOpen(false)}
-                aria-label={isEn ? 'Close' : 'Đóng'}
-                title={isEn ? 'Close' : 'Đóng'}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <X size={14} />
-              </button>
-            </div>
-
-            {/* Settings Functions */}
-            <div className="p-2 grid grid-cols-1 gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setSettingsMenuOpen(false);
-                  setIsEditModalOpen(true);
-                }}
-                className="w-full px-2.5 py-2.5 rounded-[8px] grid grid-cols-[auto_1fr] items-center gap-2.5 text-left text-xs font-semibold text-gray-800 dark:text-slate-100 hover:bg-[#eef4ff] hover:text-[#002e6d] dark:hover:bg-slate-800/80 dark:hover:text-sky-300 transition-colors cursor-pointer"
-              >
-                <Edit3 size={15} className="text-[#002e6d] dark:text-sky-400" />
-                <span>{t('profile.editProfile')}</span>
-              </button>
-
-              <div
-                onClick={handleToggleMuteNotifications}
-                className="w-full px-2.5 py-2 rounded-[8px] grid grid-cols-[1fr_auto] items-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
-              >
-                <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2.5 min-w-0">
-                  {notificationsMuted ? (
-                    <BellOff size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  ) : (
-                    <Bell size={15} className="text-slate-500 dark:text-slate-400 shrink-0" />
-                  )}
-                  <span className="text-xs font-semibold text-gray-800 dark:text-slate-100 truncate">
-                    {isEn ? 'Mute notifications' : 'Tắt thông báo'}
+              {/* Compact Header matching chat CommentPreviewPopover UX/UI */}
+              <div className="grid grid-cols-[1fr_auto] items-center px-3.5 py-2.5 border-b border-slate-200/75 dark:border-slate-800/80 bg-slate-50/80 dark:bg-[#0a192f]/80">
+                <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
+                  <Settings size={14} className="text-[#002e6d] dark:text-sky-400" />
+                  <span className="font-bold text-gray-900 dark:text-white">
+                    {isEn ? 'Settings' : 'Cài đặt'}
                   </span>
                 </div>
-
                 <button
                   type="button"
-                  role="switch"
-                  aria-checked={notificationsMuted}
-                  aria-label={isEn ? 'Mute notifications' : 'Tắt thông báo'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleToggleMuteNotifications();
-                  }}
-                  className={`w-11 h-6 rounded-full p-0.5 inline-grid grid-cols-[1fr] items-center cursor-pointer transition-colors duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-400/50 shadow-inner shrink-0 ${
-                    notificationsMuted ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-slate-600'
-                  }`}
+                  onClick={() => setSettingsMenuOpen(false)}
+                  aria-label={isEn ? 'Close' : 'Đóng'}
+                  title={isEn ? 'Close' : 'Đóng'}
+                  className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
-                  <span
-                    style={{ backgroundColor: '#ffffff' }}
-                    className={`w-5 h-5 rounded-full !bg-white dark:!bg-white shadow-md transform transition-transform duration-300 ease-in-out pointer-events-none ${
-                      notificationsMuted ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
+                  <X size={14} />
                 </button>
               </div>
-            </div>
-          </div>,
+
+              {/* Settings Functions */}
+              <div className="p-2 grid grid-cols-1 gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsMenuOpen(false);
+                    setIsEditModalOpen(true);
+                  }}
+                  className="w-full px-2.5 py-2.5 rounded-[8px] grid grid-cols-[auto_1fr] items-center gap-2.5 text-left text-xs font-semibold text-gray-800 dark:text-slate-100 hover:bg-[#eef4ff] hover:text-[#002e6d] dark:hover:bg-slate-800/80 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                >
+                  <Edit3 size={15} className="text-[#002e6d] dark:text-sky-400" />
+                  <span>{t('profile.editProfile')}</span>
+                </button>
+
+                <div
+                  onClick={handleToggleMuteNotifications}
+                  className="w-full px-2.5 py-2 rounded-[8px] grid grid-cols-[1fr_auto] items-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                >
+                  <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2.5 min-w-0">
+                    {notificationsMuted ? (
+                      <BellOff size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    ) : (
+                      <Bell size={15} className="text-slate-500 dark:text-slate-400 shrink-0" />
+                    )}
+                    <span className="text-xs font-semibold text-gray-800 dark:text-slate-100 truncate">
+                      {isEn ? 'Mute notifications' : 'Tắt thông báo'}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={notificationsMuted}
+                    aria-label={isEn ? 'Mute notifications' : 'Tắt thông báo'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleMuteNotifications();
+                    }}
+                    className={`w-11 h-6 rounded-full p-0.5 inline-grid grid-cols-[1fr] items-center cursor-pointer transition-colors duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-400/50 shadow-inner shrink-0 ${
+                      notificationsMuted ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-slate-600'
+                    }`}
+                  >
+                    <span
+                      style={{ backgroundColor: '#ffffff' }}
+                      className={`w-5 h-5 rounded-full !bg-white dark:!bg-white shadow-md transform transition-transform duration-300 ease-in-out pointer-events-none ${
+                        notificationsMuted ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div
+                  onClick={handleToggleIntroDisabled}
+                  className="w-full px-2.5 py-2 rounded-[8px] grid grid-cols-[1fr_auto] items-center gap-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                >
+                  <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2.5 min-w-0">
+                    <Sparkles
+                      size={15}
+                      className={
+                        introDisabled
+                          ? 'text-emerald-600 dark:text-emerald-400 shrink-0'
+                          : 'text-slate-500 dark:text-slate-400 shrink-0'
+                      }
+                    />
+                    <span className="text-xs font-semibold text-gray-800 dark:text-slate-100 truncate">
+                      {isEn ? 'Disable intro' : 'Tắt intro'}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={introDisabled}
+                    aria-label={isEn ? 'Disable intro' : 'Tắt intro'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleIntroDisabled();
+                    }}
+                    className={`w-11 h-6 rounded-full p-0.5 inline-grid grid-cols-[1fr] items-center cursor-pointer transition-colors duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-400/50 shadow-inner shrink-0 ${
+                      introDisabled ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-slate-600'
+                    }`}
+                  >
+                    <span
+                      style={{ backgroundColor: '#ffffff' }}
+                      className={`w-5 h-5 rounded-full !bg-white dark:!bg-white shadow-md transform transition-transform duration-300 ease-in-out pointer-events-none ${
+                        introDisabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+            </div>,
           document.body
         )}
 

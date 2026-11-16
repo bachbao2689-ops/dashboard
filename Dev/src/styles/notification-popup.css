@@ -115,7 +115,7 @@
 
 /* Liquid-glass surfaces (GUIDELINE/style.md): frosted gradient, strong blur+saturate, layered floating shadow. */
 .notif-glass{background:linear-gradient(135deg,rgba(255,255,255,.8) 0%,rgba(228,241,255,.6) 100%)!important;-webkit-backdrop-filter:blur(28px) saturate(190%)!important;backdrop-filter:blur(28px) saturate(190%)!important;
- border:1px solid rgba(255,255,255,.85)!important;box-shadow:0 22px 48px -12px rgba(18,48,94,.34),0 6px 16px rgba(18,48,94,.12),inset 0 1px 0 rgba(255,255,255,.9)!important}
+ border:1px solid rgba(255,255,255,.85)!important;box-shadow:0 12px 28px -6px rgba(0,46,109,.18),0 4px 12px -2px rgba(0,46,109,.08),inset 0 1px 0 rgba(255,255,255,.9)!important}
 .dark .notif-glass{background:linear-gradient(135deg,rgba(15,23,42,.88) 0%,rgba(9,17,34,.78) 100%)!important;border-color:rgba(59,130,246,.24)!important;
  box-shadow:0 22px 48px -12px rgba(0,0,0,.7),0 6px 16px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)!important}
 .notif-card.notif-glass[data-depth]:not([data-depth="0"]){box-shadow:0 12px 26px -10px rgba(18,48,94,.26)!important}

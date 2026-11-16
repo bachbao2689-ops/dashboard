@@ -118,7 +118,7 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
 
       {isOpen && (
         <FilterPopover onClose={onClose} anchorRef={containerRef} panelRef={panelRef} align={align}
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full mt-1.5 w-56 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] grid grid-rows-[auto_auto_1fr] max-h-80`}
+          className="w-56 rounded-[12px] p-2 animate-in fade-in zoom-in-95 duration-200 grid grid-rows-[auto_auto_1fr] max-h-80"
           onClick={e => e.stopPropagation()}
         >
           <div className="px-1.5 pb-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
@@ -134,7 +134,7 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={lang === 'en' ? 'Search department...' : 'Tìm phòng ban...'}
-                className="w-full text-xs pl-7 pr-6 py-1.5 rounded-[6px] bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/80 text-gray-900 dark:text-white outline-none focus:border-blue-500"
+                className="w-full text-xs pl-7 pr-6 py-1.5 rounded-[6px] bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/80 text-gray-900 dark:text-white outline-none focus:border-blue-500"
                 autoFocus
               />
               {searchQuery && (
@@ -156,14 +156,14 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
                 onChange('');
                 onClose();
               }}
-              className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
+              className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-w-0 hover:bg-slate-900/5 dark:hover:bg-slate-800/70 transition-colors cursor-pointer ${
                 !value
                   ? 'font-bold text-primary dark:text-blue-400 bg-primary/5 dark:bg-primary/10'
                   : 'text-gray-700 dark:text-gray-300'
               }`}
             >
-              <span>{defaultLabel}</span>
-              {!value && <CheckCircle2 size={12} className="text-primary dark:text-blue-400" />}
+              <span className="block min-w-0 truncate">{defaultLabel}</span>
+              {!value && <CheckCircle2 size={12} className="text-primary dark:text-blue-400 shrink-0" />}
             </button>
             {filteredDepartments.map(d => {
               const active = String(d.id) === String(value);
@@ -175,14 +175,14 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
                     onChange(String(d.id));
                     onClose();
                   }}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
+                  className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-w-0 hover:bg-slate-900/5 dark:hover:bg-slate-800/70 transition-colors cursor-pointer ${
                     active
                       ? 'font-bold text-primary dark:text-blue-400 bg-primary/5 dark:bg-primary/10'
                       : 'text-gray-700 dark:text-gray-300'
                   }`}
                 >
-                  <span className="truncate">{d.name}</span>
-                  {active && <CheckCircle2 size={12} className="text-primary dark:text-blue-400" />}
+                  <span className="block min-w-0 truncate" title={d.name}>{d.name}</span>
+                  {active && <CheckCircle2 size={12} className="text-primary dark:text-blue-400 shrink-0" />}
                 </button>
               );
             })}

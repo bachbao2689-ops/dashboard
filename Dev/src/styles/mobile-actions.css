@@ -15,7 +15,13 @@
 @media (max-width: 1279px) {
   .mobile-icon-action {
     display: inline-grid !important;
-    place-items: center;
+    grid-auto-flow: row !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    place-items: center !important;
+    place-content: center !important;
+    justify-content: center !important;
+    align-content: center !important;
     position: relative;
     width: 38px !important;
     min-width: 38px !important;
@@ -25,11 +31,18 @@
     max-height: 38px !important;
     padding: 0 !important;
     border-radius: 8px !important;
+    overflow: visible !important;
     flex-shrink: 0;
   }
+  .hover-magnetic-btn.mobile-icon-action {
+    overflow: visible !important;
+  }
   .mobile-icon-action .mobile-icon-action-glyph {
-    display: grid;
-    place-items: center;
+    display: grid !important;
+    place-items: center !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
   }
   .mobile-icon-action-glyph > svg {
     width: 17px;
@@ -40,12 +53,15 @@
   .mobile-icon-action .mobile-icon-action-label {
     display: none !important;
   }
+  .mobile-icon-action .mobile-action-badge,
   .mobile-action-badge {
-    display: grid;
-    place-items: center;
-    position: absolute;
-    right: -3px;
-    top: -3px;
+    display: grid !important;
+    place-items: center !important;
+    position: absolute !important;
+    right: -4px !important;
+    top: -4px !important;
+    z-index: 5 !important;
+    pointer-events: none;
     min-width: 16px;
     height: 16px;
     border-radius: 99px;
@@ -54,6 +70,18 @@
     color: white;
     font-size: 9px;
     font-weight: 700;
+  }
+  .mobile-icon-action[data-filtered="true"]::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #3b82f6;
+    pointer-events: none;
+    z-index: 4;
   }
   .mobile-actions-row {
     display: grid !important;
@@ -64,6 +92,8 @@
     min-width: 0;
     max-width: 100%;
     overflow-x: auto;
+    padding-top: 5px;
+    padding-right: 5px;
     padding-bottom: 2px;
     -webkit-overflow-scrolling: touch;
   }
@@ -75,8 +105,10 @@
     flex-shrink: 0;
   }
   .mobile-actions-row > .mobile-filter-control {
-    width: 38px;
-    height: 38px;
+    display: inline-grid !important;
+    place-items: center !important;
+    width: auto !important;
+    height: auto !important;
   }
   .mobile-actions-row > .mobile-filter-control > .mobile-icon-action {
     width: 38px !important;

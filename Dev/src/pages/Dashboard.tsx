@@ -1,4 +1,3 @@
-import {ActionButton} from '../components/common/ActionButton';
 import {DashboardAllocationChart} from '../components/features/dashboard/DashboardAllocationChart';
 import {DashboardActivityHistory} from '../components/features/dashboard/DashboardActivityHistory';
 import {taskOwningDepartment,useDashboardPerformance} from '../hooks/useDashboardPerformance';
@@ -33,9 +32,10 @@ const Eyebrow: React.FC<{ children: React.ReactNode; className?: string }> = ({ 
 );
 
 const TextButton: React.FC<{ children: React.ReactNode; onClick?: () => void; className?: string }> = ({ children, onClick, className = '' }) => (
-  <ActionButton icon={<ArrowRight size={12}/>} onClick={onClick} className={`inline-flex items-center gap-1 text-xs font-semibold hover:underline ${className}`}>
-    {children}
-  </ActionButton>
+  <button type="button" onClick={onClick} className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 text-xs font-semibold hover:underline cursor-pointer ${className}`}>
+    <span>{children}</span>
+    <ArrowRight size={12} />
+  </button>
 );
 
 export const Dashboard: React.FC = () => {
@@ -121,19 +121,22 @@ export const Dashboard: React.FC = () => {
 
           <div className="relative z-[100]" ref={searchRef}>
             <div className="grid grid-flow-col auto-cols-max items-center bg-gray-50 dark:bg-[#0a192f] border border-gray-200 dark:border-slate-700/80 rounded-[8px] p-0.5">
-              <ActionButton mobileOnlyIcon icon={<Users size={16}/>} label={s.type === 'department' ? s.name : t('dashboard.selectDept')}
+              <button
+                type="button"
+                aria-label={s.type === 'department' ? s.name : t('dashboard.selectDept')}
                 onClick={() => setShowSearch(!showSearch)}
-                className="grid grid-flow-col auto-cols-max items-center justify-between min-w-[130px] gap-2 px-2.5 py-1 bg-white dark:bg-[#071325] rounded-[6px] shadow-2xs text-xs font-semibold border border-gray-200 dark:border-slate-700/80 transition-colors cursor-pointer"
+                className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 h-9 px-2.5 sm:px-3 bg-white dark:bg-[#071325] rounded-[6px] shadow-2xs text-xs font-semibold border border-gray-200 dark:border-slate-700/80 transition-colors cursor-pointer"
               >
-                <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 truncate">
-                  <span className={INK}>{s.type === 'department' ? s.name : t('dashboard.selectDept')}</span>
-                </div>
-                <ChevronDown size={13} className={MUTED} />
-              </ActionButton>
+                <Users size={15} className="text-primary dark:text-sky-400 shrink-0" />
+                <span className={`max-w-[120px] sm:max-w-[180px] truncate ${INK}`}>
+                  {s.type === 'department' ? s.name : t('dashboard.selectDept')}
+                </span>
+                <ChevronDown size={13} className={`${MUTED} shrink-0`} />
+              </button>
             </div>
 
             {showSearch && (
-              <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-[#0a192f] border border-gray-200 dark:border-slate-700/80 rounded-[8px] shadow-xl overflow-hidden grid grid-cols-1">
+              <div className="dropdown-liquid-glass absolute right-0 top-full mt-2 w-64 bg-white dark:bg-[#0a192f] border border-gray-200 dark:border-slate-700/80 rounded-[8px] shadow-xl overflow-hidden grid grid-cols-1">
                 <div className="p-2 border-b border-gray-100 dark:border-slate-800">
                   <div className="relative">
                     <Search size={14} className={`absolute left-3 top-1/2 -translate-y-1/2 ${MUTED}`} />

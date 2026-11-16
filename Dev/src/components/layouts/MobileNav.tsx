@@ -225,12 +225,12 @@ export const MobileNav: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidden =
           {/* Backdrop Overlay nhẹ không blur (Feedback #3: ko blur background sau) */}
           <div 
             onClick={closeDrawer}
-            className="absolute inset-0 bg-black/10 dark:bg-black/25 transition-opacity"
+            className="absolute inset-0 bg-transparent transition-opacity"
           />
 
           {/* Floating Popover Card */}
           <div 
-            className="absolute left-3 bottom-[calc(76px+env(safe-area-inset-bottom))] w-[270px] max-h-[75vh] bg-white dark:bg-[#0a192f] rounded-[14px] border border-slate-200/90 dark:border-slate-700/80 shadow-2xl overflow-hidden grid grid-cols-1 grid-rows-[auto_1fr_auto] animate-in zoom-in-95 fade-in duration-200"
+            className="dropdown-liquid-glass absolute left-3 bottom-[calc(76px+env(safe-area-inset-bottom))] w-[270px] max-h-[75vh] bg-white dark:bg-[#0a192f] rounded-[14px] border border-slate-200/90 dark:border-slate-700/80 shadow-2xl overflow-hidden grid grid-cols-1 grid-rows-[auto_1fr_auto] animate-in zoom-in-95 fade-in duration-200"
           >
             {/* Header: Tiêu đề Danh mục Tabs & nút đóng */}
             <div className="grid grid-cols-[1fr_auto] items-center px-3 pt-3 pb-2 border-b border-slate-100 dark:border-slate-800">

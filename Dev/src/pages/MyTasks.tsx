@@ -14,9 +14,10 @@ import { useAuthStore } from '../store/authStore';
 import {canViewPersonInTeam,canViewTeamManagement,isDepartmentLeader,isGlobalManager} from '../lib/roleScope';
 import {useWorkspaceDirectory} from '../hooks/useWorkspaceData';
 import { useRememberedState } from '../hooks/useRememberedState';
+import type { CalendarItem } from '../lib/profileCalendar';
 
 export const MyTasks: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const profile = useAuthStore(state => state.profile);
   const globalScope = isGlobalManager(profile);
   const leaderScope = isDepartmentLeader(profile);
@@ -74,22 +75,166 @@ export const MyTasks: React.FC = () => {
   }, [calendar.items, isManager, filterDept, selectedPicId]);
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [searchParams]=useSearchParams();
+  const [drawerHistory, setDrawerHistory] = useState<string[]>([]);
+  const [externalParent, setExternalParent] = useState<{ kind: 'project' | 'campaign'; id: string; name?: string } | null>(null);
+  const [externalParents, setExternalParents] = useState<Record<string, { kind: 'project' | 'campaign'; id: string; name?: string }>>({});
+  const [externalItems, setExternalItems] = useState<Record<string, CalendarItem>>({});
+  const [searchParams, setSearchParams] = useSearchParams();
   const [reportOpen, setReportOpen] = useState(searchParams.get("report")==="1");
   const reportRef = useRef<HTMLDivElement>(null);
   useEffect(()=>{if(searchParams.get("report")==="1")setReportOpen(true);},[searchParams]);
   useEffect(() => { if (reportOpen) reportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [reportOpen]);
-  const selected = scopedCalendarItems.find(item => item.key === selectedKey);
+
+  const urlWorkKey = searchParams.get('work');
+  const syncWorkParam = (workKey: string | null) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (workKey) nextParams.set('work', workKey);
+    else nextParams.delete('work');
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const findCalendarItem = (targetKey: string) =>
+    scopedCalendarItems.find(item => item.key === targetKey)
+    ?? calendar.items.find(item => item.key === targetKey)
+    ?? externalItems[targetKey];
+
+  const resolvedSelectedKey = selectedKey ?? (urlWorkKey && findCalendarItem(urlWorkKey) ? urlWorkKey : null);
+  const selected = resolvedSelectedKey ? findCalendarItem(resolvedSelectedKey) : undefined;
+
+  const urlParentMatch =
+    !selected && !externalParent && urlWorkKey && !findCalendarItem(urlWorkKey)
+      ? urlWorkKey.match(/^(project|campaign):(.+)$/)
+      : null;
+
+  const activeParentPanel = externalParent
+    ? {
+        kind: externalParent.kind,
+        item: {
+          id: externalParent.id,
+          name: externalParent.name || (externalParent.kind === 'campaign' ? t('projects.campaigns') : t('projects.projects')),
+        },
+      }
+    : selected && (selected.kind === 'project' || selected.kind === 'campaign')
+    ? { kind: selected.kind, item: selected.record }
+    : urlParentMatch
+    ? {
+        kind: urlParentMatch[1] as 'project' | 'campaign',
+        item: {
+          id: urlParentMatch[2],
+          name: urlParentMatch[1] === 'campaign' ? t('projects.campaigns') : t('projects.projects'),
+        },
+      }
+    : null;
+
+  const openParentInPage = ({ kind, id, name }: { kind: 'project' | 'campaign'; id: string; name?: string }) => {
+    const targetKey = `${kind}:${id}`;
+    const targetItem = findCalendarItem(targetKey);
+    if (resolvedSelectedKey && resolvedSelectedKey !== targetKey) {
+      setDrawerHistory(prev => [...prev, resolvedSelectedKey]);
+    }
+    if (targetItem) {
+      setExternalParent(null);
+      setSelectedKey(targetItem.key);
+      syncWorkParam(targetItem.key);
+      return;
+    }
+    setExternalParents(prev => ({ ...prev, [targetKey]: { kind, id, name } }));
+    setExternalParent({ kind, id, name });
+    syncWorkParam(targetKey);
+  };
+
+  const openChildWorkInPage = (targetKey: string, fallbackItem: CalendarItem) => {
+    const currentKey = externalParent
+      ? `${externalParent.kind}:${externalParent.id}`
+      : activeParentPanel
+      ? `${activeParentPanel.kind}:${activeParentPanel.item.id}`
+      : resolvedSelectedKey;
+    if (externalParent) {
+      setExternalParents(prev => ({ ...prev, [`${externalParent.kind}:${externalParent.id}`]: externalParent }));
+    } else if (activeParentPanel && !findCalendarItem(`${activeParentPanel.kind}:${activeParentPanel.item.id}`)) {
+      const parentKey = `${activeParentPanel.kind}:${activeParentPanel.item.id}`;
+      setExternalParents(prev => ({
+        ...prev,
+        [parentKey]: {
+          kind: activeParentPanel.kind as 'project' | 'campaign',
+          id: String(activeParentPanel.item.id),
+          name: activeParentPanel.item.name,
+        },
+      }));
+    }
+    if (currentKey && currentKey !== targetKey) {
+      setDrawerHistory(prev => [...prev, currentKey]);
+    }
+    setExternalParent(null);
+    const targetItem = findCalendarItem(targetKey);
+    if (targetItem) {
+      setSelectedKey(targetItem.key);
+      syncWorkParam(targetItem.key);
+      return;
+    }
+    setExternalItems(prev => ({ ...prev, [targetKey]: fallbackItem }));
+    setSelectedKey(targetKey);
+    syncWorkParam(targetKey);
+  };
+
+  const handleDrawerClose = () => {
+    setExternalParent(null);
+    setExternalParents({});
+    setExternalItems({});
+    setSelectedKey(null);
+    setDrawerHistory([]);
+    syncWorkParam(null);
+  };
+
+  const handleDrawerBack = () => {
+    if (drawerHistory.length > 0) {
+      const prevKey = drawerHistory[drawerHistory.length - 1];
+      setDrawerHistory(prev => prev.slice(0, -1));
+      const prevCalendarItem =
+        scopedCalendarItems.find(item => item.key === prevKey)
+        ?? calendar.items.find(item => item.key === prevKey)
+        ?? externalItems[prevKey];
+      if (prevCalendarItem) {
+        setExternalParent(null);
+        setSelectedKey(prevKey);
+        syncWorkParam(prevKey);
+        return;
+      }
+      const prevExternalParent = externalParents[prevKey];
+      if (prevExternalParent) {
+        setExternalParent(prevExternalParent);
+        syncWorkParam(prevKey);
+        return;
+      }
+      setExternalParent(null);
+      setSelectedKey(prevKey);
+      syncWorkParam(prevKey);
+      return;
+    }
+    handleDrawerClose();
+  };
+
+  const backLabel = drawerHistory.length > 0
+    ? (lang === 'en' ? 'Back to previous item' : 'Quay lại mục trước')
+    : (lang === 'en' ? 'Back' : 'Quay lại');
+
   return (
-    <div className="relative flex min-h-full min-w-0">
-      <div className={`min-w-0 flex-1 space-y-6 pb-6 transition-all duration-300 ${selected ? 'hidden xl:block xl:mr-[516px] pr-2' : 'pr-0 lg:pr-4'}`}>
+    <div className="relative grid grid-cols-[minmax(0,1fr)] min-h-full min-w-0">
+      <div className={`min-w-0 space-y-6 pb-6 transition-all duration-300 ${selected || activeParentPanel ? 'hidden xl:block xl:mr-[516px] pr-2' : 'pr-0 lg:pr-4'}`}>
         <ProfileHeader role={role} />
         {/* ActivityTaskCard and ReportHistoryModal are temporarily replaced, retained for later use. */}
         <ProfileCalendar 
           {...calendar} 
           items={scopedCalendarItems}
           onRefresh={calendar.refresh} 
-          onOpen={item => setSelectedKey(item.key)} 
+          onOpen={item => {
+            setExternalParent(null);
+            setExternalParents({});
+            setExternalItems({});
+            setSelectedKey(item.key);
+            setDrawerHistory([]);
+            syncWorkParam(item.key);
+          }} 
           onReport={() => setReportOpen(value => !value)} 
           reportOpen={reportOpen} 
           includeTeamNotifications={isManager}
@@ -146,9 +291,95 @@ export const MyTasks: React.FC = () => {
           <button type="button" onClick={() => setReportOpen(false)} aria-label={t('common.close')} className="rounded-[8px] p-2 text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-slate-700"><X size={18} /></button>
         </div>}
       </div>
-      <TaskDetailPanel task={selected?.kind === 'task' ? selected.record : null} isOpen={selected?.kind === 'task'} onClose={() => setSelectedKey(null)} onTaskUpdated={calendar.refresh} />
-      {selected && (selected.kind === 'project' || selected.kind === 'campaign') && <ProjectCampaignDetailPanel item={selected.record} kind={selected.kind as any} onClose={() => setSelectedKey(null)} onUpdated={calendar.refresh} />}
-      {selected && (selected.kind === 'project_subtask' || selected.kind === 'campaign_subtask') && <SubtaskDetailPanel subtask={selected.record as any} entityType={selected.kind} profile={profile} people={users} onClose={() => setSelectedKey(null)} onUpdated={calendar.refresh} />}
+      <TaskDetailPanel
+        task={!externalParent && selected?.kind === 'task' ? selected.record : null}
+        isOpen={Boolean(!externalParent && selected?.kind === 'task')}
+        onClose={handleDrawerClose}
+        onBack={drawerHistory.length > 0 ? handleDrawerBack : undefined}
+        backLabel={backLabel}
+        onOpenParent={openParentInPage}
+        onTaskUpdated={calendar.refresh}
+      />
+      {activeParentPanel && (
+        <ProjectCampaignDetailPanel
+          item={activeParentPanel.item}
+          kind={activeParentPanel.kind}
+          onClose={handleDrawerClose}
+          onBack={handleDrawerBack}
+          backLabel={backLabel}
+          onOpenSubtask={(subtask, subKind) => {
+            const rawId = String(subtask.id).replace(/^(ps|cs)-/, '');
+            const targetKey = `${subKind}:${rawId}`;
+            openChildWorkInPage(targetKey, {
+              key: targetKey,
+              id: rawId,
+              kind: subKind,
+              title: subtask.title || '',
+              status: subtask.status || null,
+              priority: subtask.priority || null,
+              description: subtask.description || null,
+              start: subtask.start_date || null,
+              end: subtask.due_date || null,
+              due: subtask.due_date || null,
+              dateBasis: 'none',
+              parentId: String(activeParentPanel.item.id),
+              parentName: activeParentPanel.item.name,
+              record: {
+                ...subtask,
+                id: rawId,
+                ...(activeParentPanel.kind === 'campaign'
+                  ? { campaign_id: activeParentPanel.item.id }
+                  : { project_id: activeParentPanel.item.id }),
+              },
+            });
+          }}
+          onOpenTask={(task) => {
+            const taskId = String(task.id);
+            const isProjectSub = taskId.startsWith('ps-');
+            const isCampaignSub = taskId.startsWith('cs-');
+            const tKind = isProjectSub ? 'project_subtask' : isCampaignSub ? 'campaign_subtask' : 'task';
+            const rawId = taskId.replace(/^(ps|cs)-/, '');
+            const targetKey = `${tKind}:${rawId}`;
+            openChildWorkInPage(targetKey, {
+              key: targetKey,
+              id: rawId,
+              kind: tKind,
+              title: task.title || '',
+              status: task.status || null,
+              priority: task.priority || null,
+              description: task.description || null,
+              start: task.start_date || null,
+              end: task.due_date || null,
+              due: task.due_date || null,
+              dateBasis: 'none',
+              parentId: String(activeParentPanel.item.id),
+              parentName: activeParentPanel.item.name,
+              record: {
+                ...task,
+                id: rawId,
+                ...(activeParentPanel.kind === 'campaign'
+                  ? { campaign_id: activeParentPanel.item.id, campaign: task.campaign || { id: activeParentPanel.item.id, name: activeParentPanel.item.name } }
+                  : { project_id: activeParentPanel.item.id, project: task.project || { id: activeParentPanel.item.id, name: activeParentPanel.item.name } }),
+              },
+            });
+          }}
+          onUpdated={calendar.refresh}
+        />
+      )}
+      {!externalParent && selected && (selected.kind === 'project_subtask' || selected.kind === 'campaign_subtask') && (
+        <SubtaskDetailPanel
+          subtask={selected.record as any}
+          entityType={selected.kind}
+          parentName={selected.parentName || undefined}
+          profile={profile}
+          people={users}
+          onClose={handleDrawerClose}
+          onBack={drawerHistory.length > 0 ? handleDrawerBack : undefined}
+          backLabel={backLabel}
+          onOpenParent={openParentInPage}
+          onUpdated={calendar.refresh}
+        />
+      )}
     </div>
   );
 };

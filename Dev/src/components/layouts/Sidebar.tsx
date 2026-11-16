@@ -18,6 +18,7 @@ import {
   Pencil,
   KeyRound,
   LogOut,
+  Globe,
 } from "lucide-react";
 import { useUiStore } from "../../store/uiStore";
 import { useAuthStore, assertOwnAuthAccount } from "../../store/authStore";
@@ -869,7 +870,7 @@ export const Sidebar: React.FC = () => {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { isSidebarCollapsed, toggleSidebarCollapsed, setSidebarCollapsed, theme, toggleTheme, lang, setLang, notificationsMuted } = useUiStore();
+  const { isSidebarCollapsed, toggleSidebarCollapsed, theme, toggleTheme, lang, setLang, notificationsMuted } = useUiStore();
   const { items: notifications, unread } = useNotificationCenter();
   const [markingRead, setMarkingRead] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -924,7 +925,10 @@ export const Sidebar: React.FC = () => {
     }
 
     const reader = new FileReader();
-    reader.addEventListener('load', () => setCropImageSrc(reader.result?.toString() || null));
+    reader.addEventListener('load', () => {
+      setCropImageSrc(reader.result?.toString() || null);
+      setShowSettings(false);
+    });
     reader.readAsDataURL(file);
     if (avatarFileInputRef.current) avatarFileInputRef.current.value = '';
   };
@@ -1030,7 +1034,7 @@ export const Sidebar: React.FC = () => {
     useSidebarTrackingData();
 
   const [sidebarWidth, setSidebarWidth] = useRememberedState<number>(
-    'layout.sidebarWidth',
+    'layout.sidebar_width',
     DEFAULT_SIDEBAR_WIDTH
   );
   const [resizing, setResizing] = useState(false);
@@ -1097,38 +1101,28 @@ export const Sidebar: React.FC = () => {
 
   const currentDragWidthRef = useRef<number>(DEFAULT_SIDEBAR_WIDTH);
 
-  // Drag resize handler with Smooth Tracking & Midpoint Snap:
-  // - While dragging: continuous live width tracking (clamped 80..MAX_SIDEBAR_WIDTH)
-  // - On mouseUp:
-  //   * If dragged < 176px (more than half towards crop) -> auto-snap to collapsed (80px)
-  //   * If dragged >= 176px (more than half towards expand) -> auto-snap to expanded (272px or dragged width)
+  // Drag resize handler (only active when Sidebar is expanded; collapse/expand is toggle-button only):
   useEffect(() => {
-    if (!resizing) {
+    if (!resizing || isSidebarCollapsed) {
       document.documentElement.removeAttribute('data-sidebar-resizing');
       return;
     }
     document.documentElement.setAttribute('data-sidebar-resizing', 'true');
     const handleMouseMove = (event: MouseEvent) => {
       const next = Math.round(event.clientX);
-      const clamped = Math.max(80, Math.min(MAX_SIDEBAR_WIDTH, next));
+      const clamped = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, next));
       currentDragWidthRef.current = clamped;
       document.documentElement.style.setProperty('--sidebar-width', `${clamped}px`);
     };
     const handleMouseUp = () => {
       setResizing(false);
       document.documentElement.removeAttribute('data-sidebar-resizing');
-      const finalWidth = currentDragWidthRef.current;
-      const MIDPOINT = 176; // (80 + 272) / 2
-      if (finalWidth < MIDPOINT) {
-        setSidebarCollapsed(true);
-        document.documentElement.style.setProperty('--sidebar-width', `${DEFAULT_SIDEBAR_WIDTH}px`);
-        setSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
-      } else {
-        setSidebarCollapsed(false);
-        const resolvedWidth = finalWidth >= MIN_SIDEBAR_WIDTH ? finalWidth : DEFAULT_SIDEBAR_WIDTH;
-        document.documentElement.style.setProperty('--sidebar-width', `${resolvedWidth}px`);
-        setSidebarWidth(resolvedWidth);
-      }
+      const resolvedWidth = Math.max(
+        MIN_SIDEBAR_WIDTH,
+        Math.min(MAX_SIDEBAR_WIDTH, currentDragWidthRef.current)
+      );
+      document.documentElement.style.setProperty('--sidebar-width', `${resolvedWidth}px`);
+      setSidebarWidth(resolvedWidth);
     };
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);
@@ -1137,7 +1131,7 @@ export const Sidebar: React.FC = () => {
       document.removeEventListener('mouseup', handleMouseUp);
       document.documentElement.removeAttribute('data-sidebar-resizing');
     };
-  }, [resizing, setSidebarWidth, setSidebarCollapsed]);
+  }, [resizing, isSidebarCollapsed, setSidebarWidth]);
 
   const role = profile?.role || 'member';
   const isLeader = canViewTeamManagement(profile);
@@ -1789,21 +1783,29 @@ export const Sidebar: React.FC = () => {
         'app-sidebar app-sidebar-inner w-full h-full card-hub flex flex-col flex-shrink-0 z-10 relative shadow-sm',
         isSidebarCollapsed ? 'items-center py-2.5 px-0' : 'pt-2.5 pb-2.5'
       )}>
-        {/* Right-edge Drag Resize Handle */}
-        <div
-          onMouseDown={e => {
-            e.preventDefault();
-            setResizing(true);
-          }}
-          onDoubleClick={() => {
-            setSidebarCollapsed(false);
-            setSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
-          }}
-          title={lang === 'en' ? 'Drag to resize sidebar (Double click to reset)' : 'Kéo để thay đổi độ rộng Sidebar (Nhấp đúp để đặt lại)'}
-          className={cn('sb-resize-handle hidden xl:flex', resizing && 'is-resizing')}
-        >
-          <span className="sb-resize-grip" />
-        </div>
+        {/* Right-edge Drag Resize Handle (only when expanded; collapse/expand is toggle-button only) */}
+        {!isSidebarCollapsed && (
+          <div
+            onMouseDown={e => {
+              e.preventDefault();
+              currentDragWidthRef.current =
+                Number.isFinite(sidebarWidth) &&
+                sidebarWidth >= MIN_SIDEBAR_WIDTH &&
+                sidebarWidth <= MAX_SIDEBAR_WIDTH
+                  ? sidebarWidth
+                  : DEFAULT_SIDEBAR_WIDTH;
+              setResizing(true);
+            }}
+            onDoubleClick={() => {
+              document.documentElement.style.setProperty('--sidebar-width', `${DEFAULT_SIDEBAR_WIDTH}px`);
+              setSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+            }}
+            title={lang === 'en' ? 'Drag to resize sidebar (Double click to reset)' : 'Kéo để thay đổi độ rộng Sidebar (Nhấp đúp để đặt lại)'}
+            className={cn('sb-resize-handle hidden xl:grid xl:place-items-center', resizing && 'is-resizing')}
+          >
+            <span className="sb-resize-grip" />
+          </div>
+        )}
 
         {/* ==========================================
             ROW 1 (TOP): LOGO + PHUC SINH CONSUMERS (Centered & scaled +20%)
@@ -1817,7 +1819,7 @@ export const Sidebar: React.FC = () => {
               className="w-9 h-9 grid place-items-center shrink-0 group relative"
               title="Phuc Sinh Consumers"
             >
-              <PhucSinhLogoMotion variant="mark" size="compact" replayOnHover />
+              <PhucSinhLogoMotion variant="mark" size="compact" animated={false} />
             </NavLink>
             <button
               type="button"
@@ -1838,7 +1840,7 @@ export const Sidebar: React.FC = () => {
               className="grid place-items-center min-w-0 group"
               title="Phuc Sinh Consumers"
             >
-              <PhucSinhLogoMotion variant="full" size="sidebar" replayOnHover />
+              <PhucSinhLogoMotion variant="full" size="sidebar" animated={false} />
             </NavLink>
           </div>
         )}
@@ -2359,13 +2361,18 @@ export const Sidebar: React.FC = () => {
                 setShowNotifs(false);
                 setShowCollapsedSearch(false);
                 setShowSettings(!showSettings);
+                hideTooltip();
               }}
-              title={`${staffName} (${lang === "en" ? "Account & Settings" : "Tài khoản & Cài đặt"})`}
-              onMouseEnter={(e) => showTooltip(`${staffName} · ${lang === "en" ? "Account & Settings" : "Tài khoản & Cài đặt"}`, e)}
+              aria-label={`${staffName} · ${lang === "en" ? "Account & Settings" : "Tài khoản & Cài đặt"}`}
+              onMouseEnter={(e) => {
+                if (!showSettings) {
+                  showTooltip(`${staffName} · ${lang === "en" ? "Account & Settings" : "Tài khoản & Cài đặt"}`, e);
+                }
+              }}
               onMouseLeave={hideTooltip}
-              className="group/avatar relative grid place-items-center shrink-0 cursor-pointer"
+              className="relative grid place-items-center shrink-0 cursor-pointer"
             >
-              <div className="relative group/avt">
+              <div className="relative">
                 <div className="h-9 w-9 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-emerald-500 dark:to-teal-600 text-white font-bold text-xs shadow-xs ring-2 ring-white/80 dark:ring-slate-800/80 shrink-0">
                   {profile?.avatar_url ? (
                     <img src={profile.avatar_url} alt={staffName} className="w-full h-full object-cover" />
@@ -2373,34 +2380,10 @@ export const Sidebar: React.FC = () => {
                     <span>{staffInitials}</span>
                   )}
                 </div>
-                {/* Pencil overlay on hover */}
-                <div
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    avatarFileInputRef.current?.click();
-                  }}
-                  title={lang === 'en' ? 'Click to change avatar' : 'Bấm để đổi ảnh đại diện'}
-                  className="absolute inset-0 rounded-full bg-black/45 opacity-0 group-hover/avt:opacity-100 transition-opacity grid place-items-center cursor-pointer"
-                >
-                  {isUploadingAvatar ? (
-                    <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <Pencil size={13} className="text-white" />
-                  )}
-                </div>
                 <span
                   aria-hidden="true"
                   className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
                 />
-                {updateInfo && (
-                  <span
-                    aria-label={lang === 'en' ? 'Software update available' : 'Có bản cập nhật mới'}
-                    className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-2 ring-white dark:ring-slate-900 animate-pulse"
-                  />
-                )}
-              </div>
-              <div className="pointer-events-none absolute left-full ml-3 z-[9999] hidden group-hover/avatar:flex items-center whitespace-nowrap rounded-[6px] bg-gray-900 dark:bg-[#0a192f] px-2.5 py-1.5 text-xs font-semibold text-white shadow-xl border border-gray-800 dark:border-slate-700">
-                {staffName} · {lang === "en" ? "Account & Settings" : "Tài khoản & Cài đặt"}
               </div>
             </button>
           </div>
@@ -2421,15 +2404,8 @@ export const Sidebar: React.FC = () => {
               )}
               title={lang === "en" ? "Account & Settings" : "Tài khoản & Cài đặt"}
             >
-              {/* Column 1: Avatar with hover pencil */}
-              <div
-                className="relative shrink-0 group/avt cursor-pointer"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  avatarFileInputRef.current?.click();
-                }}
-                title={lang === 'en' ? 'Click to change avatar' : 'Bấm để đổi ảnh đại diện'}
-              >
+              {/* Column 1: Avatar */}
+              <div className="relative shrink-0">
                 <div className="h-9 w-9 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-emerald-500 dark:to-teal-600 text-white font-bold text-xs shadow-xs ring-2 ring-white/80 dark:ring-slate-800/80">
                   {profile?.avatar_url ? (
                     <img src={profile.avatar_url} alt={staffName} className="w-full h-full object-cover" />
@@ -2437,24 +2413,10 @@ export const Sidebar: React.FC = () => {
                     <span>{staffInitials}</span>
                   )}
                 </div>
-                {/* Pencil overlay */}
-                <div className="absolute inset-0 rounded-full bg-black/45 opacity-0 group-hover/avt:opacity-100 transition-opacity grid place-items-center">
-                  {isUploadingAvatar ? (
-                    <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <Pencil size={13} className="text-white" />
-                  )}
-                </div>
                 <span
                   aria-hidden="true"
                   className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
                 />
-                {updateInfo && (
-                  <span
-                    aria-label={lang === 'en' ? 'Software update available' : 'Có bản cập nhật mới'}
-                    className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-2 ring-white dark:ring-slate-900 animate-pulse"
-                  />
-                )}
               </div>
 
               {/* Column 2: Name & Role */}
@@ -2550,7 +2512,7 @@ export const Sidebar: React.FC = () => {
                       }
                     : { top: 60, left: 84 };
                 })()}
-                className="fixed w-[280px] p-2 bg-white dark:bg-[#0a192f] rounded-[8px] shadow-2xl border border-gray-200 dark:border-slate-700 z-[9999] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
+                className="dropdown-liquid-glass fixed w-[280px] p-2 bg-white dark:bg-[#0a192f] rounded-[8px] shadow-2xl border border-gray-200 dark:border-slate-700 z-[9999] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
               >
                 <form
                   onSubmit={(e) => {
@@ -2611,7 +2573,7 @@ export const Sidebar: React.FC = () => {
           )}
 
         {/* PORTAL TOOLTIP FOR COLLAPSED SIDEBAR ITEMS */}
-        {floatingTooltip && isSidebarCollapsed &&
+        {floatingTooltip && isSidebarCollapsed && !showSettings && !showNotifs && !showCollapsedSearch &&
           createPortal(
             <div
               style={{
@@ -2647,7 +2609,7 @@ export const Sidebar: React.FC = () => {
                     }
                   : { top: 60, left: 12 };
               })()}
-              className="notif-glass fixed w-[min(360px,calc(100vw-24px))] bg-white dark:bg-[#0a192f] rounded-[8px] shadow-2xl border border-gray-200 dark:border-slate-700 z-[9999] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+              className="dropdown-liquid-glass fixed w-[min(360px,calc(100vw-24px))] bg-white dark:bg-[#0a192f] rounded-[8px] shadow-2xl border border-gray-200 dark:border-slate-700 z-[9999] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
             >
               <div className="px-4 py-3 border-b border-gray-100 dark:border-slate-700/80 font-semibold text-gray-800 dark:text-gray-100 flex justify-between items-center">
                 <span className="text-xs font-semibold">
@@ -2780,9 +2742,14 @@ export const Sidebar: React.FC = () => {
             <div
               ref={settingsPanelRef}
               style={(() => {
+                const baseStyle: React.CSSProperties = {
+                  maxHeight: 'calc(100vh - 32px)',
+                  overflowY: 'auto',
+                };
                 const r = settingsBtnRef.current?.getBoundingClientRect();
-                if (!r) return { bottom: 24, left: isSidebarCollapsed ? 84 : 280 };
+                if (!r) return { ...baseStyle, bottom: 24, left: isSidebarCollapsed ? 84 : 280 };
                 return {
+                  ...baseStyle,
                   bottom: isSidebarCollapsed
                     ? Math.max(16, window.innerHeight - r.bottom)
                     : Math.max(16, window.innerHeight - r.top + 8),
@@ -2791,17 +2758,47 @@ export const Sidebar: React.FC = () => {
                     : Math.min(Math.max(12, r.left), window.innerWidth - 260),
                 };
               })()}
-              className="fixed z-[9999] w-[240px] p-2 rounded-[12px] bg-white dark:bg-[#0a192f] border border-gray-200 dark:border-slate-700 shadow-2xl animate-in fade-in zoom-in-95 duration-150 grid grid-cols-1 gap-1 pointer-events-auto"
+              className="dropdown-liquid-glass fixed z-[9999] w-[240px] p-2 rounded-[12px] bg-white dark:bg-[#0a192f] border border-gray-200 dark:border-slate-700 shadow-2xl animate-in fade-in zoom-in-95 duration-150 grid grid-cols-1 gap-1 pointer-events-auto"
             >
               {/* Header User Info */}
               <div className="grid grid-cols-[auto_1fr] items-center gap-2.5 p-2 rounded-[8px] bg-slate-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700/50">
-                <div className="h-9 w-9 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-emerald-500 dark:to-teal-600 text-white font-bold text-xs shadow-xs ring-2 ring-white/80 dark:ring-slate-800/80">
-                  {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt={staffName} className="w-full h-full object-cover" />
-                  ) : (
-                    <span>{staffInitials}</span>
+                <button
+                  type="button"
+                  onClick={() => avatarFileInputRef.current?.click()}
+                  disabled={isUploadingAvatar}
+                  title={lang === 'en' ? 'Click to change avatar' : 'Bấm để đổi ảnh đại diện'}
+                  aria-label={lang === 'en' ? 'Click to change avatar' : 'Bấm để đổi ảnh đại diện'}
+                  className="relative group/avt h-9 w-9 shrink-0 rounded-full grid place-items-center cursor-pointer disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#002e6d] dark:focus-visible:ring-sky-400"
+                >
+                  <div className="h-9 w-9 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-emerald-500 dark:to-teal-600 text-white font-bold text-xs shadow-xs ring-2 ring-white/80 dark:ring-slate-800/80">
+                    {profile?.avatar_url ? (
+                      <img src={profile.avatar_url} alt={staffName} className="w-full h-full object-cover" />
+                    ) : (
+                      <span>{staffInitials}</span>
+                    )}
+                  </div>
+                  <div
+                    className={`absolute inset-0 rounded-full bg-black/45 transition-opacity grid place-items-center ${
+                      isUploadingAvatar
+                        ? 'opacity-100'
+                        : 'opacity-0 group-hover/avt:opacity-100 group-focus-visible/avt:opacity-100'
+                    }`}
+                  >
+                    {isUploadingAvatar ? (
+                      <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <Pencil size={13} className="text-white" />
+                    )}
+                  </div>
+                  {!isUploadingAvatar && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 shadow-xs grid place-items-center text-[#002e6d] dark:text-sky-400"
+                    >
+                      <Pencil size={9} strokeWidth={2.2} />
+                    </span>
                   )}
-                </div>
+                </button>
                 <div className="grid grid-cols-1 min-w-0">
                   <span className="font-bold text-xs text-[#002e6d] dark:text-white truncate">{staffName}</span>
                   <span className="text-[10px] text-gray-400 truncate">{profile?.email || staffPositionLabel || 'User'}</span>
@@ -2856,6 +2853,36 @@ export const Sidebar: React.FC = () => {
                 </span>
                 <ChevronRight size={14} className="text-gray-400" />
               </button>
+
+              {isSidebarCollapsed && (
+                <>
+                  {/* Light / Dark Mode Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => toggleTheme()}
+                    className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
+                  >
+                    {theme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-indigo-600" />}
+                    <span>{lang === 'en' ? 'Appearance' : 'Giao diện'}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-[6px] bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase">
+                      {theme === 'dark' ? (lang === 'en' ? 'Dark' : 'Tối') : (lang === 'en' ? 'Light' : 'Sáng')}
+                    </span>
+                  </button>
+
+                  {/* Language Toggle (VIE / ENG) */}
+                  <button
+                    type="button"
+                    onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
+                    className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
+                  >
+                    <Globe size={15} className="text-emerald-500" />
+                    <span>{lang === 'en' ? 'Language' : 'Ngôn ngữ'}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-[6px] bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase">
+                      {lang === 'vi' ? 'VIE' : 'ENG'}
+                    </span>
+                  </button>
+                </>
+              )}
 
               {/* 4. Đăng xuất (Sign out) */}
               <div className="border-t border-gray-100 dark:border-slate-800 pt-1 mt-0.5">

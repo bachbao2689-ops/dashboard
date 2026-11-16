@@ -230,21 +230,15 @@ export const MobileHomeHub: React.FC<MobileHomeHubProps> = ({
             >
               <Avatar name={profile?.name || 'Staff'} src={profile?.avatar_url || undefined} className="w-full h-full text-xs font-bold" />
             </button>
-            {updateInfo && (
-              <span
-                aria-label={isEn ? 'Software update available' : 'Có bản cập nhật mới'}
-                className="pointer-events-none absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-sky-500 ring-2 ring-white dark:ring-[#0a192f] animate-pulse"
-              />
-            )}
 
             {/* Avatar Popover Menu (Feedback #6: Theme, Lang, Profile) */}
             {avatarMenuOpen && (
               <>
                 <div 
-                  className="fixed inset-0 z-40 bg-black/10 dark:bg-black/25"
+                  className="fixed inset-0 z-40 bg-transparent"
                   onClick={() => setAvatarMenuOpen(false)}
                 />
-                <div className="absolute left-0 top-full mt-2 w-64 p-2.5 rounded-[14px] bg-white dark:bg-[#0a192f] border border-gray-200/90 dark:border-slate-700 shadow-2xl z-50 grid grid-cols-1 gap-1.5 animate-in zoom-in-95 duration-150">
+                <div className="dropdown-liquid-glass absolute left-0 top-full mt-2 w-64 p-2.5 rounded-[14px] bg-white dark:bg-[#0a192f] border border-gray-200/90 dark:border-slate-700 shadow-2xl z-50 grid grid-cols-1 gap-1.5 animate-in zoom-in-95 duration-150">
                   {/* User Info Card */}
                   <div className="grid grid-cols-[auto_1fr] items-center gap-2.5 p-2 rounded-[8px] bg-slate-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700/50">
                     <Avatar name={profile?.name || 'Staff'} src={profile?.avatar_url || undefined} className="w-9 h-9 rounded-full text-xs font-bold" />
@@ -559,10 +553,10 @@ export const MobileHomeHub: React.FC<MobileHomeHubProps> = ({
             {quickCreateOpen && (
               <>
                 <div
-                  className="fixed inset-0 z-40 bg-black/10 dark:bg-black/25"
+                  className="fixed inset-0 z-40 bg-transparent"
                   onClick={() => setQuickCreateOpen(false)}
                 />
-                <div className="absolute right-0 bottom-full mb-3 w-56 p-1.5 rounded-[12px] bg-white dark:bg-[#0a192f] border border-gray-200/90 dark:border-slate-700 shadow-2xl z-50 grid grid-cols-1 gap-1 animate-in zoom-in-95 duration-150">
+                <div className="dropdown-liquid-glass absolute right-0 bottom-full mb-3 w-56 p-1.5 rounded-[12px] bg-white dark:bg-[#0a192f] border border-gray-200/90 dark:border-slate-700 shadow-2xl z-50 grid grid-cols-1 gap-1 animate-in zoom-in-95 duration-150">
                   <button
                     type="button"
                     onClick={() => {
@@ -606,12 +600,12 @@ export const MobileHomeHub: React.FC<MobileHomeHubProps> = ({
           {/* Backdrop Overlay nhẹ không blur */}
           <div 
             onClick={() => setNavDrawerOpen(false)}
-            className="absolute inset-0 bg-black/10 dark:bg-black/25 transition-opacity"
+            className="absolute inset-0 bg-transparent transition-opacity"
           />
 
           {/* Floating Popover Card */}
           <div 
-            className="absolute left-4 bottom-[calc(76px+env(safe-area-inset-bottom))] w-[270px] max-h-[75vh] bg-white dark:bg-[#0a192f] rounded-[14px] border border-slate-200/90 dark:border-slate-700/80 shadow-2xl overflow-hidden grid grid-cols-1 grid-rows-[auto_1fr_auto] animate-in zoom-in-95 fade-in duration-200"
+            className="dropdown-liquid-glass absolute left-4 bottom-[calc(76px+env(safe-area-inset-bottom))] w-[270px] max-h-[75vh] bg-white dark:bg-[#0a192f] rounded-[14px] border border-slate-200/90 dark:border-slate-700/80 shadow-2xl overflow-hidden grid grid-cols-1 grid-rows-[auto_1fr_auto] animate-in zoom-in-95 fade-in duration-200"
           >
             {/* Header: Tiêu đề Danh mục Tabs & nút đóng */}
             <div className="grid grid-cols-[1fr_auto] items-center px-3 pt-3 pb-2 border-b border-slate-100 dark:border-slate-800">

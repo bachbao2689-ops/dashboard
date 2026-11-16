@@ -255,7 +255,7 @@ export const CampaignPanel: React.FC<{
       supabase.from('campaign_members').select('campaign_id, assignee:user_id(id,name,avatar_url)'),
       supabase.from('activity_log').select('entity_id').eq('entity_type', 'campaign').eq('action', 'comment'),
       profile?.id ? supabase.from('notifications').select('entity_id').eq('user_id', profile.id).eq('entity_type', 'campaign').is('read_at', null) : Promise.resolve({ data: [] } as any),
-      propPeople?.length ? Promise.resolve({ data: propPeople } as any) : supabase.from('profiles').select('id, name, avatar_url')
+      propPeople?.length ? Promise.resolve({ data: propPeople } as any) : supabase.from('users').select('id, name, avatar_url').eq('is_active', true)
     ]);
     if (token !== request.current) return;
     if (error) { toast.error('Không thể tải Campaign'); return; }

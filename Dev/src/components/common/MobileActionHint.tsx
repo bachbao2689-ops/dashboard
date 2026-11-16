@@ -11,6 +11,7 @@ export function MobileActionHint() {
       if (!window.matchMedia('(max-width: 1279px)').matches || !(event.target instanceof Element)) return;
       const button = event.target.closest<HTMLElement>('[data-mobile-label], .mobile-nav-container a, .dashboard-top-chrome button');
       if (!button || button.matches(':disabled') || button.closest('[inert]')) return;
+      if (button.hasAttribute('aria-expanded') || button.classList.contains('filter-dropdown-trigger')) return;
       const label = button.dataset.mobileLabel || button.getAttribute('aria-label') || button.getAttribute('title');
       if (!label) return;
       const rect = button.getBoundingClientRect();

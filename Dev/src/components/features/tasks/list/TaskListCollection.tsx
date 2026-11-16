@@ -81,27 +81,54 @@ export function TaskListCollection({loading, filteredTasks, groupedTasks, groupB
                 <div className="divide-y divide-gray-100 dark:divide-slate-700 xl:hidden">
                   {groupTasks.map(task => {
                     const isSubtask = Boolean((task as any).checklist_item_id || (task as any).parent_task_id || String(task.id).includes('::item:') || String(task.id).includes('-ci-'));
+                    const isInPhase = Boolean(task.workflow_phase_id);
+                    const commentCount = taskCommentCounts.counts[task.id]?.count ?? 0;
                     return (
                     <div key={task.id} className="px-3 py-3">
-                      <div className="grid grid-flow-col auto-cols-max items-center gap-2.5 min-w-0">
-                        <button type="button" onClick={() => onOpenTask(task)} className="task-list-mobile-title">
+                      <div className="grid grid-cols-[minmax(0,max-content)_auto] items-center gap-1.5 min-w-0 max-w-full overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => onOpenTask(task)}
+                          className={
+                            isSubtask
+                              ? 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 min-w-0 text-left text-sm font-semibold text-gray-900 dark:text-gray-100 cursor-pointer'
+                              : 'grid grid-cols-[minmax(0,1fr)] items-center min-w-0 text-left text-sm font-semibold text-gray-900 dark:text-gray-100 cursor-pointer'
+                          }
+                        >
                           {isSubtask && (
-                            <span className="inline-grid grid-flow-col auto-cols-max items-center px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 shrink-0 mr-1.5">
+                            <span className="inline-grid grid-flow-col auto-cols-max items-center px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 shrink-0">
                               Subtask
                             </span>
                           )}
-                          <span className="min-w-0 flex-1 truncate">{task.title}</span>
-                          <ChevronRight size={15} aria-hidden="true" className="shrink-0 text-gray-400" />
+                          <span className="block min-w-0 truncate">{task.title}</span>
                         </button>
-                        {(taskCommentCounts.counts[task.id]?.count ?? 0) > 0 && (
-                          <CommentPreviewPopover
-                            entityType={task.id.startsWith('cs-') ? 'campaign_subtask' : task.id.startsWith('ps-') ? 'project_subtask' : 'task'}
-                            entityId={task.id}
-                            entityTitle={task.title}
-                            count={taskCommentCounts.counts[task.id]?.count ?? 0}
-                            onOpenFull={() => onOpenTask(task)}
-                          />
-                        )}
+                        <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                          {isInPhase && (
+                            <span
+                              title={lang === 'en' ? 'Task inside Workflow Phase' : 'Task thuộc Phase trong Workflow'}
+                              className="inline-grid grid-flow-col auto-cols-max items-center px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 shrink-0 whitespace-nowrap"
+                            >
+                              Phase
+                            </span>
+                          )}
+                          {commentCount > 0 && (
+                            <CommentPreviewPopover
+                              entityType={task.id.startsWith('cs-') ? 'campaign_subtask' : task.id.startsWith('ps-') ? 'project_subtask' : 'task'}
+                              entityId={task.id}
+                              entityTitle={task.title}
+                              count={commentCount}
+                              onOpenFull={() => onOpenTask(task)}
+                            />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onOpenTask(task)}
+                            aria-label={task.title}
+                            className="grid place-items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer shrink-0"
+                          >
+                            <ChevronRight size={15} aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
                       <p className="task-list-mobile-meta">
                         <span className="shrink-0">#{task.task_ref || task.id.split('-')[0]}</span>
@@ -190,6 +217,8 @@ export function TaskListCollection({loading, filteredTasks, groupedTasks, groupB
                   <tbody className="divide-y divide-gray-100 dark:divide-slate-700">
                     {groupTasks.map((task) => {
                       const isSubtask = Boolean((task as any).checklist_item_id || (task as any).parent_task_id || String(task.id).includes('::item:') || String(task.id).includes('-ci-'));
+                      const isInPhase = Boolean(task.workflow_phase_id);
+                      const commentCount = taskCommentCounts.counts[task.id]?.count ?? 0;
                       return (
                       <tr key={task.id} onClick={() => onOpenTask(task)} className={`task-list-row hover-row-effect group ${task.campaign?.name ? 'hover-row-campaign' : task.project?.name ? 'hover-row-project' : ''} ${deletingIds.includes(task.id) ? 'animate-fade-out' : ''}`} data-selected={selectedTasks.includes(task.id)} data-completed={['done', 'complete', 'completed'].includes((task.status || '').toLowerCase())}>
                         <td className="p-4 overflow-hidden">
@@ -203,21 +232,35 @@ export function TaskListCollection({loading, filteredTasks, groupedTasks, groupB
                         </td>
                         <td className="p-4 text-sm text-gray-500 dark:text-gray-400 font-medium overflow-hidden"><span className="truncate block">#{task.task_ref || task.id.split('-')[0]}</span></td>
                         <td className="p-4 overflow-hidden">
-                          <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 overflow-hidden">
-                            {isSubtask && (
-                              <span className="inline-grid grid-flow-col auto-cols-max items-center px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 shrink-0">
-                                Subtask
-                              </span>
-                            )}
-                            <span className="task-list-row-title truncate font-medium text-gray-900 dark:text-gray-100" title={task.title}>{task.title}</span>
-                            {(taskCommentCounts.counts[task.id]?.count ?? 0) > 0 && (
-                              <CommentPreviewPopover
-                                entityType={task.id.startsWith('cs-') ? 'campaign_subtask' : task.id.startsWith('ps-') ? 'project_subtask' : 'task'}
-                                entityId={task.id}
-                                entityTitle={task.title}
-                                count={taskCommentCounts.counts[task.id]?.count ?? 0}
-                                onOpenFull={() => onOpenTask(task)}
-                              />
+                          <div className="grid grid-cols-[minmax(0,max-content)_auto] items-center gap-1.5 min-w-0 max-w-full overflow-hidden">
+                            <div className={isSubtask ? 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 min-w-0' : 'min-w-0'}>
+                              {isSubtask && (
+                                <span className="inline-grid grid-flow-col auto-cols-max items-center px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 shrink-0">
+                                  Subtask
+                                </span>
+                              )}
+                              <span className="task-list-row-title block min-w-0 truncate font-medium text-gray-900 dark:text-gray-100" title={task.title}>{task.title}</span>
+                            </div>
+                            {(isInPhase || commentCount > 0) && (
+                              <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                                {isInPhase && (
+                                  <span
+                                    title={lang === 'en' ? 'Task inside Workflow Phase' : 'Task thuộc Phase trong Workflow'}
+                                    className="inline-grid grid-flow-col auto-cols-max items-center px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 shrink-0 whitespace-nowrap"
+                                  >
+                                    Phase
+                                  </span>
+                                )}
+                                {commentCount > 0 && (
+                                  <CommentPreviewPopover
+                                    entityType={task.id.startsWith('cs-') ? 'campaign_subtask' : task.id.startsWith('ps-') ? 'project_subtask' : 'task'}
+                                    entityId={task.id}
+                                    entityTitle={task.title}
+                                    count={commentCount}
+                                    onOpenFull={() => onOpenTask(task)}
+                                  />
+                                )}
+                              </div>
                             )}
                           </div>
                         </td>

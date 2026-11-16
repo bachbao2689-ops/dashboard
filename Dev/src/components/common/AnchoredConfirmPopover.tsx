@@ -136,7 +136,7 @@ export const AnchoredConfirmPopover: React.FC<AnchoredConfirmPopoverProps> = ({
     : 'bg-amber-500 hover:bg-amber-600 text-white shadow-xs dark:bg-amber-500 dark:hover:bg-amber-400';
 
   const cardSurfaceClass =
-    'w-[300px] max-w-[calc(100vw-24px)] rounded-[12px] dark:rounded-[8px] border border-white/90 ring-1 ring-[#dce8fa] bg-gradient-to-br from-white/96 to-[#f5faff]/92 backdrop-blur-xl shadow-[inset_0_1.5px_1px_0_rgba(255,255,255,1),inset_0_0_14px_0_rgba(255,255,255,0.45),0_14px_30px_-6px_rgba(0,46,109,0.16),0_4px_10px_-2px_rgba(0,0,0,0.06)] text-gray-800 dark:ring-0 dark:bg-none dark:bg-[#0a192f] dark:border-slate-700/80 dark:text-slate-100 dark:shadow-2xl overflow-hidden';
+    'popup-liquid-glass w-[300px] max-w-[calc(100vw-24px)] rounded-[12px] dark:rounded-[8px] border border-white/90 ring-1 ring-[#dce8fa] bg-gradient-to-br from-white/96 to-[#f5faff]/92 backdrop-blur-xl shadow-[inset_0_1.5px_1px_0_rgba(255,255,255,1),inset_0_0_14px_0_rgba(255,255,255,0.45),0_14px_30px_-6px_rgba(0,46,109,0.16),0_4px_10px_-2px_rgba(0,0,0,0.06)] text-gray-800 dark:ring-0 dark:bg-none dark:bg-[#0a192f] dark:border-slate-700/80 dark:text-slate-100 dark:shadow-2xl overflow-hidden';
 
   const cardContent = (
     <div

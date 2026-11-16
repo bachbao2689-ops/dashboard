@@ -101,11 +101,29 @@ test('Software Update tab uses checking default state, Sparkles-free badge, inli
   assert.match(pageSrc, /<SidebarMechanismModal[\s\S]*\binline\b/, 'Mechanism guide must render inline without popup');
   assert.equal(pageSrc.includes('SOFTWARE_UPDATE_NOTES_VI'), true);
   assert.equal(pageSrc.includes('SOFTWARE_UPDATE_NOTES_EN'), true);
+  assert.equal(pageSrc.includes('SOFTWARE_UPDATE_SECTIONS_VI'), true);
+  assert.equal(pageSrc.includes('SOFTWARE_UPDATE_SECTIONS_EN'), true);
+  assert.equal(pageSrc.includes('<h2'), true);
+  assert.equal(pageSrc.includes('Tắt intro'), true);
+  assert.equal(pageSrc.includes('ArrowLeft'), true);
+  assert.equal(pageSrc.includes('nút quay lại'), true);
+  assert.equal(pageSrc.includes('Dropdown'), true);
+  assert.equal(pageSrc.includes('Crop Blur'), true);
+  assert.equal(pageSrc.includes('Responsive Mobile'), true);
   assert.equal(pageSrc.includes('Light Mode & Giao diện mới'), true);
   assert.equal(pageSrc.includes('Smart UX/UI'), true);
   assert.equal(pageSrc.includes('Software Update & Cơ chế'), true);
   assert.equal(pageSrc.includes('Hồ sơ & Thông báo nâng cấp'), true);
   assert.equal(pageSrc.includes('Tinh chỉnh UX/UI các tab'), true);
+  assert.equal(pageSrc.includes('không nhảy tab'), true);
+  assert.equal(pageSrc.includes('without switching tabs'), true);
+  assert.equal(pageSrc.includes('Phase'), true);
+  assert.equal(pageSrc.includes('Sidebar Left'), true);
+  assert.equal(pageSrc.includes('Dropdown Tài khoản'), true);
+  assert.equal(pageSrc.includes('Account Dropdown'), true);
+  assert.equal(pageSrc.includes('VIE/ENG'), true);
+  assert.equal(pageSrc.includes('Sáng/Tối'), true);
+  assert.equal(pageSrc.includes('Light/Dark'), true);
   assert.equal(/\b(?:inline-)?flex\b/.test(pageSrc), false, 'SoftwareUpdate.tsx must be Zero Flexbox');
 
   // 2. SidebarMechanismModal supports inline mode cleanly without popup overlay when inline=true

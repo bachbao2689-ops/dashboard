@@ -152,7 +152,7 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
               transform: coords.placeAbove ? 'translateY(-100%)' : 'none',
               zIndex: 9999,
             }}
-            className="w-[165px] rounded-[6px] border border-gray-200 dark:border-slate-800 bg-white/95 dark:bg-[#071325]/95 backdrop-blur-md shadow-xl p-1 z-[9999] animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="dropdown-liquid-glass w-[165px] rounded-[6px] border border-gray-200 dark:border-slate-800 bg-white/95 dark:bg-[#071325]/95 backdrop-blur-md shadow-xl p-1 z-[9999] animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             role="listbox"
           >
             <div className="grid gap-0.5">

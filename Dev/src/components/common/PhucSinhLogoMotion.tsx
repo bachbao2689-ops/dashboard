@@ -6,6 +6,7 @@ export interface PhucSinhLogoMotionProps {
   variant?: "full" | "mark";
   size?: "sidebar" | "compact" | "hero";
   durationPreset?: "intro" | "micro";
+  animated?: boolean;
   replayOnHover?: boolean;
   showReplayButton?: boolean;
   className?: string;
@@ -16,6 +17,7 @@ export const PhucSinhLogoMotion: React.FC<PhucSinhLogoMotionProps> = ({
   variant = "full",
   size = "sidebar",
   durationPreset = "micro",
+  animated = true,
   replayOnHover = false,
   showReplayButton = false,
   className = "",
@@ -24,12 +26,13 @@ export const PhucSinhLogoMotion: React.FC<PhucSinhLogoMotionProps> = ({
   const onAnimationEndRef = useRef(onAnimationEnd);
   onAnimationEndRef.current = onAnimationEnd;
 
-  const [isAnimating, setIsAnimating] = useState(true);
+  const [isAnimating, setIsAnimating] = useState(animated);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
   const animDuration = durationPreset === "intro" ? 4400 : 1550;
 
   const triggerAnimation = useCallback(() => {
+    if (!animated) return;
     setIsAnimating(false);
     if (timerRef.current) clearTimeout(timerRef.current);
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -43,9 +46,12 @@ export const PhucSinhLogoMotion: React.FC<PhucSinhLogoMotionProps> = ({
         }, animDuration);
       });
     });
-  }, [animDuration]);
+  }, [animDuration, animated]);
 
   useEffect(() => {
+    if (!animated) {
+      return;
+    }
     timerRef.current = setTimeout(() => {
       setIsAnimating(false);
       onAnimationEndRef.current?.();
@@ -54,17 +60,17 @@ export const PhucSinhLogoMotion: React.FC<PhucSinhLogoMotionProps> = ({
       if (timerRef.current) clearTimeout(timerRef.current);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [animDuration]);
+  }, [animDuration, animated]);
 
   const handleMouseEnter = () => {
-    if (replayOnHover && !isAnimating) {
+    if (animated && replayOnHover && !isAnimating) {
       triggerAnimation();
     }
   };
 
   return (
     <div
-      className={`ps-logo-motion-root ${isAnimating ? "is-animating" : ""} ${replayOnHover ? "has-hover" : ""} ${className}`}
+      className={`ps-logo-motion-root ${animated && isAnimating ? "is-animating" : ""} ${animated && replayOnHover ? "has-hover" : ""} ${className}`}
       data-size={size}
       data-variant={variant}
       data-motion-preset={durationPreset}

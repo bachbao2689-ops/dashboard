@@ -260,7 +260,7 @@ body:has(.report-standalone-mode),
 }
 
 /* Universal iOS 27 Liquid Glass Card Boxes (Light Mode) */
-html:not(.dark) div.bg-white.border:not([data-modal-surface="true"]):not(.modal-liquid-glass):is(.rounded-2xl, .rounded-3xl, .rounded-xl.shadow-sm, .rounded-xl:not(input), .rounded-lg, .rounded-\[8px\], .rounded-\[10px\], .rounded-\[12px\], .rounded-\[14px\], .rounded-\[16px\]),
+html:not(.dark) div.bg-white.border:not([data-modal-surface="true"]):not(.modal-liquid-glass):not([data-filter-popover="true"]):not([data-anchored-popover="true"]):not(.popup-liquid-glass):not(.dropdown-liquid-glass):not([role="dialog"]):not([role="listbox"]):is(.rounded-2xl, .rounded-3xl, .rounded-xl.shadow-sm, .rounded-xl:not(input), .rounded-lg, .rounded-\[8px\], .rounded-\[10px\], .rounded-\[12px\], .rounded-\[14px\], .rounded-\[16px\]),
 html:not(.dark) section.bg-white.border,
 html:not(.dark) article.bg-white.border,
 html:not(.dark) .glass-panel,
@@ -300,7 +300,7 @@ section.bg-white.border,
   border-style: solid;
 }
 
-.dark div.bg-white.border:is(.rounded-2xl, .rounded-3xl, .rounded-xl.shadow-sm, .rounded-xl:not(input)),
+.dark div.bg-white.border:not([data-filter-popover="true"]):not([data-anchored-popover="true"]):not(.popup-liquid-glass):not(.dropdown-liquid-glass):is(.rounded-2xl, .rounded-3xl, .rounded-xl.shadow-sm, .rounded-xl:not(input)),
 .dark section.bg-white.border,
 .dark .glass-panel,
 .dark .card-hub {
@@ -310,10 +310,11 @@ section.bg-white.border,
 
 /* Top-Layer Modal & Popup Luminous iOS 27 Liquid Glass Surface */
 html:not(.dark) .modal-liquid-glass,
-html:not(.dark) [data-modal-surface="true"] {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(243, 248, 255, 0.93) 100%) !important;
-  backdrop-filter: blur(26px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
+html:not(.dark) [data-modal-surface="true"],
+html:not(.dark) .popup-liquid-glass {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 249, 255, 0.94) 100%) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
   border-color: rgba(255, 255, 255, 0.96) !important;
   box-shadow:
     inset 0 1.5px 1px 0 rgba(255, 255, 255, 1),
@@ -323,11 +324,43 @@ html:not(.dark) [data-modal-surface="true"] {
 }
 
 .dark .modal-liquid-glass,
-.dark [data-modal-surface="true"] {
-  background: radial-gradient(ellipse at 100% 0%, rgba(56, 189, 248, 0.09), transparent 56%),
-    linear-gradient(155deg, #16263b 0%, #0d192b 78%) !important;
-  border-color: rgba(56, 189, 248, 0.18) !important;
+.dark [data-modal-surface="true"],
+.dark .popup-liquid-glass {
+  background: radial-gradient(ellipse at 100% 0%, rgba(56, 189, 248, 0.10), transparent 56%),
+    linear-gradient(155deg, rgba(19, 34, 56, 0.96) 0%, rgba(10, 21, 39, 0.96) 100%) !important;
+  backdrop-filter: blur(28px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(185%) !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
   box-shadow: inset 0 1px 0 rgba(195, 231, 255, 0.08), 0 24px 60px -15px rgba(0, 0, 0, 0.85) !important;
+}
+
+/* Unified Dropdown Surface: local backdrop blur over underlying layers + soft brand drop shadow (no full-screen veil) */
+html:not(.dark) [data-filter-popover="true"],
+html:not(.dark) [data-anchored-popover="true"]:not([role="alertdialog"]),
+html:not(.dark) .dropdown-liquid-glass {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(240, 247, 255, 0.80) 100%) !important;
+  backdrop-filter: blur(26px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
+  border: 1px solid rgba(0, 46, 109, 0.12) !important;
+  box-shadow:
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 12px 0 rgba(255, 255, 255, 0.45),
+    0 10px 26px -6px rgba(0, 46, 109, 0.14),
+    0 3px 10px -2px rgba(0, 46, 109, 0.06) !important;
+}
+
+.dark [data-filter-popover="true"],
+.dark [data-anchored-popover="true"]:not([role="alertdialog"]),
+.dark .dropdown-liquid-glass {
+  background: radial-gradient(ellipse at 100% 0%, rgba(56, 189, 248, 0.10), transparent 56%),
+    linear-gradient(155deg, rgba(16, 30, 52, 0.88) 0%, rgba(10, 21, 39, 0.86) 100%) !important;
+  backdrop-filter: blur(26px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(185%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.22) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(195, 231, 255, 0.10),
+    0 12px 28px -6px rgba(2, 13, 34, 0.52),
+    0 4px 12px -2px rgba(56, 189, 248, 0.12) !important;
 }
 
 /* Liquid Glass Top Header & Depth Mask System (Desktop & Mobile) */
@@ -745,10 +778,10 @@ html.dark .btn-new-task:hover {
   );
 }
 
-.btn-add-new > *:not([class*="absolute"]):not([class*="fixed"]),
-.btn-new-task > *:not([class*="absolute"]):not([class*="fixed"]),
-.btn-magnetic > *:not([class*="absolute"]):not([class*="fixed"]),
-.hover-magnetic-btn > *:not([class*="absolute"]):not([class*="fixed"]) {
+.btn-add-new > *:not([class*="absolute"]):not([class*="fixed"]):not(.mobile-action-badge),
+.btn-new-task > *:not([class*="absolute"]):not([class*="fixed"]):not(.mobile-action-badge),
+.btn-magnetic > *:not([class*="absolute"]):not([class*="fixed"]):not(.mobile-action-badge),
+.hover-magnetic-btn > *:not([class*="absolute"]):not([class*="fixed"]):not(.mobile-action-badge) {
   position: relative;
   z-index: 1;
 }
@@ -1197,4 +1230,9 @@ html.dark .dashboard-frosted-glass,
 }
 .truncate.is-edge-cropped {
   text-overflow: clip;
+}
+.dropdown-liquid-glass .truncate.is-edge-cropped {
+  text-overflow: ellipsis;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), rgba(0, 0, 0, 0.52) 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), rgba(0, 0, 0, 0.52) 100%);
 }

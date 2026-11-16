@@ -49,9 +49,10 @@ const STORAGE_KEY = 'kcoffee_dev_floating_gear_pos';
 
 const clampToViewport = (x: number, y: number) => {
   if (typeof window === 'undefined') return { x, y };
+  const bottomReserve = window.innerWidth < 1280 ? 144 : 68;
   return {
     x: Math.max(12, Math.min(window.innerWidth - 60, x)),
-    y: Math.max(12, Math.min(window.innerHeight - 68, y)),
+    y: Math.max(12, Math.min(window.innerHeight - bottomReserve, y)),
   };
 };
 
@@ -140,7 +141,10 @@ export const DevFloatingTools: React.FC<DevFloatingToolsProps> = ({
     }
     return {
       x: typeof window !== 'undefined' ? Math.max(16, window.innerWidth - 76) : 20,
-      y: typeof window !== 'undefined' ? Math.max(16, window.innerHeight - 80) : 20,
+      y:
+        typeof window !== 'undefined'
+          ? Math.max(16, window.innerHeight - (window.innerWidth < 1280 ? 144 : 80))
+          : 20,
     };
   });
 
@@ -164,11 +168,7 @@ export const DevFloatingTools: React.FC<DevFloatingToolsProps> = ({
   // Listen to window resize / orientationchange to keep gear button visible
   useEffect(() => {
     const handleResize = () => {
-      setPos((prev) => {
-        const clamped = clampToViewport(prev.x, prev.y);
-        savePosition(clamped);
-        return clamped;
-      });
+      setPos((prev) => clampToViewport(prev.x, prev.y));
     };
     window.addEventListener('resize', handleResize);
     window.addEventListener('orientationchange', handleResize);
@@ -176,7 +176,7 @@ export const DevFloatingTools: React.FC<DevFloatingToolsProps> = ({
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);
     };
-  }, [savePosition]);
+  }, []);
 
   // Handle Dragging
   const handleStartDrag = (clientX: number, clientY: number) => {

@@ -78,6 +78,7 @@ function App() {
   const previewBusy = useAuthStore(state=>state.previewBusy);
   const ownAccount=Boolean(profileId && profileId===originalProfileId && !previewBusy);
   const setIntroFinished = useUiStore(state => state.setIntroFinished);
+  const introDisabled = useUiStore(state => state.introDisabled);
 
   const [showSplash, setShowSplash] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -87,7 +88,13 @@ function App() {
       window.location.search.includes('asset=');
     const isVisualize = window.location.pathname.includes('/reports/visualize');
     const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (isScanFlow || isVisualize || prefersReducedMotion) {
+    let bootIntroDisabled = false;
+    try {
+      bootIntroDisabled = window.localStorage.getItem('kcoffee_intro_disabled_v1') === 'true';
+    } catch {
+      bootIntroDisabled = false;
+    }
+    if (isScanFlow || isVisualize || prefersReducedMotion || bootIntroDisabled) {
       return false;
     }
     return true;
@@ -103,6 +110,13 @@ function App() {
     setShowSplash(false);
     setIntroFinished(true);
   }, [setIntroFinished]);
+
+  useEffect(() => {
+    if (introDisabled) {
+      setShowSplash(false);
+      setIntroFinished(true);
+    }
+  }, [introDisabled, setIntroFinished]);
 
   useEffect(() => {
     if (!showSplash) {

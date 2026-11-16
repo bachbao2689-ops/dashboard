@@ -1,6 +1,7 @@
 import {EntityStatusField} from './EntityStatusField';
 import {EntityActionBadges} from './EntityActionBadges';
 import React from 'react';
+import {useLocation, useNavigate} from 'react-router-dom';
 import {supabase} from '../../../services/supabase';
 import toast from 'react-hot-toast';
 import {WorkflowTrackingSummary} from './WorkflowTrackingSummary';
@@ -10,7 +11,7 @@ import {CommentPreviewPopover} from '../../common/CommentPreviewPopover';
 import {SmartCommentInput} from '../comments/SmartCommentInput';
 import {CommentMessage} from '../comments/CommentMessage';
 import {MultiSelect} from '../../common/MultiSelect';
-import {MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,ListTodo,Check,CheckCircle2,Edit3,ChevronDown,Layers} from 'lucide-react';
+import {MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,ListTodo,Check,CheckCircle2,Edit3,ChevronDown,Layers,ArrowLeft} from 'lucide-react';
 import {dateValue,priorityClass,getCampaignPriority,setCachedCampaignPriority} from './projectPresentation';
 import {TaskPinButton} from '../tasks/TaskPinButton';
 import {taskKey,isTaskDone} from '../../../lib/taskTracking';
@@ -23,7 +24,18 @@ import {getEntityPhasePermission, saveEntityPhasePermission} from '../../../lib/
 
 export function CampaignDetailDrawer({state}:{state:ReturnType<typeof useProjectsController>}){
  useTaskDetailVisibility(Boolean(state.selectedCampaign));
+ const location = useLocation();
+ const navigate = useNavigate();
+ const canGoBack = Boolean((location.state as { canGoBack?: boolean } | null)?.canGoBack);
  const {departments,departmentId,setDepartmentId,editStatus,setEditStatus,t,lang,setParams,workflow,setSourceTask,profile,selectedCampaign,setSelectedCampaign,selectedRoot,deletingIds,title,setTitle,start,setStart,due,setDue,primaryOwnerId,setPrimaryOwnerId,campaignObjective,setCampaignObjective,campaignBudget,setCampaignBudget,campaignSubtasks,campaignComments,campaignSubtaskCommentCounts,campaignSubtaskChecklistCounts,campaignSubtaskQuantities,hasMentionOrUnread,campaignNewSubtask,setCampaignNewSubtask,campaignSubtaskOwner,setCampaignSubtaskOwner,campaignSubtaskDue,setCampaignSubtaskDue,campaignSubtaskQuantity,setCampaignSubtaskQuantity,campaignSubtaskPriority,setCampaignSubtaskPriority,showCampaignSubtaskForm,setShowCampaignSubtaskForm,campaignComment,setCampaignComment,campaignEditMode,setCampaignEditMode,setSelectedSubtask,visiblePeople,people,statusFilter,campaignCommentInput,removeCampaignSubtask,toggleCampaignSubtask,removeCampaignComment,saveEditedCampaignComment,addCampaignSubtask,addCampaignComment,saveCampaignEdit,allowPhaseCreation,setAllowPhaseCreation}=state;
+ const handleBack = () => {
+   if (canGoBack) {
+     navigate(-1);
+     return;
+   }
+   setSelectedCampaign(null);
+   setParams({}, { replace: true });
+ };
   const [subtasksCollapsed, setSubtasksCollapsed] = React.useState(false);
   const [isEditingDesc, setIsEditingDesc] = React.useState(false);
   const [descDraft, setDescDraft] = React.useState('');
@@ -48,11 +60,16 @@ export function CampaignDetailDrawer({state}:{state:ReturnType<typeof useProject
   }, [campaignSubtasks, isManager, isLeader, isCampaignLeadOrCreator, myId]);
 
   const handleSaveDesc = async () => {
-    if (!selectedCampaign) return;
+    if (!selectedCampaign || !canManageCampaign) return;
     setSavingDesc(true);
     try {
-      const { error } = await supabase.from('campaigns').update({ objective: descDraft }).eq('id', selectedCampaign.id);
-      if (error) throw error;
+      const { data: updatedRow, error } = await supabase
+        .from('campaigns')
+        .update({ objective: descDraft })
+        .eq('id', selectedCampaign.id)
+        .select('id')
+        .single();
+      if (error || !updatedRow) throw error || new Error('Không có quyền lưu thay đổi này.');
       const updated = { ...selectedCampaign, objective: descDraft };
       setSelectedCampaign(updated);
       if ((state as any).setCampaigns) {
@@ -92,7 +109,6 @@ export function CampaignDetailDrawer({state}:{state:ReturnType<typeof useProject
    return Boolean(
      selectedRoot ||
      isGlobalManager(profile) ||
-     isDepartmentLeader(profile) ||
      (profile?.id && selectedCampaign.created_by === profile.id) ||
      (profile?.id && selectedCampaign.lead_id === profile.id)
    );
@@ -100,12 +116,31 @@ export function CampaignDetailDrawer({state}:{state:ReturnType<typeof useProject
  return <>{selectedCampaign && (
 
         <div className="flex flex-col h-full min-h-0 overflow-hidden">
-          <div className="grid grid-cols-[1fr_auto] items-start gap-3 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white shrink-0"
+              title={lang === 'en' ? 'Back' : 'Quay lại'}
+              aria-label={lang === 'en' ? 'Back' : 'Quay lại'}
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0 self-center">
               <h3 className="font-bold text-xl text-gray-900 dark:text-white break-words leading-snug">{selectedCampaign.name}</h3>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 whitespace-nowrap shrink-0 self-center">{t('projects.campaigns')}</span>
             </div>
-            <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1 shrink-0"><button onClick={() => { setSelectedCampaign(null); setParams({}, { replace: true }); }} className="p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"><X className="w-5 h-5 text-gray-500" /></button></div>
+            <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1 shrink-0">
+              <button
+                type="button"
+                aria-label={t('common.close')}
+                title={t('common.close')}
+                onClick={() => { setSelectedCampaign(null); setParams({}, { replace: true }); }}
+                className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] grid place-items-center p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
           <div className="p-6 md:p-8 overflow-y-auto custom-scrollbar flex-1">
             {campaignEditMode ? <div className="space-y-5"><div><label className="text-xs font-semibold text-gray-500 uppercase">{t('projects.nameLabel')}</label><div className="relative mt-1"><input value={title} onChange={e=>setTitle(e.target.value)} className="w-full p-2.5 pr-16 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] font-bold outline-none" /><PhasePermissionToggle profile={profile} checked={allowPhaseCreation} onChange={(nextChecked) => { setAllowPhaseCreation(nextChecked); if (selectedCampaign?.id) { void saveEntityPhasePermission(supabase, 'campaign', selectedCampaign.id, nextChecked, profile?.id); } }} visible={true} lang={lang} /></div></div><div className="grid grid-cols-2 gap-3"><div className="tw-calendar-picker relative"><label className="text-xs font-semibold text-gray-500 uppercase">{t('common.startDate')}</label><input type="text" id="edit-camp-start-input" readOnly onClick={e => (window as any).openCalendar?.({ displayId: 'edit-camp-start-input', mode: 'single' }, e)} value={start} onChange={e=>setStart(e.target.value)} placeholder="dd/mm/yyyy" className="w-full p-2.5 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] outline-none mt-1 text-sm cursor-pointer"/></div><div className="tw-calendar-picker relative"><label className="text-xs font-semibold text-gray-500 uppercase">{t('common.endDate')}</label><input type="text" id="edit-camp-due-input" readOnly onClick={e => (window as any).openCalendar?.({ displayId: 'edit-camp-due-input', mode: 'single' }, e)} value={due} onChange={e=>setDue(e.target.value)} placeholder="dd/mm/yyyy" className="w-full p-2.5 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] outline-none mt-1 text-sm cursor-pointer"/></div></div><div><label className="text-xs font-semibold text-gray-500 uppercase">{t('common.owner')}</label><MultiSelect options={workAssignmentPeople(profile, people, departmentId || selectedCampaign?.department_id).map(person=>({value:String(person.id),label:person.name+(person.departments?.name?` · ${person.departments.name}`:'')}))} value={primaryOwnerId?[primaryOwnerId]:[]} maxSelected={1} onChange={(ids:string[])=>setPrimaryOwnerId(ids[0]||'')} placeholder={t('common.selectPic')} /></div><div><label className="text-xs font-semibold text-gray-500 uppercase">{t('common.department') || (lang === 'en' ? 'Department' : 'Phòng ban')}</label><select value={departmentId} onChange={e=>setDepartmentId(e.target.value)} className="w-full p-2.5 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] outline-none mt-1 text-sm text-gray-900 dark:text-white"><option value="">{lang === 'en' ? 'Select department...' : 'Chọn phòng ban...'}</option>{departments.map((dept: any) => (<option key={dept.id} value={dept.id}>{dept.name}</option>))}</select></div><EntityStatusField value={editStatus} onChange={setEditStatus} /><div><label className="text-xs font-semibold text-gray-500 uppercase">{t('projects.objectives')}</label><textarea value={campaignObjective} onChange={e=>setCampaignObjective(e.target.value)} className="w-full p-2.5 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] outline-none min-h-24 mt-1 text-sm" /></div><div><label className="text-xs font-semibold text-gray-500 uppercase">{t('projects.col.budget')}</label><div className="relative mt-1"><input type="number" min="0" value={campaignBudget} onChange={e=>setCampaignBudget(e.target.value)} className="w-full p-2.5 pr-14 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] outline-none text-sm font-semibold" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 dark:text-gray-500 pointer-events-none">VND</span></div></div><div className="grid grid-flow-col auto-cols-max gap-3 justify-end mt-6 pt-4 border-t border-gray-100 dark:border-slate-700"><button onClick={() => setCampaignEditMode(false)} className="px-5 py-2.5 bg-gray-100 dark:bg-[#0a192f] rounded-[8px] text-sm font-semibold">{t('common.cancel')}</button><button onClick={saveCampaignEdit} className="px-5 py-2.5 bg-[#002e6d] text-white rounded-[8px] text-sm font-semibold">{t('projects.saveChanges')}</button></div></div> : <div className="space-y-7"><EntityActionBadges
@@ -135,8 +170,13 @@ export function CampaignDetailDrawer({state}:{state:ReturnType<typeof useProject
               }}
               onStatusChange={async (newStatus) => {
                 if (!selectedCampaign || !canManageCampaign) return;
-                const { error } = await supabase.from('campaigns').update({ status: newStatus }).eq('id', selectedCampaign.id);
-                if (error) return toast.error('Lỗi cập nhật trạng thái');
+                const { data: updatedRow, error } = await supabase
+                  .from('campaigns')
+                  .update({ status: newStatus })
+                  .eq('id', selectedCampaign.id)
+                  .select('id')
+                  .single();
+                if (error || !updatedRow) return toast.error('Lỗi cập nhật trạng thái');
                 const updated = { ...selectedCampaign, status: newStatus };
                 setSelectedCampaign(updated);
                 if ((state as any).setCampaigns) {

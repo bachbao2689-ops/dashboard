@@ -193,20 +193,22 @@ export const AssetInventory: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_auto] items-center justify-between gap-4 py-2 sm:py-2.5 mb-4 px-1 shrink-0 relative z-50">
         <h2 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">{t('assets.title')}</h2>
         
-        <div className="mobile-actions-row grid grid-flow-row sm:grid-flow-col sm:auto-cols-max items-center justify-start sm:justify-end gap-2 max-w-full py-1">
+        <div className="mobile-actions-row grid grid-flow-col auto-cols-max items-center justify-start sm:justify-end gap-2 max-w-full py-1">
           <SearchInput
             value={searchTerm}
             onChange={setSearchTerm}
             placeholder={t('assets.search')}
-            className="!h-9 [&>div]:!h-9 [&>div]:!rounded-[8px]"
+            className="!h-[38px] xl:!h-9 [&>div]:!h-[38px] xl:[&>div]:!h-9 [&>div]:!rounded-[8px]"
           />
 
           {/* Category Filter Dropdown */}
-          <div className="relative inline-grid" ref={categoryDropdownRef}>
-            <button
+          <div className="mobile-filter-control relative inline-grid" ref={categoryDropdownRef}>
+            <ActionButton
               type="button"
+              icon={<Box size={14} className={categoryFilter !== 'all' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-slate-400'} />}
               onClick={() => setIsCategoryDropdownOpen(prev => !prev)}
-              className={`h-9 px-3 rounded-[8px] border text-xs font-semibold inline-grid grid-flow-col auto-cols-max items-center gap-2 transition-all cursor-pointer shadow-2xs ${
+              data-filtered={categoryFilter !== 'all' ? 'true' : undefined}
+              className={`filter-dropdown-trigger h-9 px-3 rounded-[8px] border text-xs font-semibold inline-grid grid-flow-col auto-cols-max items-center gap-2 transition-all cursor-pointer shadow-2xs ${
                 categoryFilter !== 'all'
                   ? 'border-blue-500 bg-blue-50/80 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500/50 font-bold'
                   : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700/60'
@@ -215,12 +217,11 @@ export const AssetInventory: React.FC = () => {
               aria-label="Lọc theo loại thiết bị"
               aria-expanded={isCategoryDropdownOpen}
             >
-              <Box size={14} className={categoryFilter !== 'all' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-slate-400'} />
               <span className="truncate max-w-[130px] sm:max-w-[170px]">
                 {categoryFilter === 'all' ? (lang === 'en' ? 'All categories' : 'Tất cả loại') : categoryFilter}
               </span>
               <ChevronDown size={14} className={`text-gray-400 transition-transform ${isCategoryDropdownOpen ? 'rotate-180' : ''}`} />
-            </button>
+            </ActionButton>
 
             {isCategoryDropdownOpen && (
               <FilterPopover
@@ -228,7 +229,7 @@ export const AssetInventory: React.FC = () => {
                 anchorRef={categoryDropdownRef}
                 panelRef={categoryPanelRef}
                 align="left"
-                className="w-56 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-200 grid grid-rows-[auto_1fr] gap-1.5 max-h-80"
+                className="dropdown-liquid-glass w-56 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-200 grid grid-rows-[auto_1fr] gap-1.5 max-h-80"
                 onClick={e => e.stopPropagation()}
               >
                 <div className="relative">
@@ -325,13 +326,13 @@ export const AssetInventory: React.FC = () => {
             const canBorrow = asset.status === 'available' && asset.is_available !== false;
             const statusLabel = canBorrow ? t('assets.statusAvailable') : asset.status === 'reserved' ? t('assets.statusReserved') : asset.status === 'borrowed' ? t('assets.statusBorrowed') : t('assets.statusUnavailable');
             return <div key={asset.id} className="px-3 py-3">
-              <button type="button" onClick={() => { setSelectedAsset(asset); setIsScanMode(false); }} className="flex w-full min-w-0 items-center gap-2.5 text-left">
+              <button type="button" onClick={() => { setSelectedAsset(asset); setIsScanMode(false); }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] w-full min-w-0 items-center gap-2.5 text-left">
                 <span className="shrink-0">{getIcon(asset.category?.name)}</span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{asset.name}</span>
+                <span className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{asset.name}</span>
                 <ChevronRight size={15} aria-hidden="true" className="shrink-0 text-gray-400" />
               </button>
               <p className="ml-6 mt-1 truncate text-[11px] text-gray-500 dark:text-gray-400">{asset.asset_code} · {asset.category?.name || t('common.unassigned')}</p>
-              <div className="ml-6 mt-2 flex min-w-0 items-center justify-between gap-2">
+              <div className="ml-6 mt-2 grid grid-cols-[auto_auto] min-w-0 items-center justify-between gap-2">
                 <span className={`shrink-0 rounded-[6px] px-2 py-1 text-[11px] font-semibold ${canBorrow ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : asset.status === 'reserved' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : asset.status === 'borrowed' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'}`}>{statusLabel}</span>
                 {canBorrowAsset && (canBorrow || inCart) ? <ActionButton icon={inCart ? <Check size={16}/> : <Plus size={16}/>} type="button" onClick={() => toggleCart(asset)} className={`shrink-0 rounded-[6px] px-2.5 py-1.5 text-[11px] font-semibold text-white ${inCart ? 'bg-emerald-600' : 'bg-primary'}`}>{inCart ? t('assets.removeFromSlip') : t('assets.addToSlip')}</ActionButton> : asset.due_date ? <span className="min-w-0 truncate text-[11px] text-gray-500 dark:text-gray-400">{t('common.due')} {displayDate(asset.due_date)}</span> : null}
               </div>

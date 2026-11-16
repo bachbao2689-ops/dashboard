@@ -338,7 +338,7 @@ export const SidebarUniversalSearch: React.FC<SidebarUniversalSearchProps> = ({
       style={getPositionStyle()}
       role="listbox"
       aria-label={isEn ? 'Search Results' : 'Kết quả tìm kiếm'}
-      className="fixed z-[10000] bg-white dark:bg-[#0a192f] border border-slate-200/90 dark:border-slate-700/80 rounded-[8px] shadow-2xl overflow-hidden grid grid-rows-[1fr_auto] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
+      className="dropdown-liquid-glass fixed z-[10000] bg-white dark:bg-[#0a192f] border border-slate-200/90 dark:border-slate-700/80 rounded-[8px] shadow-2xl overflow-hidden grid grid-rows-[1fr_auto] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
     >
       {/* Scrollable Results List: Zero Flexbox (100% CSS Grid) */}
       <div className="overflow-y-auto p-2 grid grid-cols-1 gap-2.5 max-h-[420px] custom-scrollbar">

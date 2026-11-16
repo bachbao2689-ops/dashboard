@@ -3,7 +3,7 @@ import {useReadEntityNotifications} from '../hooks/useReadEntityNotifications';
 import {ActionButton} from '../components/common/ActionButton';
 import {MultiSelect} from '../components/common/MultiSelect';
 import React from 'react';
-import {Link, useSearchParams} from 'react-router-dom';
+import {Link, useLocation, useNavigate, useSearchParams} from 'react-router-dom';
 import {officialReadEnabled} from '../services/officialReadOnly';
 import {WorkflowTrackingSummary} from '../components/features/projects/WorkflowTrackingSummary';
 import {TaskDetailPanel} from '../components/features/tasks/TaskDetailPanel';
@@ -11,7 +11,7 @@ import {TaskDescriptionViewer} from '../components/features/tasks/TaskDescriptio
 import {Avatar} from '../components/common/Avatar';
 import {SmartCommentInput} from '../components/features/comments/SmartCommentInput';
 import {CommentMessage} from '../components/features/comments/CommentMessage';
-import {ChevronDown,ChevronRight,FolderKanban,MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,Eye,EyeOff,ListTodo,Check,CheckCircle2,Pencil,FileText,Edit3,Layers,Megaphone} from 'lucide-react';
+import {ArrowLeft,ChevronDown,ChevronRight,FolderKanban,MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,Eye,EyeOff,ListTodo,Check,CheckCircle2,Pencil,FileText,Edit3,Layers,Megaphone} from 'lucide-react';
 import {ConfirmDeleteModal} from '../components/common/ConfirmDeleteModal';
 import {ConfirmHideModal} from '../components/common/ConfirmHideModal';
 import {CampaignPanel} from '../components/features/projects/CampaignPanel';
@@ -49,6 +49,9 @@ export const Projects:React.FC=()=>{
    minWidth: 95,
  });
  const [searchParams, setSearchParams] = useSearchParams();
+ const location = useLocation();
+ const navigate = useNavigate();
+ const canGoBack = Boolean((location.state as { canGoBack?: boolean } | null)?.canGoBack);
  const state=useProjectsController();
  const sourceTaskResource=useTasks(Boolean(state.sourceTask));
  React.useEffect(() => {
@@ -96,11 +99,16 @@ export const Projects:React.FC=()=>{
   });
 
   const handleSaveProjectDesc = async () => {
-    if (!selected) return;
+    if (!selected || !canManageSelectedProject) return;
     setSavingProjectDesc(true);
     try {
-      const { error } = await supabase.from('projects').update({ description: projectDescDraft }).eq('id', selected.id);
-      if (error) throw error;
+      const { data: updatedRow, error } = await supabase
+        .from('projects')
+        .update({ description: projectDescDraft })
+        .eq('id', selected.id)
+        .select('id')
+        .single();
+      if (error || !updatedRow) throw error || new Error('Không có quyền lưu thay đổi này.');
       const updated = { ...selected, description: projectDescDraft };
       setSelected(updated);
       setProjects(items => items.map(p => p.id === selected.id ? { ...p, description: projectDescDraft } : p));
@@ -134,7 +142,7 @@ export const Projects:React.FC=()=>{
  }, [selected, picMembers, subtaskMembers, comments]);
  const canManageSelectedProject = React.useMemo(() => {
    if (!selected) return false;
-   return Boolean(selectedRoot || canManageProject(selected) || isGlobalManager(profile) || isDepartmentLeader(profile));
+   return Boolean(selectedRoot || canManageProject(selected) || isGlobalManager(profile));
  }, [selected, selectedRoot, canManageProject, profile]);
  useReadEntityNotifications(selectedCampaign ? 'campaign' : 'project', selectedCampaign?.id || selected?.id, Boolean(panelOpen && !createOpen && (selectedCampaign || selected)));
   // Tree View States (Project -> Subtask -> Đầu việc / Checklist)
@@ -573,14 +581,30 @@ export const Projects:React.FC=()=>{
 
     {/* Left Side: Projects List */}
     <div className={`grid grid-cols-1 min-w-0 max-w-full w-full content-start p-1 ${!resizing ? 'transition-all duration-300' : ''} ${(panelOpen || createOpen) ? 'hidden xl:grid xl:mr-[calc(var(--panel-width)+16px)] pr-2' : 'pr-1'}`}>
-      {/* Hàng trên: H1 Projects/Campaigns đứng riêng làm tiêu đề trang */}
-      <div className="py-2 shrink-0">
-        <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white inline-grid grid-flow-col auto-cols-max items-center gap-2 leading-none">
-          <FolderKanban className="text-primary"/> {t('projects.title')}
+      {/* Hàng trên: H1 Projects/Campaigns + Mobile Actions (< sm) */}
+      <div className="py-2 shrink-0 grid grid-cols-[minmax(0,1fr)_auto] items-center justify-between gap-2">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white inline-grid grid-flow-col auto-cols-max items-center gap-2 leading-none min-w-0 truncate">
+          <FolderKanban className="text-primary shrink-0"/> <span className="truncate">{t('projects.title')}</span>
         </h1>
+        <div className="sm:hidden inline-grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+          {officialReadEnabled && (
+            <Link to="/main-view" aria-label="Theo dõi Main chỉ đọc" title="Theo dõi Main chỉ đọc" className="inline-grid grid-flow-col auto-cols-max h-[32px] items-center gap-1.5 rounded-[8px] border border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-blue-700 dark:border-blue-500/30 dark:bg-blue-950/30 dark:text-blue-200">
+              <Eye size={16}/>
+            </Link>
+          )}
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => { resetCreateForm(); setCreationType('project'); setSelected(null); setSelectedCampaign(null); setCreateOpen(true); }} 
+              className="btn-add-new !inline-grid place-content-center place-items-center text-center h-[32px] !py-0 !px-3.5 !rounded-[8px] text-[12px] font-semibold transition-all shadow-2xs hover:shadow-xs cursor-pointer text-white leading-none whitespace-nowrap shrink-0"
+            >
+              <span className="text-center leading-none">{t('projects.add')}</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Hàng 2: Cụm 3 nút All, Projects, Campaigns bên trái + Cạnh bên phải là Xem Main & + Add New */}
+      {/* Hàng 2: Cụm 3 nút All, Projects, Campaigns bên trái + Cạnh bên phải là Xem Main & + Add New (sm+) */}
       <div className="inline-grid grid-flow-col auto-cols-max items-center justify-start gap-2.5 py-1.5 mb-1.5 min-h-max shrink-0 max-w-full overflow-x-auto no-scrollbar">
         {/* All, Projects, Campaigns với sliding pill */}
         <SlidingToolbarGroup
@@ -640,8 +664,8 @@ export const Projects:React.FC=()=>{
           </button>
         </SlidingToolbarGroup>
 
-        {/* Cạnh bên phải: Button Xem Main và + Add New / + Thêm mới */}
-        <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2">
+        {/* Cạnh bên phải (sm+): Button Xem Main và + Add New / + Thêm mới */}
+        <div className="hidden sm:inline-grid grid-flow-col auto-cols-max items-center gap-2">
           {officialReadEnabled && (
             <Link to="/main-view" aria-label="Theo dõi Main chỉ đọc" title="Theo dõi Main chỉ đọc" className="inline-grid grid-flow-col auto-cols-max h-[32px] items-center gap-1.5 rounded-[8px] border border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-blue-700 dark:border-blue-500/30 dark:bg-blue-950/30 dark:text-blue-200">
               <Eye size={16}/>
@@ -786,7 +810,7 @@ export const Projects:React.FC=()=>{
           hasMentionOrUnread={hasMentionOrUnread}
           canCreate={canCreate}
           canManageProject={canManageProject}
-          canManageCampaign={(c) => Boolean(profile && (isGlobalManager(profile) || isDepartmentLeader(profile) || c.created_by === profile.id || rootCampaignIds.has(c.id)))}
+          canManageCampaign={(c) => Boolean(profile && (isGlobalManager(profile) || c.created_by === profile.id || c.lead_id === profile.id || rootCampaignIds.has(c.id)))}
           onSelectProject={(project) => { setSelectedCampaign(null); setCreateOpen(false); setSelected(project); }}
           onSelectCampaign={(campaign) => { setSelected(null); setCreateOpen(false); setSelectedCampaign(campaign); }}
           onCreateItem={(statusKey, defaultKind) => {
@@ -1858,7 +1882,26 @@ export const Projects:React.FC=()=>{
   
     </div>)}</div>
 
-    {sourceTask && <TaskDetailPanel task={sourceTaskResource.tasks.find(task => task.id === sourceTask.id) || sourceTask} isOpen onClose={() => setSourceTask(null)} onTaskUpdated={() => void workflow.refresh()} />}
+    {sourceTask && (
+      <TaskDetailPanel
+        task={sourceTaskResource.tasks.find(task => task.id === sourceTask.id) || sourceTask}
+        isOpen
+        onClose={() => setSourceTask(null)}
+        onBack={() => setSourceTask(null)}
+        onOpenParent={(target) => {
+          setSourceTask(null);
+          if (
+            !(
+              (target.kind === 'project' && String(selected?.id) === target.id) ||
+              (target.kind === 'campaign' && String(selectedCampaign?.id) === target.id)
+            )
+          ) {
+            setParams({ [target.kind]: target.id });
+          }
+        }}
+        onTaskUpdated={() => void workflow.refresh()}
+      />
+    )}
 
     {/* Right Side: Detail Panel */}
     <div
@@ -1893,6 +1936,8 @@ export const Projects:React.FC=()=>{
           assignablePeople={workAssignmentPeople(profile, people, selected?.department_id || selectedCampaign?.department_id)}
           parentName={selected?.name || selectedCampaign?.name}
           onClose={() => setSelectedSubtask(null)}
+          onBack={() => setSelectedSubtask(null)}
+          onOpenParent={() => setSelectedSubtask(null)}
           onUpdated={(updatedSubtask) => {
             if (updatedSubtask) {
               const updateItems = (current: any[]) => current.map(item => String(item.id) === String(updatedSubtask.id) ? { ...item, ...updatedSubtask } : item);
@@ -1911,14 +1956,36 @@ export const Projects:React.FC=()=>{
         <>
           {selected && (
         <div className="flex flex-col h-full min-h-0 overflow-hidden">
-          <div className="grid grid-cols-[1fr_auto] items-start gap-3 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (canGoBack) {
+                  navigate(-1);
+                  return;
+                }
+                setSelected(null);
+                setParams({}, { replace: true });
+              }}
+              className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white shrink-0"
+              title={lang === 'en' ? 'Back' : 'Quay lại'}
+              aria-label={lang === 'en' ? 'Back' : 'Quay lại'}
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0 self-center">
               <h3 className="font-bold text-xl text-gray-900 dark:text-white break-words leading-snug">{selected.name}</h3>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800 whitespace-nowrap shrink-0 self-center">{t('projects.projects')}</span>
             </div>
             <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1 shrink-0">
-              <button onClick={() => { setSelected(null); setParams({}, { replace: true }); }} className="p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors cursor-pointer">
-                <X className="w-5 h-5 text-gray-500" />
+              <button
+                type="button"
+                aria-label={t('common.close')}
+                title={t('common.close')}
+                onClick={() => { setSelected(null); setParams({}, { replace: true }); }}
+                className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] grid place-items-center p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
               </button>
             </div>
           </div>
@@ -1964,8 +2031,8 @@ export const Projects:React.FC=()=>{
                 status={selected.status || 'active'}
                 onPriorityChange={async (newPriority) => {
                   if (!selected || !canManageSelectedProject) return;
-                  const { error } = await supabase.from('projects').update({ priority: newPriority }).eq('id', selected.id);
-                  if (error) return toast.error('Lỗi cập nhật mức ưu tiên');
+                  const { data: updatedRow, error } = await supabase.from('projects').update({ priority: newPriority }).eq('id', selected.id).select('id').single();
+                  if (error || !updatedRow) return toast.error('Lỗi cập nhật mức ưu tiên');
                   const updated = { ...selected, priority: newPriority };
                   setSelected(updated);
                   setPriority(newPriority);
@@ -1976,8 +2043,8 @@ export const Projects:React.FC=()=>{
                 }}
                 onStatusChange={async (newStatus) => {
                   if (!selected || !canManageSelectedProject) return;
-                  const { error } = await supabase.from('projects').update({ status: newStatus }).eq('id', selected.id);
-                  if (error) return toast.error('Lỗi cập nhật trạng thái');
+                  const { data: updatedRow, error } = await supabase.from('projects').update({ status: newStatus }).eq('id', selected.id).select('id').single();
+                  if (error || !updatedRow) return toast.error('Lỗi cập nhật trạng thái');
                   const updated = { ...selected, status: newStatus };
                   setSelected(updated);
                   setEditStatus(newStatus);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { List, LayoutGrid } from 'lucide-react';
 import { useTranslation } from '../../../i18n/translations';
+import { ActionButton } from '../../common/ActionButton';
 
 export interface ProjectViewModeDropdownProps {
   viewMode: 'list' | 'board';
@@ -28,18 +29,17 @@ export const ProjectViewModeDropdown: React.FC<ProjectViewModeDropdownProps> = (
 
   return (
     <div className="mobile-filter-control relative inline-grid text-left">
-      <button
+      <ActionButton
         type="button"
+        icon={<ToggleIcon size={14} />}
         onClick={(e) => {
           e.stopPropagation();
           onChange(nextMode);
         }}
         title={tooltip}
         aria-label={tooltip}
-        className="w-[34px] h-[34px] rounded-[8px] p-0 grid place-items-center text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/70 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
-      >
-        <ToggleIcon size={14} />
-      </button>
+        className="filter-dropdown-trigger w-[34px] h-[34px] rounded-[8px] p-0 grid place-items-center text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/70 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+      />
     </div>
   );
 };

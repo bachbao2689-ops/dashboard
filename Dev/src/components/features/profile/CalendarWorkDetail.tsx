@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { CalendarDays, ChevronRight, FileText, FolderKanban, Megaphone, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronRight, FileText, FolderKanban, Megaphone, X } from 'lucide-react';
 import type { CalendarItem } from '../../../lib/profileCalendar';
 import { calendarKindLabel, formatCalendarDay, isCalendarDone } from '../../../lib/profileCalendar';
 import { useTranslation } from '../../../i18n/translations';
@@ -9,7 +9,7 @@ import { useTaskDetailVisibility } from '../../../hooks/useTaskDetailVisibility'
 import { useSmartDrawerOutsideClose } from '../../../hooks/useSmartDrawerOutsideClose';
 
 // The same drawer shape, information card and scroll/footer layout as TaskDetailPanel.
-export function CalendarWorkDetail({ item, items, onClose, onOpen }: { item: CalendarItem; items: CalendarItem[]; onClose: () => void; onOpen: (item: CalendarItem) => void }) {
+export function CalendarWorkDetail({ item, items, onClose, onBack, onOpen }: { item: CalendarItem; items: CalendarItem[]; onClose: () => void; onBack?: () => void; onOpen: (item: CalendarItem) => void }) {
   useTaskDetailVisibility(Boolean(item));
   const { t, lang } = useTranslation();
   const [width, setWidth] = useState(440);
@@ -46,7 +46,32 @@ export function CalendarWorkDetail({ item, items, onClose, onOpen }: { item: Cal
         className={`dashboard-detail-drawer opacity-100 bg-white dark:bg-slate-800 shrink-0 w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--panel-width)] xl:max-w-[min(var(--panel-width),50vw)] ${shadowClass} z-[70] drawer-slide-in ${!resizing ? 'transition-[width] duration-300' : ''}`}
       >
         <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-200 px-6 py-4 dark:border-slate-700"><span className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full border ${item.kind === 'campaign' || item.kind === 'campaign_subtask' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800' : item.kind === 'project' || item.kind === 'project_subtask' ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800' : 'bg-blue-50 text-primary border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'}`}><Icon size={15} />{calendarKindLabel[item.kind]}</span><button type="button" aria-label={t('common.close')} onClick={onClose} className="rounded-xl p-2 hover:bg-gray-100 dark:hover:bg-slate-700"><X size={20} /></button></header>
+        <header className="grid grid-cols-[minmax(0,1fr)_auto] shrink-0 items-center gap-3 border-b border-gray-200 px-6 py-4 dark:border-slate-700">
+          <div className="grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onBack ?? onClose}
+              className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+              title={lang === 'en' ? 'Back' : 'Quay lại'}
+              aria-label={lang === 'en' ? 'Back' : 'Quay lại'}
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <span className={`inline-grid grid-flow-col auto-cols-max items-center gap-2 text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full border ${item.kind === 'campaign' || item.kind === 'campaign_subtask' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800' : item.kind === 'project' || item.kind === 'project_subtask' ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800' : 'bg-blue-50 text-primary border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'}`}>
+              <Icon size={15} />
+              <span>{calendarKindLabel[item.kind]}</span>
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-label={t('common.close')}
+            title={t('common.close')}
+            onClick={onClose}
+            className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] grid place-items-center rounded-[8px] p-2 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors cursor-pointer"
+          >
+            <X size={20} />
+          </button>
+        </header>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto custom-scrollbar p-6">
           <div>
             <h2 className="text-2xl font-bold leading-tight text-gray-900 dark:text-white">{item.title}</h2>

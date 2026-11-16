@@ -750,3 +750,276 @@ test("22. TeamWorkload ReportAnalytics: short Hoàn thành card label, margin-to
   // 5. Fix crop in scrollable lists
   assert.equal(reportTsx.includes("max-h-[360px] min-h-0 overflow-y-auto overscroll-contain content-start"), true);
 });
+
+
+test("23. Profile Disable Intro toggle, static Sidebar logo, clean avatars, and distinct Dropdown Liquid Glass (brand shadow + local panel blur, no fullscreen veil)", () => {
+  const resolveSrc = (rel) => path.resolve(fileURLToPath(import.meta.url), "../../src", rel);
+
+  const uiStoreCode = fs.readFileSync(resolveSrc("store/uiStore.ts"), "utf8");
+  assert.equal(uiStoreCode.includes("introDisabled: boolean;"), true);
+  assert.equal(uiStoreCode.includes("toggleIntroDisabled"), true);
+  assert.equal(uiStoreCode.includes("'intro_disabled'"), true);
+  assert.equal(uiStoreCode.includes("kcoffee_intro_disabled_v1"), true);
+
+  const appCode = fs.readFileSync(resolveSrc("App.tsx"), "utf8");
+  assert.equal(appCode.includes("useUiStore(state => state.introDisabled)"), true);
+  assert.equal(appCode.includes("kcoffee_intro_disabled_v1"), true);
+
+  const profileHeaderCode = fs.readFileSync(resolveSrc("components/features/profile/ProfileHeader.tsx"), "utf8");
+  assert.equal(profileHeaderCode.includes("'Tắt intro'"), true);
+  assert.equal(profileHeaderCode.includes("'Disable intro'"), true);
+  assert.equal(profileHeaderCode.includes("toggleIntroDisabled"), true);
+  assert.equal(profileHeaderCode.includes("dropdown-liquid-glass"), true);
+  assert.equal(profileHeaderCode.includes("popup-backdrop-veil"), false, "Dropdown must not render full-screen blur veil");
+  const flexRegex = /\b(flex|inline-flex|flex-row|flex-col|flex-wrap)\b/;
+  assert.equal(flexRegex.test(profileHeaderCode), false, "ProfileHeader must keep Zero Flexbox");
+
+  const sidebarCode = fs.readFileSync(resolveSrc("components/layouts/Sidebar.tsx"), "utf8");
+  const mobileHomeCode = fs.readFileSync(resolveSrc("components/mobile/MobileHomeHub.tsx"), "utf8");
+  assert.equal(sidebarCode.includes("Software update available"), false, "Sidebar avatar must not show sky-500 update dot");
+  assert.equal(mobileHomeCode.includes("Software update available"), false, "MobileHomeHub avatar must not show sky-500 update dot");
+  assert.equal(sidebarCode.includes("animated={false}"), true, "Sidebar logo must disable mount/hover motion animation");
+  assert.equal(sidebarCode.includes("<PhucSinhLogoMotion variant=\"full\" size=\"sidebar\" replayOnHover"), false);
+
+  const logoMotionCode = fs.readFileSync(resolveSrc("components/common/PhucSinhLogoMotion.tsx"), "utf8");
+  assert.equal(logoMotionCode.includes("animated = true"), true);
+
+  const indexCss = fs.readFileSync(resolveSrc("index.css"), "utf8");
+  assert.equal(indexCss.includes(".dropdown-liquid-glass"), true);
+  assert.equal(indexCss.includes(".popup-liquid-glass"), true);
+  assert.equal(indexCss.includes(".popup-backdrop-veil"), false, "Full-screen dropdown blur veil must be removed");
+  assert.equal(indexCss.includes("rgba(0, 46, 109, 0.14)"), true, "Dropdown must use soft brand-tinted drop shadow");
+  assert.equal(indexCss.includes("not([data-filter-popover=\"true\"])"), true);
+
+  const filterPopoverCode = fs.readFileSync(resolveSrc("components/common/filters/FilterPopover.tsx"), "utf8");
+  assert.equal(filterPopoverCode.includes("popup-backdrop-veil"), false);
+  assert.equal(filterPopoverCode.includes("dropdown-liquid-glass"), true);
+
+  const calCode = fs.readFileSync(resolveSrc("components/features/profile/ProfileCalendar.tsx"), "utf8");
+  assert.equal(calCode.includes("sm:grid-cols-[minmax(0,1fr)_8rem]"), true);
+});
+
+test("24. Sidebar toggle-only collapse (lowercase cache key), Phase badge in TaskListCollection, and Smart UX in-page Project/Campaign drawer", () => {
+  const resolveSrc = (rel) => path.resolve(fileURLToPath(import.meta.url), "../../src", rel);
+
+  const uiStoreCode = fs.readFileSync(resolveSrc("store/uiStore.ts"), "utf8");
+  assert.equal(uiStoreCode.includes("'sidebar_collapsed'"), true, "uiStore must use lowercase sidebar_collapsed cache key");
+  assert.equal(uiStoreCode.includes("'sidebarCollapsed'"), false, "uiStore must not use camelCase sidebarCollapsed cache key");
+
+  const sidebarCode = fs.readFileSync(resolveSrc("components/layouts/Sidebar.tsx"), "utf8");
+  assert.equal(sidebarCode.includes("'layout.sidebar_width'"), true, "Sidebar must use lowercase layout.sidebar_width cache key");
+  assert.equal(sidebarCode.includes("setSidebarCollapsed"), false, "Sidebar must not call setSidebarCollapsed during drag or double-click");
+  assert.equal(sidebarCode.includes("{!isSidebarCollapsed && ("), true, "Sidebar resize handle must render only when expanded");
+  assert.equal(sidebarCode.includes("toggleSidebarCollapsed()"), true, "Sidebar collapse/expand must use toggle buttons");
+
+  const taskCollectionCode = fs.readFileSync(resolveSrc("components/features/tasks/list/TaskListCollection.tsx"), "utf8");
+  assert.equal(taskCollectionCode.includes("const isInPhase = Boolean(task.workflow_phase_id);"), true);
+  assert.equal(taskCollectionCode.includes("grid-cols-[minmax(0,max-content)_auto]"), true);
+  assert.equal(taskCollectionCode.includes(">\n                                    Phase\n"), true);
+
+  const taskDetailCode = fs.readFileSync(resolveSrc("components/features/tasks/TaskDetailPanel.tsx"), "utf8");
+  const subtaskDetailCode = fs.readFileSync(resolveSrc("components/features/projects/SubtaskDetailPanel.tsx"), "utf8");
+  for (const [name, code] of [["TaskDetailPanel.tsx", taskDetailCode], ["SubtaskDetailPanel.tsx", subtaskDetailCode]]) {
+    assert.equal(code.includes("isDirectParentBack"), true, `${name} must support Smart Back to parent Project/Campaign`);
+    assert.equal(code.includes("openParentProjectOrCampaign"), true, `${name} must expose openParentProjectOrCampaign`);
+    assert.equal(code.includes("name?: string"), true, `${name} onOpenParent must accept parent name`);
+    assert.equal(code.includes("Quick view & edit "), true, `${name} must use in-place EN tooltip`);
+    assert.equal(code.includes("Mở nhanh "), true, `${name} must use in-place VI tooltip`);
+    assert.equal(code.includes("<ArrowLeft"), true, `${name} must render ArrowLeft back button`);
+  }
+
+  const taskListCode = fs.readFileSync(resolveSrc("pages/TaskList.tsx"), "utf8");
+  assert.equal(taskListCode.includes("nextParams.set('task', task.id)"), true, "TaskList must sync ?task= searchParam when opening a task");
+  assert.equal(taskListCode.includes("<ProjectCampaignDetailPanel"), true, "TaskList must open ProjectCampaignDetailPanel in-place");
+  assert.equal(taskListCode.includes("onOpenParent={({ kind, id, name }) => setParentDrawer({ kind, id, name })}"), true, "TaskList drawers must open parent in-place");
+  assert.equal(taskListCode.includes("data-detail-open={Boolean(selectedTask || parentDrawer)}"), true, "TaskList must keep detail layout open while viewing parentDrawer");
+
+  const myTasksCode = fs.readFileSync(resolveSrc("pages/MyTasks.tsx"), "utf8");
+  assert.equal(myTasksCode.includes("searchParams.get('work')"), true, "MyTasks must restore drawer from ?work= searchParam");
+  assert.equal(myTasksCode.includes("syncWorkParam"), true, "MyTasks must sync ?work= searchParam");
+  assert.equal(myTasksCode.includes("onBack={drawerHistory.length > 0 ? handleDrawerBack : undefined}"), true, "MyTasks Task/Subtask drawers must use Smart Back when drawerHistory is empty");
+  assert.equal(myTasksCode.includes("<ProjectCampaignDetailPanel"), true, "MyTasks must render ProjectCampaignDetailPanel in-place");
+  assert.equal(myTasksCode.includes("externalParent"), true, "MyTasks must support externalParent when parent is outside calendar.items");
+  assert.equal(myTasksCode.includes("onOpenParent={openParentInPage}"), true, "MyTasks Task/Subtask drawers must open parent in-page");
+  assert.equal(myTasksCode.includes("/projects?"), false, "MyTasks must not navigate to /projects route from drawer");
+
+  const workflowCode = fs.readFileSync(resolveSrc("pages/WorkflowManagement.tsx"), "utf8");
+  assert.equal(workflowCode.includes("<ProjectCampaignDetailPanel"), true, "WorkflowManagement must render ProjectCampaignDetailPanel in-place");
+  assert.equal(workflowCode.includes("onOpenParent={({ kind, id, name }) => setParentDrawer({ kind, id, name })}"), true, "WorkflowManagement drawers must open parent in-place");
+  assert.equal(workflowCode.includes("setParentDrawer(null)"), true, "WorkflowManagement must reset parentDrawer on task change/close or return");
+});
+
+test("25. Move quick avatar change from bottom Sidebar to Account Dropdown header and prevent tooltip overlap", () => {
+  const resolveSrc = (rel) => path.resolve(fileURLToPath(import.meta.url), "../../src", rel);
+  const sidebarCode = fs.readFileSync(resolveSrc("components/layouts/Sidebar.tsx"), "utf8");
+
+  const zone3Start = sidebarCode.indexOf("ZONE 3: BOTTOM STAFF PROFILE CARD");
+  const portal0Start = sidebarCode.indexOf("PORTAL 0: FLOATING SEARCH POPOVER WHEN COLLAPSED");
+  assert.ok(zone3Start !== -1 && portal0Start > zone3Start);
+  const zone3 = sidebarCode.slice(zone3Start, portal0Start);
+
+  // Bottom Sidebar footer (collapsed & expanded) no longer hosts quick avatar upload or hover pencil
+  assert.equal(zone3.includes("avatarFileInputRef.current?.click()"), false);
+  assert.equal(zone3.includes("group/avt"), false);
+  assert.equal(zone3.includes("<Pencil"), false);
+  assert.equal(zone3.includes("Bấm để đổi ảnh đại diện"), false);
+  assert.equal(zone3.includes("Click to change avatar"), false);
+  assert.equal(zone3.includes("group-hover/avatar:flex"), false);
+  assert.equal(zone3.includes("hideTooltip()"), true);
+  assert.equal(zone3.includes("if (!showSettings)"), true);
+
+  const collapsedBtnSlice = zone3.slice(zone3.indexOf("<button"), zone3.indexOf("</button>") + 9);
+  const flexRegex = /\b(?:inline-)?flex(?:-row|-col|-wrap|-\d+)?\b/;
+  assert.equal(flexRegex.test(collapsedBtnSlice), false, "Collapsed profile trigger button must keep Zero Flexbox");
+
+  // Collapsed portal tooltip is hidden when any sidebar popover is open
+  assert.equal(
+    sidebarCode.includes("floatingTooltip && isSidebarCollapsed && !showSettings && !showNotifs && !showCollapsedSearch"),
+    true
+  );
+
+  // Account Dropdown Header User Info hosts the quick avatar change button with Grid/Zero Flexbox
+  const settingsStart = sidebarCode.indexOf("ref={settingsPanelRef}");
+  const profileLinkStart = sidebarCode.indexOf("{/* 1. Trang cá nhân", settingsStart);
+  assert.ok(settingsStart !== -1 && profileLinkStart > settingsStart);
+  const settingsHeader = sidebarCode.slice(settingsStart, profileLinkStart);
+
+  assert.equal(settingsHeader.includes("avatarFileInputRef.current?.click()"), true);
+  assert.equal(settingsHeader.includes("group/avt"), true);
+  assert.equal(settingsHeader.includes("group-focus-visible/avt:opacity-100"), true);
+  assert.equal(settingsHeader.includes("<Pencil size={13}"), true);
+  assert.equal(settingsHeader.includes("<Pencil size={9}"), true);
+  assert.equal(settingsHeader.includes("Bấm để đổi ảnh đại diện"), true);
+  assert.equal(settingsHeader.includes("Click to change avatar"), true);
+  assert.equal(flexRegex.test(settingsHeader), false, "Account Dropdown Header User Info must keep Zero Flexbox");
+
+  // Closes dropdown cleanly once FileReader loads image into CropModal
+  const changeStart = sidebarCode.indexOf("const handleSidebarAvatarChange");
+  const cropStart = sidebarCode.indexOf("const handleSidebarCropSubmit", changeStart);
+  assert.ok(changeStart !== -1 && cropStart > changeStart);
+  const avatarChangeFn = sidebarCode.slice(changeStart, cropStart);
+  assert.equal(avatarChangeFn.includes("setCropImageSrc("), true);
+  assert.equal(avatarChangeFn.includes("setShowSettings(false)"), true);
+});
+
+test("26. Collapsed Sidebar Account Dropdown exposes Mobile-style Appearance & Language toggles with Zero Flexbox", () => {
+  const resolveSrc = (rel) => path.resolve(fileURLToPath(import.meta.url), "../../src", rel);
+  const sidebarCode = fs.readFileSync(resolveSrc("components/layouts/Sidebar.tsx"), "utf8");
+
+  assert.equal(sidebarCode.includes("Globe,"), true);
+
+  const settingsStart = sidebarCode.indexOf("ref={settingsPanelRef}");
+  const settingsEnd = sidebarCode.indexOf("Hidden file input for avatar upload", settingsStart);
+  assert.ok(settingsStart !== -1 && settingsEnd > settingsStart);
+  const settingsPanel = sidebarCode.slice(settingsStart, settingsEnd);
+
+  assert.equal(settingsPanel.includes("maxHeight: 'calc(100vh - 32px)'"), true);
+  assert.equal(settingsPanel.includes("overflowY: 'auto'"), true);
+  assert.equal(settingsPanel.includes("{isSidebarCollapsed && ("), true);
+  assert.equal(settingsPanel.includes("toggleTheme()"), true);
+  assert.equal(settingsPanel.includes("setLang(lang === 'vi' ? 'en' : 'vi')"), true);
+  assert.equal(settingsPanel.includes("<Globe"), true);
+  assert.equal(settingsPanel.includes("Giao diện"), true);
+  assert.equal(settingsPanel.includes("Appearance"), true);
+  assert.equal(settingsPanel.includes("Ngôn ngữ"), true);
+  assert.equal(settingsPanel.includes("Language"), true);
+  assert.equal(settingsPanel.includes("'VIE'"), true);
+  assert.equal(settingsPanel.includes("'ENG'"), true);
+  assert.equal(settingsPanel.includes("'Sáng'"), true);
+  assert.equal(settingsPanel.includes("'Tối'"), true);
+  assert.equal(settingsPanel.includes("'Light'"), true);
+  assert.equal(settingsPanel.includes("'Dark'"), true);
+
+  const flexRegex = /\b(?:inline-)?flex(?:-row|-col|-wrap|-\d+)?\b/;
+  assert.equal(flexRegex.test(settingsPanel), false, "Account Dropdown settingsPanelRef must keep Zero Flexbox");
+});
+
+test("27. Khoa Nhịp A Findings: RLS-aligned canManage/canAddSubtask with .select('id').single() and URL/Drawer state stability", () => {
+  const resolveSrc = (rel) => path.resolve(fileURLToPath(import.meta.url), "../../src", rel);
+
+  // Finding A1: useProjectCampaignDetails.ts
+  const hookCode = fs.readFileSync(resolveSrc("hooks/useProjectCampaignDetails.ts"), "utf8");
+  assert.equal(hookCode.includes("isGlobalManager(profile)"), true);
+  assert.equal(hookCode.includes("workflow_subtask_create_allowed"), true);
+  assert.equal(hookCode.includes("canAddSubtask"), true);
+  assert.equal(hookCode.includes("employment_level === 'leader'"), false);
+  assert.equal(hookCode.includes("role === 'leader'"), false);
+  assert.equal(hookCode.includes("role === 'manager'"), false);
+
+  // Finding A1: ProjectCampaignDetailPanel.tsx
+  const detailPanelCode = fs.readFileSync(resolveSrc("components/features/projects/ProjectCampaignDetailPanel.tsx"), "utf8");
+  assert.equal(detailPanelCode.includes("${profile?.employment_level}"), true);
+  assert.equal(detailPanelCode.includes("const canAddSubtask=details.canAddSubtask&&!readOnly;"), true);
+  assert.equal(detailPanelCode.includes("!newSubtaskTitle.trim() || !canAddSubtask"), true);
+  assert.equal(detailPanelCode.includes("{canAddSubtask && !showSubtaskForm"), true);
+  assert.equal(detailPanelCode.includes("if (!item?.id || !canManage) return;"), true);
+  assert.equal(detailPanelCode.includes("supabase.from(`${kind}s`).update(updateField).eq('id', item.id).select('id').single()"), true);
+  assert.equal(detailPanelCode.includes("disabled={savingDesc || busy}"), true);
+
+  // Finding A1: Projects.tsx & CampaignDetailDrawer.tsx
+  const projectsCode = fs.readFileSync(resolveSrc("pages/Projects.tsx"), "utf8");
+  const canManageProjStart = projectsCode.indexOf("const canManageSelectedProject");
+  const canManageProjSlice = projectsCode.slice(canManageProjStart, canManageProjStart + 240);
+  assert.equal(canManageProjSlice.includes("isDepartmentLeader"), false);
+  assert.equal(projectsCode.includes("canManageCampaign={(c) => Boolean(profile && (isGlobalManager(profile) || c.created_by === profile.id || c.lead_id === profile.id || rootCampaignIds.has(c.id)))}"), true);
+  assert.equal(projectsCode.includes("if (!selected || !canManageSelectedProject) return;"), true);
+  assert.equal(projectsCode.includes(".update({ description: projectDescDraft })\n        .eq('id', selected.id)\n        .select('id')\n        .single()"), true);
+  assert.equal(projectsCode.includes(".update({ priority: newPriority }).eq('id', selected.id).select('id').single()"), true);
+  assert.equal(projectsCode.includes(".update({ status: newStatus }).eq('id', selected.id).select('id').single()"), true);
+
+  const campaignDrawerCode = fs.readFileSync(resolveSrc("components/features/projects/CampaignDetailDrawer.tsx"), "utf8");
+  const canManageCampStart = campaignDrawerCode.indexOf("const canManageCampaign");
+  const canManageCampSlice = campaignDrawerCode.slice(canManageCampStart, canManageCampStart + 320);
+  assert.equal(canManageCampSlice.includes("isDepartmentLeader"), false);
+  assert.equal(campaignDrawerCode.includes("if (!selectedCampaign || !canManageCampaign) return;"), true);
+  assert.equal(campaignDrawerCode.includes(".update({ objective: descDraft })\n        .eq('id', selectedCampaign.id)\n        .select('id')\n        .single()"), true);
+  assert.equal(campaignDrawerCode.includes(".update({ status: newStatus })\n                  .eq('id', selectedCampaign.id)\n                  .select('id')\n                  .single()"), true);
+
+  // Finding A2: TaskList.tsx & MyTasks.tsx
+  const taskListCode = fs.readFileSync(resolveSrc("pages/TaskList.tsx"), "utf8");
+  assert.equal(taskListCode.includes("lastUrlTaskIdRef"), true);
+  assert.equal(taskListCode.includes("tasks.find(t=>t.id===current.id)||current"), true);
+  assert.equal(taskListCode.includes("closeTaskAndClearParam"), true);
+
+  const myTasksCode = fs.readFileSync(resolveSrc("pages/MyTasks.tsx"), "utf8");
+  assert.equal(myTasksCode.includes("syncWorkParam(targetKey)"), true);
+  assert.equal(myTasksCode.includes("urlWorkKey.match(/^(project|campaign):(.+)$/)"), true);
+  assert.equal(myTasksCode.includes("if (prevExternalParent) {\n        setExternalParent(prevExternalParent);\n        syncWorkParam(prevKey);"), true);
+});
+
+test("28. Chrome CDP live fixes: CampaignPanel queries users (not profiles), unclipped 2-row subtask filter header, and SoftwareUpdate mobile wrap", () => {
+  const resolveSrc = (rel) => path.resolve(fileURLToPath(import.meta.url), "../../src", rel);
+
+  const campaignPanelCode = fs.readFileSync(resolveSrc("components/features/projects/CampaignPanel.tsx"), "utf8");
+  assert.equal(campaignPanelCode.includes(".from('profiles')"), false, "CampaignPanel must never query non-existent profiles table");
+  assert.equal(campaignPanelCode.includes("supabase.from('users').select('id, name, avatar_url').eq('is_active', true)"), true);
+
+  const detailPanelCode = fs.readFileSync(resolveSrc("components/features/projects/ProjectCampaignDetailPanel.tsx"), "utf8");
+  const subtasksHeaderStart = detailPanelCode.indexOf("setSubtasksCollapsed(v => !v)");
+  const subtasksHeaderSlice = detailPanelCode.slice(subtasksHeaderStart - 220, subtasksHeaderStart + 1800);
+  assert.equal(subtasksHeaderSlice.includes("grid grid-cols-1 gap-2 mb-3"), true);
+  assert.equal(subtasksHeaderSlice.includes("grid grid-flow-col justify-between items-center mb-3"), false);
+  const flexRegex = /\b(?:inline-)?flex(?:-row|-col|-wrap|-\d+)?\b/;
+  assert.equal(flexRegex.test(subtasksHeaderSlice), false, "Subtask filter header block must keep Zero Flexbox");
+
+  const softwareUpdateCode = fs.readFileSync(resolveSrc("pages/SoftwareUpdate.tsx"), "utf8");
+  assert.equal(softwareUpdateCode.includes("leading-tight break-words lg:truncate"), true);
+  assert.equal(flexRegex.test(softwareUpdateCode), false, "SoftwareUpdate.tsx must remain Zero Flexbox");
+
+  const subtaskDetailCode = fs.readFileSync(resolveSrc("components/features/projects/SubtaskDetailPanel.tsx"), "utf8");
+  assert.equal(
+    subtaskDetailCode.includes("supabase.from('campaigns').select('name,department_id,start_date,end_date')"),
+    true,
+    "SubtaskDetailPanel must select only valid campaigns columns without due_date"
+  );
+  assert.equal(
+    /\.from\('campaigns'\)\s*\.select\([^)]*due_date[^)]*\)/.test(subtaskDetailCode),
+    false,
+    "SubtaskDetailPanel campaigns query must not select non-existent due_date column"
+  );
+  assert.equal(
+    subtaskDetailCode.includes("due_date: (parent as any).due_date || (parent as any).end_date || null"),
+    true,
+    "SubtaskDetailPanel must normalize parentDetails.due_date from end_date for campaigns"
+  );
+});
