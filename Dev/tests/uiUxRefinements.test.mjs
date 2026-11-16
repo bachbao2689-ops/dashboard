@@ -1023,3 +1023,106 @@ test("28. Chrome CDP live fixes: CampaignPanel queries users (not profiles), unc
     "SubtaskDetailPanel must normalize parentDetails.due_date from end_date for campaigns"
   );
 });
+
+test("29. Production CSS Liquid Glass: -webkit-backdrop-filter before backdrop-filter in all Dev/src CSS and vite cssTarget preserves standard backdrop-filter", () => {
+  const resolveDev = (rel) => path.resolve(fileURLToPath(import.meta.url), "../..", rel);
+  const srcRoot = resolveDev("src");
+
+  const walkCss = (dir) => {
+    const files = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) files.push(...walkCss(fullPath));
+      else if (entry.name.endsWith(".css")) files.push(fullPath);
+    }
+    return files;
+  };
+
+  const cssFiles = walkCss(srcRoot);
+  assert.ok(cssFiles.length >= 10, "Expected CSS files in Dev/src/");
+
+  let checkedBackdropBlocks = 0;
+  for (const cssFile of cssFiles) {
+    const content = fs.readFileSync(cssFile, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const blocks = content.match(/\{[^{}]*\}/g) || [];
+    for (const block of blocks) {
+      const stdIdx = block.search(/(?<![a-zA-Z0-9-])backdrop-filter\s*:/);
+      if (stdIdx === -1) continue;
+      checkedBackdropBlocks++;
+      const wkIdx = block.search(/-webkit-backdrop-filter\s*:/);
+      assert.notEqual(
+        wkIdx,
+        -1,
+        `${path.relative(srcRoot, cssFile)} block with backdrop-filter must also declare -webkit-backdrop-filter`
+      );
+      assert.ok(
+        wkIdx < stdIdx,
+        `${path.relative(srcRoot, cssFile)} must declare -webkit-backdrop-filter before backdrop-filter so LightningCSS does not drop standard backdrop-filter`
+      );
+    }
+  }
+  assert.ok(checkedBackdropBlocks >= 40, `Expected >=40 Liquid Glass CSS blocks checked, got ${checkedBackdropBlocks}`);
+
+  const indexCss = fs.readFileSync(resolveDev("src/index.css"), "utf8");
+  const lightDropdownStart = indexCss.indexOf("html:not(.dark) [data-filter-popover=\"true\"]");
+  assert.notEqual(lightDropdownStart, -1);
+  const lightDropdownEnd = indexCss.indexOf("}", lightDropdownStart);
+  const lightDropdownRule = indexCss.slice(lightDropdownStart, lightDropdownEnd + 1);
+  assert.equal(lightDropdownRule.includes("rgba(255, 255, 255, 0.88)"), true);
+  assert.equal(lightDropdownRule.includes("rgba(240, 247, 255, 0.82)"), true);
+  assert.equal(lightDropdownRule.includes("blur(26px) saturate(190%) !important"), true);
+
+  const viteConfig = fs.readFileSync(resolveDev("vite.config.ts"), "utf8");
+  assert.equal(
+    viteConfig.includes("cssTarget: ['chrome107', 'edge107', 'firefox104', 'safari15']"),
+    true,
+    "Dev/vite.config.ts must configure build.cssTarget to preserve standard backdrop-filter in production CSS"
+  );
+});
+
+test("30. MobileHomeHub portals Avatar & Quick Create dropdowns to document.body outside header Backdrop Root with Zero Flexbox", () => {
+  const resolveSrc = (rel) => path.resolve(fileURLToPath(import.meta.url), "../../src", rel);
+  const mobileHomeCode = fs.readFileSync(resolveSrc("components/mobile/MobileHomeHub.tsx"), "utf8");
+
+  assert.equal(mobileHomeCode.includes("import { createPortal } from 'react-dom';"), true);
+  assert.equal(mobileHomeCode.includes("avatarBtnRef = useRef<HTMLButtonElement>(null)"), true);
+  assert.equal(mobileHomeCode.includes("quickCreateBtnRef = useRef<HTMLButtonElement>(null)"), true);
+  assert.equal(mobileHomeCode.includes("ref={avatarBtnRef}"), true);
+  assert.equal(mobileHomeCode.includes("ref={quickCreateBtnRef}"), true);
+  assert.equal(mobileHomeCode.includes("e.key === 'Escape'"), true);
+  assert.equal(mobileHomeCode.includes("window.addEventListener('resize', handleSync)"), true);
+  assert.equal(mobileHomeCode.includes("window.addEventListener('scroll', handleSync, true)"), true);
+
+  // Header with backdrop-blur-xl must not contain inline avatarMenuOpen or dropdown-liquid-glass
+  const headerStart = mobileHomeCode.indexOf("<header className=\"sticky top-0");
+  const headerEnd = mobileHomeCode.indexOf("</header>", headerStart);
+  assert.ok(headerStart !== -1 && headerEnd > headerStart);
+  const headerSlice = mobileHomeCode.slice(headerStart, headerEnd + 9);
+  assert.equal(headerSlice.includes("backdrop-blur-xl"), true);
+  assert.equal(headerSlice.includes("{avatarMenuOpen &&"), false, "Avatar dropdown must not render inside sticky backdrop-blur-xl header");
+  assert.equal(headerSlice.includes("dropdown-liquid-glass"), false, "Header must not hold .dropdown-liquid-glass inline");
+
+  // Bottom bar z-40 must not contain inline quickCreateOpen dropdown or dropdown-liquid-glass
+  const bottomStart = mobileHomeCode.indexOf("{/* 3. BOTTOM BAR MOBILE HUB");
+  const navPopoverStart = mobileHomeCode.indexOf("{/* 4. Floating Popover");
+  assert.ok(bottomStart !== -1 && navPopoverStart > bottomStart);
+  const bottomBarSlice = mobileHomeCode.slice(bottomStart, navPopoverStart);
+  assert.equal(bottomBarSlice.includes("z-40"), true);
+  assert.equal(bottomBarSlice.includes("{quickCreateOpen &&"), false, "Quick Create dropdown must not render inside bottom bar z-40");
+  assert.equal(bottomBarSlice.includes("dropdown-liquid-glass"), false, "Bottom bar must not hold .dropdown-liquid-glass inline");
+
+  // Portals render to document.body outside header/bottom bar
+  const avatarPortalStart = mobileHomeCode.indexOf("{avatarMenuOpen && typeof document !== 'undefined' && createPortal(");
+  const quickPortalStart = mobileHomeCode.indexOf("{quickCreateOpen && typeof document !== 'undefined' && createPortal(");
+  assert.ok(avatarPortalStart > navPopoverStart, "Avatar menu must portal outside header & bottom bar");
+  assert.ok(quickPortalStart > avatarPortalStart, "Quick Create menu must portal outside header & bottom bar");
+
+  const portalsSlice = mobileHomeCode.slice(avatarPortalStart);
+  assert.equal(portalsSlice.includes("document.body"), true);
+  assert.equal(portalsSlice.includes("z-[9998]"), true);
+  assert.equal(portalsSlice.includes("z-[9999]"), true);
+  assert.equal(portalsSlice.includes("dropdown-liquid-glass"), true);
+
+  const flexRegex = /\b(?:inline-)?flex(?:-row|-col|-wrap|-\d+)?\b/;
+  assert.equal(flexRegex.test(mobileHomeCode), false, "MobileHomeHub.tsx must keep Zero Flexbox");
+});

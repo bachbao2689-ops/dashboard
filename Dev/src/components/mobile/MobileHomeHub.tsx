@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Calendar,
@@ -94,9 +95,53 @@ export const MobileHomeHub: React.FC<MobileHomeHubProps> = ({
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const avatarBtnRef = useRef<HTMLButtonElement>(null);
+  const quickCreateBtnRef = useRef<HTMLButtonElement>(null);
+  const [avatarMenuPos, setAvatarMenuPos] = useState<{ top: number; left: number }>({ top: 56, left: 14 });
+  const [quickCreatePos, setQuickCreatePos] = useState<{ bottom: number; right: number }>({ bottom: 76, right: 16 });
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(() => appUpdateService.getUpdateInfo());
   useEffect(() => appUpdateService.subscribe(setUpdateInfo), []);
   const [notifsOpen, setNotifsOpen] = useState(false);
+
+  const syncAvatarMenuPos = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const r = avatarBtnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const nextTop = Math.max(12, r.bottom + 8);
+    const nextLeft = Math.min(Math.max(12, r.left), Math.max(12, window.innerWidth - 268));
+    setAvatarMenuPos((prev) => (prev.top === nextTop && prev.left === nextLeft ? prev : { top: nextTop, left: nextLeft }));
+  }, []);
+
+  const syncQuickCreatePos = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const r = quickCreateBtnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const nextBottom = Math.max(16, window.innerHeight - r.top + 12);
+    const nextRight = Math.max(12, window.innerWidth - r.right);
+    setQuickCreatePos((prev) => (prev.bottom === nextBottom && prev.right === nextRight ? prev : { bottom: nextBottom, right: nextRight }));
+  }, []);
+
+  useEffect(() => {
+    if (!avatarMenuOpen && !quickCreateOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAvatarMenuOpen(false);
+        setQuickCreateOpen(false);
+      }
+    };
+    const handleSync = () => {
+      if (avatarMenuOpen) syncAvatarMenuPos();
+      if (quickCreateOpen) syncQuickCreatePos();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleSync);
+    window.addEventListener('scroll', handleSync, true);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleSync);
+      window.removeEventListener('scroll', handleSync, true);
+    };
+  }, [avatarMenuOpen, quickCreateOpen, syncAvatarMenuPos, syncQuickCreatePos]);
 
   // Desktop guard: Immediately redirect to desktop destination if viewport >= 1280
   useEffect(() => {
@@ -220,112 +265,22 @@ export const MobileHomeHub: React.FC<MobileHomeHubProps> = ({
           {/* Left: Avatar nhân sự -> Bấm mở Avatar Popover (Feedback #6) */}
           <div className="relative">
             <button
+              ref={avatarBtnRef}
               type="button"
               onClick={() => {
                 setNotifsOpen(false);
-                setAvatarMenuOpen(!avatarMenuOpen);
+                setNavDrawerOpen(false);
+                setQuickCreateOpen(false);
+                const next = !avatarMenuOpen;
+                if (next) syncAvatarMenuPos();
+                setAvatarMenuOpen(next);
               }}
               aria-label={t('nav.profile')}
+              aria-expanded={avatarMenuOpen}
               className="w-9 h-9 rounded-full ring-2 ring-[#002e6d]/20 dark:ring-sky-400/30 overflow-hidden cursor-pointer shadow-2xs grid place-items-center active:scale-95 transition-transform"
             >
               <Avatar name={profile?.name || 'Staff'} src={profile?.avatar_url || undefined} className="w-full h-full text-xs font-bold" />
             </button>
-
-            {/* Avatar Popover Menu (Feedback #6: Theme, Lang, Profile) */}
-            {avatarMenuOpen && (
-              <>
-                <div 
-                  className="fixed inset-0 z-40 bg-transparent"
-                  onClick={() => setAvatarMenuOpen(false)}
-                />
-                <div className="dropdown-liquid-glass absolute left-0 top-full mt-2 w-64 p-2.5 rounded-[14px] bg-white dark:bg-[#0a192f] border border-gray-200/90 dark:border-slate-700 shadow-2xl z-50 grid grid-cols-1 gap-1.5 animate-in zoom-in-95 duration-150">
-                  {/* User Info Card */}
-                  <div className="grid grid-cols-[auto_1fr] items-center gap-2.5 p-2 rounded-[8px] bg-slate-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700/50">
-                    <Avatar name={profile?.name || 'Staff'} src={profile?.avatar_url || undefined} className="w-9 h-9 rounded-full text-xs font-bold" />
-                    <div className="grid grid-cols-1 min-w-0">
-                      <span className="font-bold text-xs text-gray-900 dark:text-white truncate">{profile?.name || 'Staff'}</span>
-                      <span className="text-[10px] text-gray-400 truncate">{profile?.email || profile?.role || 'User'}</span>
-                    </div>
-                  </div>
-
-                  {/* Profile Link */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAvatarMenuOpen(false);
-                      navigate('/my-tasks');
-                    }}
-                    className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <User size={15} className="text-[#002e6d] dark:text-sky-400" />
-                    <span>{isEn ? 'Personal Profile' : 'Hồ sơ cá nhân'}</span>
-                    <ChevronRight size={14} className="text-gray-400" />
-                  </button>
-
-                  {/* Software Update */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAvatarMenuOpen(false);
-                      navigate('/software-update');
-                    }}
-                    className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <RefreshCw size={15} className="text-[#002e6d] dark:text-sky-400" />
-                    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
-                      <span className="truncate">Software Update</span>
-                      {updateInfo && (
-                        <span className="px-1.5 py-px rounded-full text-[9px] font-bold bg-sky-500/15 text-[#002e6d] border border-sky-300/70 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/40 leading-tight">
-                          {isEn ? 'New' : 'Mới'}
-                        </span>
-                      )}
-                    </span>
-                    <ChevronRight size={14} className="text-gray-400" />
-                  </button>
-
-                  {/* Function: Light / Dark Mode Toggle (Feedback #6) */}
-                  <button
-                    type="button"
-                    onClick={() => toggleTheme()}
-                    className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    {theme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-indigo-600" />}
-                    <span>{isEn ? 'Appearance' : 'Giao diện'}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-[6px] bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase">
-                      {theme === 'dark' ? (isEn ? 'Dark' : 'Tối') : (isEn ? 'Light' : 'Sáng')}
-                    </span>
-                  </button>
-
-                  {/* Function: Đổi ngôn ngữ (Language Toggle - Feedback #6) */}
-                  <button
-                    type="button"
-                    onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
-                    className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <Globe size={15} className="text-emerald-500" />
-                    <span>{isEn ? 'Language' : 'Ngôn ngữ'}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-[6px] bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase">
-                      {lang === 'vi' ? 'VI' : 'EN'}
-                    </span>
-                  </button>
-
-                  {/* Logout */}
-                  <div className="border-t border-gray-100 dark:border-slate-800 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAvatarMenuOpen(false);
-                        useAuthStore.getState().signOut();
-                      }}
-                      className="w-full text-left p-2 rounded-[8px] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold text-rose-600 dark:text-rose-400 grid grid-cols-[auto_1fr] items-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <LogOut size={15} />
-                      <span>{isEn ? 'Sign out' : 'Đăng xuất'}</span>
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
           </div>
 
           {/* Center: Pill card chứa Logo Phúc Sinh + chữ in đậm PHUC SINH CONSUMERS */}
@@ -537,9 +492,18 @@ export const MobileHomeHub: React.FC<MobileHomeHubProps> = ({
           {/* Nút tròn Tạo mới nhanh (+) bên phải mở popup */}
           <div className="relative shrink-0">
             <button
+              ref={quickCreateBtnRef}
               type="button"
-              onClick={() => { setAvatarMenuOpen(false); setNotifsOpen(false); setNavDrawerOpen(false); setQuickCreateOpen(!quickCreateOpen); }}
+              onClick={() => {
+                setAvatarMenuOpen(false);
+                setNotifsOpen(false);
+                setNavDrawerOpen(false);
+                const next = !quickCreateOpen;
+                if (next) syncQuickCreatePos();
+                setQuickCreateOpen(next);
+              }}
               aria-label={isEn ? 'Quick Create' : 'Tạo mới nhanh'}
+              aria-expanded={quickCreateOpen}
               className="w-12 h-12 rounded-full grid place-items-center bg-gradient-to-tr from-[#002e6d] to-[#0055b8] text-white shadow-xl shadow-blue-900/30 active:scale-95 transition-transform cursor-pointer"
             >
               <Plus
@@ -548,43 +512,6 @@ export const MobileHomeHub: React.FC<MobileHomeHubProps> = ({
                 className={cn('transition-transform duration-200', quickCreateOpen && 'rotate-45')}
               />
             </button>
-
-            {/* Quick Create Popup Menu */}
-            {quickCreateOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-40 bg-transparent"
-                  onClick={() => setQuickCreateOpen(false)}
-                />
-                <div className="dropdown-liquid-glass absolute right-0 bottom-full mb-3 w-56 p-1.5 rounded-[12px] bg-white dark:bg-[#0a192f] border border-gray-200/90 dark:border-slate-700 shadow-2xl z-50 grid grid-cols-1 gap-1 animate-in zoom-in-95 duration-150">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickCreateOpen(false);
-                      if (onCreateTask) onCreateTask();
-                      else navigate('/tasks?action=new');
-                    }}
-                    className="w-full text-left p-2 rounded-[8px] hover:bg-blue-50 dark:hover:bg-slate-800 text-xs font-semibold text-gray-800 dark:text-white grid grid-cols-[auto_1fr] items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <CheckSquare size={14} className="text-emerald-500" />
-                    <span>+ {isEn ? 'New Task' : 'Tạo Task mới'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickCreateOpen(false);
-                      if (onCreateProject) onCreateProject();
-                      else navigate('/projects?action=new');
-                    }}
-                    className="w-full text-left p-2 rounded-[8px] hover:bg-blue-50 dark:hover:bg-slate-800 text-xs font-semibold text-gray-800 dark:text-white grid grid-cols-[auto_1fr] items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <FolderKanban size={14} className="text-blue-500" />
-                    <span>+ {isEn ? 'New Project / Campaign' : 'Tạo Project / Campaign mới'}</span>
-                  </button>
-                </div>
-              </>
-            )}
           </div>
         </div>
       </div>
@@ -707,6 +634,157 @@ export const MobileHomeHub: React.FC<MobileHomeHubProps> = ({
         onClose={() => setNotifsOpen(false)}
         anchor="top"
       />
+
+      {/* Avatar Popover Menu via createPortal (Thoát khỏi Backdrop Root của sticky header) */}
+      {avatarMenuOpen && typeof document !== 'undefined' && createPortal(
+        <div className="xl:hidden">
+          <div
+            className="fixed inset-0 z-[9998] bg-transparent"
+            onClick={() => setAvatarMenuOpen(false)}
+          />
+          <div
+            style={{
+              top: avatarMenuPos.top,
+              left: avatarMenuPos.left,
+              maxHeight: 'calc(100vh - 80px)',
+              overflowY: 'auto',
+            }}
+            className="dropdown-liquid-glass fixed z-[9999] w-64 max-w-[calc(100vw-24px)] p-2.5 rounded-[14px] bg-white dark:bg-[#0a192f] border border-gray-200/90 dark:border-slate-700 shadow-2xl grid grid-cols-1 gap-1.5 animate-in zoom-in-95 duration-150 pointer-events-auto"
+          >
+            {/* User Info Card */}
+            <div className="grid grid-cols-[auto_1fr] items-center gap-2.5 p-2 rounded-[8px] bg-slate-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700/50">
+              <Avatar name={profile?.name || 'Staff'} src={profile?.avatar_url || undefined} className="w-9 h-9 rounded-full text-xs font-bold" />
+              <div className="grid grid-cols-1 min-w-0">
+                <span className="font-bold text-xs text-gray-900 dark:text-white truncate">{profile?.name || 'Staff'}</span>
+                <span className="text-[10px] text-gray-400 truncate">{profile?.email || profile?.role || 'User'}</span>
+              </div>
+            </div>
+
+            {/* Profile Link */}
+            <button
+              type="button"
+              onClick={() => {
+                setAvatarMenuOpen(false);
+                navigate('/my-tasks');
+              }}
+              className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer"
+            >
+              <User size={15} className="text-[#002e6d] dark:text-sky-400" />
+              <span>{isEn ? 'Personal Profile' : 'Hồ sơ cá nhân'}</span>
+              <ChevronRight size={14} className="text-gray-400" />
+            </button>
+
+            {/* Software Update */}
+            <button
+              type="button"
+              onClick={() => {
+                setAvatarMenuOpen(false);
+                navigate('/software-update');
+              }}
+              className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer"
+            >
+              <RefreshCw size={15} className="text-[#002e6d] dark:text-sky-400" />
+              <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
+                <span className="truncate">Software Update</span>
+                {updateInfo && (
+                  <span className="px-1.5 py-px rounded-full text-[9px] font-bold bg-sky-500/15 text-[#002e6d] border border-sky-300/70 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/40 leading-tight">
+                    {isEn ? 'New' : 'Mới'}
+                  </span>
+                )}
+              </span>
+              <ChevronRight size={14} className="text-gray-400" />
+            </button>
+
+            {/* Function: Light / Dark Mode Toggle (Feedback #6) */}
+            <button
+              type="button"
+              onClick={() => toggleTheme()}
+              className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-indigo-600" />}
+              <span>{isEn ? 'Appearance' : 'Giao diện'}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-[6px] bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase">
+                {theme === 'dark' ? (isEn ? 'Dark' : 'Tối') : (isEn ? 'Light' : 'Sáng')}
+              </span>
+            </button>
+
+            {/* Function: Đổi ngôn ngữ (Language Toggle - Feedback #6) */}
+            <button
+              type="button"
+              onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
+              className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer"
+            >
+              <Globe size={15} className="text-emerald-500" />
+              <span>{isEn ? 'Language' : 'Ngôn ngữ'}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-[6px] bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase">
+                {lang === 'vi' ? 'VI' : 'EN'}
+              </span>
+            </button>
+
+            {/* Logout */}
+            <div className="border-t border-gray-100 dark:border-slate-800 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAvatarMenuOpen(false);
+                  useAuthStore.getState().signOut();
+                }}
+                className="w-full text-left p-2 rounded-[8px] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold text-rose-600 dark:text-rose-400 grid grid-cols-[auto_1fr] items-center gap-2 transition-colors cursor-pointer"
+              >
+                <LogOut size={15} />
+                <span>{isEn ? 'Sign out' : 'Đăng xuất'}</span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Quick Create Popup Menu via createPortal (Thoát khỏi stacking context bottom bar z-40) */}
+      {quickCreateOpen && typeof document !== 'undefined' && createPortal(
+        <div className="xl:hidden">
+          <div
+            className="fixed inset-0 z-[9998] bg-transparent"
+            onClick={() => setQuickCreateOpen(false)}
+          />
+          <div
+            style={{
+              bottom: quickCreatePos.bottom,
+              right: quickCreatePos.right,
+              maxHeight: 'calc(100vh - 96px)',
+              overflowY: 'auto',
+            }}
+            className="dropdown-liquid-glass fixed z-[9999] w-56 max-w-[calc(100vw-24px)] p-1.5 rounded-[12px] bg-white dark:bg-[#0a192f] border border-gray-200/90 dark:border-slate-700 shadow-2xl grid grid-cols-1 gap-1 animate-in zoom-in-95 duration-150 pointer-events-auto"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setQuickCreateOpen(false);
+                if (onCreateTask) onCreateTask();
+                else navigate('/tasks?action=new');
+              }}
+              className="w-full text-left p-2 rounded-[8px] hover:bg-blue-50 dark:hover:bg-slate-800 text-xs font-semibold text-gray-800 dark:text-white grid grid-cols-[auto_1fr] items-center gap-2 transition-colors cursor-pointer"
+            >
+              <CheckSquare size={14} className="text-emerald-500" />
+              <span>+ {isEn ? 'New Task' : 'Tạo Task mới'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setQuickCreateOpen(false);
+                if (onCreateProject) onCreateProject();
+                else navigate('/projects?action=new');
+              }}
+              className="w-full text-left p-2 rounded-[8px] hover:bg-blue-50 dark:hover:bg-slate-800 text-xs font-semibold text-gray-800 dark:text-white grid grid-cols-[auto_1fr] items-center gap-2 transition-colors cursor-pointer"
+            >
+              <FolderKanban size={14} className="text-blue-500" />
+              <span>+ {isEn ? 'New Project / Campaign' : 'Tạo Project / Campaign mới'}</span>
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };

@@ -242,8 +242,8 @@ html.dark .ps-logo-motion-root.is-animating .ps-logo-svg .st-red,
   color: #002e6d;
   background: rgba(255, 255, 255, 0.85);
   border: 1px solid rgba(191, 219, 254, 0.8);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   box-shadow: 0 4px 14px rgba(0, 46, 109, 0.08);
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);

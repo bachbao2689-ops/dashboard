@@ -99,5 +99,8 @@ export default defineConfig(({ mode }) => {
     define: { __DASHBOARD_BACKEND_MODE__: JSON.stringify(backendMode) },
     // Development network requests (Auth/REST/Realtime) stay on this machine, including LAN previews.
     server: { headers: { 'Content-Security-Policy': "connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* http://[::1]:* ws://[::1]:*" } },
+    build: {
+      cssTarget: ['chrome107', 'edge107', 'firefox104', 'safari15'],
+    },
   };
 });

@@ -102,8 +102,8 @@ html:not(.dark) .app-sidebar.card-hub {
               inset 0 0 14px 0 rgba(255, 255, 255, 0.35),
               0 2px 8px -2px rgba(0, 0, 0, 0.03),
               0 1px 2px 0 rgba(0, 0, 0, 0.02) !important;
-  backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
 }
 
 /* Light mode navigation links */

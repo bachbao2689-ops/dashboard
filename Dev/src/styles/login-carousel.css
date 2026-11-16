@@ -103,8 +103,8 @@
   width: 100%;
   border-radius: 26px;
   padding: 34px 32px 30px;
-  backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
 }
 
 /* Concept 1: Cascara Blue Sơn La - Light Morning Frosted Glass */
@@ -134,8 +134,8 @@
   border: 1px solid rgba(255, 255, 255, 0.4);
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   transition: all 0.25s ease;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.15);
 }
