@@ -1,5 +1,6 @@
 /* No page/data cache: deployment updates cannot retain a stale Dashboard shell. */
-self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('install',()=>{if(!self.registration?.active)self.skipWaiting();});
+self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting();});
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 // Receipt cache holds notification IDs only, never page or task content.
 const RECEIPTS='dashboard-push-receipts-v1', RECEIPT_TTL=24*60*60*1000;

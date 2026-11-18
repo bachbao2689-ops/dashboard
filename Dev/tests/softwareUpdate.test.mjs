@@ -10,8 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEV_SRC_ROOT = path.resolve(__dirname, '../src');
 
 test('appUpdateService tracks release label and update notification subscribers cleanly', () => {
-  assert.equal(SOFTWARE_RELEASE_LABEL, 'Ver 1.02');
-  assert.equal(appUpdateService.getReleaseLabel(), 'Ver 1.02');
+  assert.equal(SOFTWARE_RELEASE_LABEL, 'Ver 1.03');
+  assert.equal(appUpdateService.getReleaseLabel(), 'Ver 1.03');
 
   const events = [];
   const unsubscribe = appUpdateService.subscribe((info) => events.push(info));
@@ -99,6 +99,8 @@ test('Software Update tab uses checking default state, Sparkles-free badge, inli
   assert.equal(pageSrc.includes('Sparkles'), false, 'Sparkles icon must be removed from Update pill');
   assert.equal(pageSrc.includes('SidebarMechanismModal'), true);
   assert.match(pageSrc, /<SidebarMechanismModal[\s\S]*\binline\b/, 'Mechanism guide must render inline without popup');
+  assert.equal(pageSrc.includes('mechanismSectionRef'), true);
+  assert.equal(pageSrc.includes('scrollIntoView'), true);
   assert.equal(pageSrc.includes('SOFTWARE_UPDATE_NOTES_VI'), true);
   assert.equal(pageSrc.includes('SOFTWARE_UPDATE_NOTES_EN'), true);
   assert.equal(pageSrc.includes('SOFTWARE_UPDATE_SECTIONS_VI'), true);
@@ -124,6 +126,100 @@ test('Software Update tab uses checking default state, Sparkles-free badge, inli
   assert.equal(pageSrc.includes('VIE/ENG'), true);
   assert.equal(pageSrc.includes('Sáng/Tối'), true);
   assert.equal(pageSrc.includes('Light/Dark'), true);
+  // Ver 1.03 version history dropdown & Workflow Management / Tracking release notes
+  assert.equal(pageSrc.includes('SOFTWARE_UPDATE_VERSIONS'), true);
+  assert.equal(pageSrc.includes("version: 'Ver 1.03'"), true);
+  assert.equal(pageSrc.includes("releaseDate: '18/11/2026'"), true);
+  assert.equal(pageSrc.includes("titleVi: 'Workflow Management & Tracking'"), true);
+  assert.equal(pageSrc.includes("version: 'Ver 1.02'"), true);
+  assert.equal(pageSrc.includes("releaseDate: '16/11/2026'"), true);
+  assert.equal(pageSrc.includes("titleVi: 'UX/UI Refresh'"), true);
+  assert.equal(pageSrc.includes('ChevronDown'), true);
+  assert.equal(pageSrc.includes('aria-expanded={versionDropdownOpen}'), true);
+  assert.equal(pageSrc.includes('aria-haspopup="listbox"'), true);
+  assert.equal(pageSrc.includes('FilterPopover'), true);
+  assert.equal(pageSrc.includes('dropdown-liquid-glass'), true);
+  assert.equal(pageSrc.includes('setSelectedVersion(item.version)'), true);
+  assert.equal(pageSrc.includes('Workflow · Timeline'), true);
+  assert.equal(pageSrc.includes('Phase · UI'), true);
+  assert.equal(pageSrc.includes('Filter · No Phase'), true);
+  assert.equal(pageSrc.includes('Thanh tiến độ tự đổi 5 màu theo hạn chót và tiến độ từng Phase.'), true);
+  assert.equal(pageSrc.includes('Timeline bar automatically updates across 5 colors based on deadlines and Phase progress.'), true);
+  assert.equal(pageSrc.includes('Chấm tròn nhỏ gọn theo đúng trạng thái từng Phase, rê chuột xem nhanh tên Phase.'), true);
+  assert.equal(pageSrc.includes('Compact Phase dots reflect real Phase status, with clean hover previews and fixed Phase counts.'), true);
+  assert.equal(pageSrc.includes('5 ô lọc gọn gàng khớp màu thẻ và chỉ đếm "Chưa có Phase" khi đã bật tạo Phase.'), true);
+  assert.equal(pageSrc.includes('Compact 5 filter boxes match card colors and only track "No Phase" when Phase creation is enabled.'), true);
+  assert.equal(pageSrc.includes('Đúng tiến độ'), true);
+  assert.equal(pageSrc.includes('On Schedule'), true);
+  assert.equal(pageSrc.includes('Chưa có Phase'), true);
+  // Staff-friendly wording in Ver 1.03 sections (no dev/code jargon)
+  const v103Start = pageSrc.indexOf('export const SOFTWARE_UPDATE_V103_SECTIONS_VI');
+  const v103End = pageSrc.indexOf('export type UpdateStatusPhase');
+  assert.equal(v103Start !== -1 && v103End > v103Start, true);
+  const v103Slice = pageSrc.slice(v103Start, v103End);
+  for (const devTerm of [
+    'start_date',
+    'created_at',
+    'due_date',
+    'Hub Card',
+    'WorkflowScopeHeader',
+    'allow_phase_creation',
+    'reflow',
+    'pill',
+    '{N}',
+    'WorkflowKpis',
+    'FilterPopover',
+    'canCloseOrCancelTask',
+    'isPhasePic',
+    'sub_pic',
+  ]) {
+    assert.equal(v103Slice.includes(devTerm), false, `Ver 1.03 must avoid dev jargon: ${devTerm}`);
+  }
+  // Ver 1.03 sections 4–6 & compact visual preview cards (Zero Flexbox)
+  assert.equal(pageSrc.includes("title: 'Phân quyền Hoàn thành & PIC Phase'"), true);
+  assert.equal(pageSrc.includes("title: 'Closing Status & Phase PIC'"), true);
+  assert.equal(pageSrc.includes("title: '4 Ô KPI Theo Cấp Bậc & Lộ Trình'"), true);
+  assert.equal(pageSrc.includes("title: 'Role-Scoped KPIs & Stepper'"), true);
+  assert.equal(pageSrc.includes("title: 'Dark Liquid Glass & Thao Tác Đồng Bộ'"), true);
+  assert.equal(pageSrc.includes("title: 'Dark Liquid Glass & Consistent UI'"), true);
+  assert.equal(pageSrc.includes("visualType: 'timeline-5'"), true);
+  assert.equal(pageSrc.includes("visualType: 'phase-dots'"), true);
+  assert.equal(pageSrc.includes("visualType: 'filter-no-phase'"), true);
+  assert.equal(pageSrc.includes("visualType: 'pic-rules'"), true);
+  assert.equal(pageSrc.includes("visualType: 'scoped-kpis'"), true);
+  assert.equal(pageSrc.includes("visualType: 'liquid-controls'"), true);
+  assert.equal(pageSrc.includes('Hoàn thành · Duyệt'), true);
+  assert.equal(pageSrc.includes('Khóa Hoàn thành / Hủy'), true);
+  assert.equal(pageSrc.includes('Toàn dự án · Team · PIC · Cá nhân · Tổng · Xong · Còn'), true);
+  assert.equal(pageSrc.includes('Menu mở bên phải'), true);
+  assert.equal(pageSrc.includes('Khung hình đầy đủ'), true);
+  assert.equal(pageSrc.includes('md:grid-cols-2 xl:grid-cols-3'), true);
+  assert.equal(pageSrc.includes('renderSectionVisual'), true);
+  assert.equal(pageSrc.includes('Quá hạn (100%)'), true);
+  assert.equal(pageSrc.includes('Vượt Phase / Chưa tạo Phase / ≥2 Phase kẹt'), true);
+  assert.equal(pageSrc.includes('Passed Phase / Missing / ≥2 Stuck'), true);
+  assert.equal(pageSrc.includes('Hoàn thành / 1 Phase vượt > 2 ngày'), true);
+  assert.equal(pageSrc.includes('Completed / 1 Phase > 2d ahead'), true);
+  assert.equal(pageSrc.includes('Đúng tiến độ (0–2 ngày)'), true);
+  assert.equal(pageSrc.includes('Chưa có hạn (0%)'), true);
+  assert.equal(pageSrc.includes('w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600'), true);
+  assert.equal(pageSrc.includes('w-2 h-2 rounded-full bg-emerald-500/80'), true);
+  assert.equal(pageSrc.includes('w-2.5 h-2.5 rounded-full bg-sky-500'), true);
+  assert.equal(pageSrc.includes('w-2.5 h-2.5 rounded-full bg-rose-500'), true);
+  assert.equal(pageSrc.includes('Chưa làm'), true);
+  assert.equal(pageSrc.includes('Đang làm'), true);
+  assert.equal(pageSrc.includes('Rê chuột:'), true);
+  assert.equal(pageSrc.includes('Card badge:'), true);
+  assert.equal(pageSrc.includes('PHASE 2'), true);
+  assert.equal(pageSrc.includes('4 Phases'), true);
+  assert.equal(pageSrc.includes('0 Phase + Bật Tạo Phase'), true);
+  assert.equal(pageSrc.includes('✓ Hiện ở Chưa có Phase'), true);
+  assert.equal(pageSrc.includes('0 Phases + Creation ON'), true);
+  assert.equal(pageSrc.includes('✓ Shown in No Phase'), true);
+  assert.equal(pageSrc.includes('0 Phase + Tắt Tạo Phase'), true);
+  assert.equal(pageSrc.includes('✕ Không tính vào No Phase'), true);
+  assert.equal(pageSrc.includes('0 Phases + Creation OFF'), true);
+  assert.equal(pageSrc.includes('✕ Excluded'), true);
   assert.equal(/\b(?:inline-)?flex\b/.test(pageSrc), false, 'SoftwareUpdate.tsx must be Zero Flexbox');
 
   // 2. SidebarMechanismModal supports inline mode cleanly without popup overlay when inline=true
@@ -134,9 +230,15 @@ test('Software Update tab uses checking default state, Sparkles-free badge, inli
   assert.equal(popupStackSrc.includes('APP UPDATE NOTIFICATION POPUP'), false);
   assert.equal(popupStackSrc.includes('Tải lại ngay'), false);
 
-  // 4. Read me / Cơ chế moved out of Sidebar footer, Software Update menu item added to Sidebar
+  // 4. Read me / Cơ chế moved out of Sidebar footer, Software Update menu item & Profile red dot added to Sidebar, and sw.js supports SKIP_WAITING
   assert.equal(sidebarSrc.includes('Read me / Cơ chế'), false);
   assert.equal(sidebarSrc.includes("navigate('/software-update')"), true);
+  assert.equal(sidebarSrc.includes('New software update available'), true);
+  assert.equal(sidebarSrc.includes('bg-rose-500 ring-2 ring-white dark:ring-slate-900'), true);
+
+  const swSrc = fs.readFileSync(path.resolve(DEV_SRC_ROOT, '../public/sw.js'), 'utf8');
+  assert.equal(swSrc.includes('SKIP_WAITING'), true);
+  assert.equal(swSrc.includes("addEventListener('message'"), true);
 });
 
 test('All Dashboard modal popups portal to document.body at topmost z-layer above Sidebar with Liquid Glass Light Mode', () => {

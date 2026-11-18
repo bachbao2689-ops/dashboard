@@ -31,10 +31,21 @@ export const directoryResource=scopedResource(async()=>{
 },['users','departments'],60000);
 export const assetSummaryResource=scopedResource(()=>readAll(supabase.from('assets').select('id,asset_code,name,status,is_available,category:category_id(name)').order('id')),['assets'],30000);
 export const workflowResource=scopedResource(async()=>{
- const {data,error}=await supabase.rpc('workflow_hub_index');if(error)throw error;
+ const [{data,error},projects,campaigns]=await Promise.all([
+  supabase.rpc('workflow_hub_index'),
+  readAll(supabase.from('projects').select('id,created_at,start_date').order('id')).catch(()=>[]),
+  readAll(supabase.from('campaigns').select('id,created_at,start_date').order('id')).catch(()=>[]),
+ ]);
+ if(error)throw error;
+ const createdByKey=new Map<string,string|null>();
+ for(const p of projects)createdByKey.set(`project:${p.id}`,p.created_at||p.start_date||null);
+ for(const c of campaigns)createdByKey.set(`campaign:${c.id}`,c.created_at||c.start_date||null);
  // The RPC applies the authenticated actor's read scope. Rechecking against a
  // partially loaded directory can silently drop a peer Leader's team work.
- return (data||[]) as HubTrack[];
+ return ((data||[]) as HubTrack[]).map(track=>({
+  ...track,
+  created_at:track.created_at??createdByKey.get(`${track.entity_type}:${track.entity_id}`)??track.start_date??null,
+ }));
 },['workflow_tracks','workflow_phases','workflow_phase_members','projects','campaigns','project_members','campaign_members','tasks','project_subtasks','campaign_subtasks','comments','activity_log','users'],15000,change=>workspaceChangeRelevant('workflow',change,useAuthStore.getState().profile));
 let scope=workspaceScope();
 useAuthStore.subscribe(()=>{const next=workspaceScope();if(next!==scope){scope=next;[taskResource,directoryResource,assetSummaryResource,workflowResource].forEach(resource=>resource.reset());}});

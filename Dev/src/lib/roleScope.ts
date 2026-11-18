@@ -24,6 +24,25 @@ export function isDepartmentLeader(profile: RoleProfile): boolean {
   return normalized(profile?.role) === 'leader' || normalized(profile?.employment_level) === 'leader';
 }
 
+/** Only Admin, Manager, Leader, or the assigned Phase PIC (not Sub-PIC) can transition/operate Completed or Canceled statuses. */
+export function canCloseOrCancelTask(
+  profile: RoleProfile,
+  options?: { isPhasePic?: boolean }
+): boolean {
+  return (
+    isAdmin(profile) ||
+    isGlobalManager(profile) ||
+    isDepartmentLeader(profile) ||
+    Boolean(options?.isPhasePic)
+  );
+}
+
+/** Status values restricted to Admin / Manager / Leader (Completed & Canceled variants). */
+export function isRestrictedClosingStatus(status?: string | null): boolean {
+  const norm = normalized(status).replace(/[\s-]+/g, '_');
+  return ['completed', 'complete', 'done', 'canceled', 'cancelled'].includes(norm);
+}
+
 export function isAssetApprover(profile: RoleProfile): boolean {
   return isAdmin(profile) || isGlobalManager(profile) || (isDepartmentLeader(profile) && normalized(profile?.department_name) === 'design');
 }

@@ -10,7 +10,7 @@ export function WorkflowTimeline({model}: {model: WorkflowModel}) {
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   if (!currentEntity) return null;
   return (<>
-<div className={`card-hub p-5 rounded-[8px] space-y-5 transition-all relative ${
+<div className={`card-hub p-4 rounded-[8px] space-y-2.5 transition-all relative ${
         activeTooltip === 'task_statuses' ? 'z-30' : 'z-10'
       }`}>
 

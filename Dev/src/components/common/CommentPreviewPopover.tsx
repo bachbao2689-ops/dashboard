@@ -5,6 +5,7 @@ import { Avatar } from './Avatar';
 import { supabase } from '../../services/supabase';
 import { readTaskComments, type ThreadComment } from '../../services/taskComments';
 import { useTranslation } from '../../i18n/translations';
+import { RichCommentBody } from '../features/comments/RichCommentBody';
 
 export interface CommentPreviewPopoverProps {
   entityType: 'project' | 'campaign' | 'task' | 'project_subtask' | 'campaign_subtask';
@@ -160,7 +161,8 @@ export const CommentPreviewPopover: React.FC<CommentPreviewPopoverProps> = ({
         triggerRef.current &&
         !triggerRef.current.contains(target) &&
         popoverRef.current &&
-        !popoverRef.current.contains(target)
+        !popoverRef.current.contains(target) &&
+        !(target instanceof Element && target.closest('[role="dialog"]'))
       ) {
         setIsOpen(false);
       }
@@ -276,8 +278,8 @@ export const CommentPreviewPopover: React.FC<CommentPreviewPopoverProps> = ({
                         }) : ''}
                       </span>
                     </div>
-                    <div className="pl-7 text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words leading-relaxed">
-                      {c.body}
+                    <div className="pl-7 text-xs text-slate-700 dark:text-slate-300 leading-relaxed min-w-0">
+                      <RichCommentBody body={c.body} isMineBubble={false} />
                     </div>
                   </div>
                 ))

@@ -1051,25 +1051,6 @@ export const CampaignPanel: React.FC<{
               >
                 <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isCampaignExpanded ? 'rotate-90 text-amber-500' : ''}`} />
               </button>
-              {(() => {
-                const track = workflowTracks?.find(t => t.entity_type === 'campaign' && String(t.entity_id).trim() === String(c.id).trim());
-                const leadIdStr = c.lead_id ? String(c.lead_id) : '';
-                const leadName = String(c.lead?.name || '').trim().toLowerCase();
-                const filteredSubs = (subtaskMap[c.id] || []).filter((assignee: any) => {
-                  if (leadIdStr && String(assignee.id) === leadIdStr) return false;
-                  if (leadName && String(assignee.name || '').trim().toLowerCase() === leadName) return false;
-                  return true;
-                });
-                return (track?.phases?.length || 0) > 0 ? (
-                  <EntityInfoPopover
-                    entityType="campaign"
-                    entity={c}
-                    track={track}
-                    leadPerson={c.lead || (c.creator ? { name: c.creator.name, avatar_url: c.creator.avatar_url } : null)}
-                    subPersons={filteredSubs}
-                  />
-                ) : null;
-              })()}
               <b className="block truncate text-gray-900 dark:text-white">{c.name}</b>
               {(() => {
                 const track = workflowTracks?.find(t => t.entity_type === 'campaign' && String(t.entity_id).trim() === String(c.id).trim());
@@ -1190,16 +1171,35 @@ export const CampaignPanel: React.FC<{
           </td>
 
           {/* Cột 3: DATES */}
-          <td className="p-4 overflow-hidden text-center text-sm text-gray-600 dark:text-gray-300">
-            <div className="grid place-content-center">
-              <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-2 truncate mx-auto">
-                <span>{formatDate(c.start_date)} – {formatDate(c.end_date)}</span>
-                {c.end_date && (
-                  <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
-                    {getDueStatusLabel(c.end_date, c.status, lang === 'en')}
-                  </div>
-                )}
+          <td className="p-3 sm:p-4 overflow-hidden text-center text-sm text-gray-600 dark:text-gray-300">
+            <div className="grid justify-items-center gap-1 min-w-0">
+              <div className="inline-grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 max-w-full min-w-0">
+                {(() => {
+                  const track = workflowTracks?.find(t => t.entity_type === 'campaign' && String(t.entity_id).trim() === String(c.id).trim());
+                  const leadIdStr = c.lead_id ? String(c.lead_id) : '';
+                  const leadName = String(c.lead?.name || '').trim().toLowerCase();
+                  const filteredSubs = (subtaskMap[c.id] || []).filter((assignee: any) => {
+                    if (leadIdStr && String(assignee.id) === leadIdStr) return false;
+                    if (leadName && String(assignee.name || '').trim().toLowerCase() === leadName) return false;
+                    return true;
+                  });
+                  return (track?.phases?.length || 0) > 0 ? (
+                    <EntityInfoPopover
+                      entityType="campaign"
+                      entity={c}
+                      track={track}
+                      leadPerson={c.lead || (c.creator ? { name: c.creator.name, avatar_url: c.creator.avatar_url } : null)}
+                      subPersons={filteredSubs}
+                    />
+                  ) : null;
+                })()}
+                <span className="whitespace-normal break-words leading-snug text-xs sm:text-sm">{formatDate(c.start_date)} – {formatDate(c.end_date)}</span>
               </div>
+              {c.end_date && (
+                <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 max-w-full">
+                  {getDueStatusLabel(c.end_date, c.status, lang === 'en')}
+                </div>
+              )}
             </div>
           </td>
 

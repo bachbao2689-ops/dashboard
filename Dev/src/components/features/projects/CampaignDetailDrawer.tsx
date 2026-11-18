@@ -1,7 +1,6 @@
 import {EntityStatusField} from './EntityStatusField';
 import {EntityActionBadges} from './EntityActionBadges';
 import React from 'react';
-import {useLocation, useNavigate} from 'react-router-dom';
 import {supabase} from '../../../services/supabase';
 import toast from 'react-hot-toast';
 import {WorkflowTrackingSummary} from './WorkflowTrackingSummary';
@@ -11,7 +10,7 @@ import {CommentPreviewPopover} from '../../common/CommentPreviewPopover';
 import {SmartCommentInput} from '../comments/SmartCommentInput';
 import {CommentMessage} from '../comments/CommentMessage';
 import {MultiSelect} from '../../common/MultiSelect';
-import {MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,ListTodo,Check,CheckCircle2,Edit3,ChevronDown,Layers,ArrowLeft} from 'lucide-react';
+import {MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,ListTodo,Check,CheckCircle2,Edit3,ChevronDown,Layers} from 'lucide-react';
 import {dateValue,priorityClass,getCampaignPriority,setCachedCampaignPriority} from './projectPresentation';
 import {TaskPinButton} from '../tasks/TaskPinButton';
 import {taskKey,isTaskDone} from '../../../lib/taskTracking';
@@ -24,18 +23,7 @@ import {getEntityPhasePermission, saveEntityPhasePermission} from '../../../lib/
 
 export function CampaignDetailDrawer({state}:{state:ReturnType<typeof useProjectsController>}){
  useTaskDetailVisibility(Boolean(state.selectedCampaign));
- const location = useLocation();
- const navigate = useNavigate();
- const canGoBack = Boolean((location.state as { canGoBack?: boolean } | null)?.canGoBack);
  const {departments,departmentId,setDepartmentId,editStatus,setEditStatus,t,lang,setParams,workflow,setSourceTask,profile,selectedCampaign,setSelectedCampaign,selectedRoot,deletingIds,title,setTitle,start,setStart,due,setDue,primaryOwnerId,setPrimaryOwnerId,campaignObjective,setCampaignObjective,campaignBudget,setCampaignBudget,campaignSubtasks,campaignComments,campaignSubtaskCommentCounts,campaignSubtaskChecklistCounts,campaignSubtaskQuantities,hasMentionOrUnread,campaignNewSubtask,setCampaignNewSubtask,campaignSubtaskOwner,setCampaignSubtaskOwner,campaignSubtaskDue,setCampaignSubtaskDue,campaignSubtaskQuantity,setCampaignSubtaskQuantity,campaignSubtaskPriority,setCampaignSubtaskPriority,showCampaignSubtaskForm,setShowCampaignSubtaskForm,campaignComment,setCampaignComment,campaignEditMode,setCampaignEditMode,setSelectedSubtask,visiblePeople,people,statusFilter,campaignCommentInput,removeCampaignSubtask,toggleCampaignSubtask,removeCampaignComment,saveEditedCampaignComment,addCampaignSubtask,addCampaignComment,saveCampaignEdit,allowPhaseCreation,setAllowPhaseCreation}=state;
- const handleBack = () => {
-   if (canGoBack) {
-     navigate(-1);
-     return;
-   }
-   setSelectedCampaign(null);
-   setParams({}, { replace: true });
- };
   const [subtasksCollapsed, setSubtasksCollapsed] = React.useState(false);
   const [isEditingDesc, setIsEditingDesc] = React.useState(false);
   const [descDraft, setDescDraft] = React.useState('');
@@ -116,16 +104,7 @@ export function CampaignDetailDrawer({state}:{state:ReturnType<typeof useProject
  return <>{selectedCampaign && (
 
         <div className="flex flex-col h-full min-h-0 overflow-hidden">
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
-            <button
-              type="button"
-              onClick={handleBack}
-              className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white shrink-0"
-              title={lang === 'en' ? 'Back' : 'Quay lại'}
-              aria-label={lang === 'en' ? 'Back' : 'Quay lại'}
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0 self-center">
               <h3 className="font-bold text-xl text-gray-900 dark:text-white break-words leading-snug">{selectedCampaign.name}</h3>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 whitespace-nowrap shrink-0 self-center">{t('projects.campaigns')}</span>

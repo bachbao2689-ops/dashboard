@@ -8,7 +8,7 @@ export function WorkflowHeader({ model }: { model: WorkflowModel }) {
   const [showKpis, setShowKpis] = useState(true);
 
   return (
-    <div className="card-hub p-4 sm:p-5 rounded-[12px] grid grid-cols-1 xl:grid-cols-[auto_1fr] gap-4 lg:gap-6 items-center relative z-20">
+    <div className="card-hub p-4 sm:p-5 rounded-[12px] grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_minmax(540px,1.25fr)] gap-4 lg:gap-6 items-center relative z-20">
       {/* Cột trái: Scope header & Box title co dãn theo độ dài của title */}
       <div className="min-w-0 max-w-full">
         <WorkflowScopeHeader

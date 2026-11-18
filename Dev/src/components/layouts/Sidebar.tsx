@@ -1895,7 +1895,7 @@ export const Sidebar: React.FC = () => {
                 )}
               >
                 <span className={!notificationsMuted && unread > 0 ? "notif-bell" : undefined}>{notificationsMuted ? <BellOff size={16} className="text-slate-400" /> : <Bell size={16} />}</span>
-                {unread > 0 && (
+                {(unread > 0 || Boolean(updateInfo)) && (
                   <span className="absolute top-1 right-1 flex h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" />
                 )}
               </button>
@@ -1980,7 +1980,7 @@ export const Sidebar: React.FC = () => {
                 )}
               >
                 <span className={!notificationsMuted && unread > 0 ? "notif-bell" : undefined}>{notificationsMuted ? <BellOff size={16} className="text-slate-400" /> : <Bell size={16} />}</span>
-                {unread > 0 && (
+                {(unread > 0 || Boolean(updateInfo)) && (
                   <span className="absolute top-1 right-1 flex h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" />
                 )}
               </button>
@@ -2384,6 +2384,12 @@ export const Sidebar: React.FC = () => {
                   aria-hidden="true"
                   className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
                 />
+                {updateInfo && (
+                  <span
+                    aria-label={lang === "en" ? "New software update available" : "Có bản cập nhật mới"}
+                    className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900"
+                  />
+                )}
               </div>
             </button>
           </div>
@@ -2417,6 +2423,12 @@ export const Sidebar: React.FC = () => {
                   aria-hidden="true"
                   className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
                 />
+                {updateInfo && (
+                  <span
+                    aria-label={lang === "en" ? "New software update available" : "Có bản cập nhật mới"}
+                    className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900"
+                  />
+                )}
               </div>
 
               {/* Column 2: Name & Role */}

@@ -281,6 +281,12 @@ export const MobileHomeHub: React.FC<MobileHomeHubProps> = ({
             >
               <Avatar name={profile?.name || 'Staff'} src={profile?.avatar_url || undefined} className="w-full h-full text-xs font-bold" />
             </button>
+            {updateInfo && (
+              <span
+                aria-label={isEn ? 'New software update available' : 'Có bản cập nhật mới'}
+                className="pointer-events-none absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900"
+              />
+            )}
           </div>
 
           {/* Center: Pill card chứa Logo Phúc Sinh + chữ in đậm PHUC SINH CONSUMERS */}

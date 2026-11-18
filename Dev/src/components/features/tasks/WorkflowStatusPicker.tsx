@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Check, Sparkles } from 'lucide-react';
+import { ChevronDown, Check, Sparkles, Lock } from 'lucide-react';
 import { useTranslation } from '../../../i18n/translations';
+import { useAuthStore } from '../../../store/authStore';
+import { canCloseOrCancelTask, isRestrictedClosingStatus } from '../../../lib/roleScope';
 
 export type WorkflowTaskStatus = 'backlog' | 'planned' | 'scoping' | 'in_progress' | 'in_qa' | 'completed' | 'canceled';
 
@@ -354,11 +356,17 @@ export function workflowStage(status?: string | null, stage?: string | null): Wo
   if (['in_progress','in-progress','doing','scoping'].includes(s)) return 'in_progress';
   return 'backlog';
 }
-export function WorkflowStatusPicker({status,stage,disabled,iconOnly=false,onChange}: {status:string;stage?:string|null;disabled?:boolean;iconOnly?:boolean;onChange:(stage:WorkflowTaskStatus)=>Promise<void>}) {
+export function WorkflowStatusPicker({status,stage,disabled,iconOnly=false,allowClosingOverride=false,onChange}: {status:string;stage?:string|null;disabled?:boolean;iconOnly?:boolean;allowClosingOverride?:boolean;onChange:(stage:WorkflowTaskStatus)=>Promise<void>}) {
   const { lang } = useTranslation();
   const isEn = lang === 'en';
+  const profile = useAuthStore((s) => s.profile);
+  const canOperateClosing = canCloseOrCancelTask(profile, { isPhasePic: allowClosingOverride });
   const guides = isEn ? MARKETING_STATUS_GUIDES_EN : MARKETING_STATUS_GUIDES_VI;
   const value=workflowStage(status,stage);
+  const isLockedForStaff = !canOperateClosing && (isRestrictedClosingStatus(value) || isRestrictedClosingStatus(status));
+  const restrictedTooltip = isEn
+    ? 'Only Admin / Manager / Leader / Phase PIC can set Completed or Canceled'
+    : 'Chỉ Admin / Manager / Leader / PIC Phase mới được thao tác trạng thái này';
   const [open,setOpen]=useState(false);
   const [saving,setSaving]=useState(false);
   const [position,setPosition]=useState({left:0,top:0,maxHeight:340});
@@ -375,6 +383,7 @@ export function WorkflowStatusPicker({status,stage,disabled,iconOnly=false,onCha
     return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape);window.removeEventListener('resize',resize);document.removeEventListener('scroll',close,true);};
   },[open]);
   const toggle=()=>{
+    if (disabled || saving || isLockedForStaff) return;
     const r=button.current!.getBoundingClientRect();
     const height=Math.min(340,window.innerHeight-32);
     const below=window.innerHeight-r.bottom-12;
@@ -385,9 +394,13 @@ export function WorkflowStatusPicker({status,stage,disabled,iconOnly=false,onCha
     setOpen(v=>!v);
   };
   const statusLabel = isEn ? WORKFLOW_STATUS_LABELS_EN[value] : WORKFLOW_STATUS_LABELS_VI[value];
-  return <><button ref={button} disabled={disabled||saving} onClick={toggle} aria-label={isEn ? "Change task status" : "Đổi trạng thái task"} title={statusLabel} aria-expanded={open} className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 ${iconOnly ? 'p-1.5' : 'px-2 py-1'} rounded-md border text-[10px] font-bold transition-colors ${WORKFLOW_STATUS_CONFIG[value].bgLight} ${WORKFLOW_STATUS_CONFIG[value].bgDark} ${WORKFLOW_STATUS_CONFIG[value].textColor} ${WORKFLOW_STATUS_CONFIG[value].borderClass} disabled:cursor-default cursor-pointer shadow-2xs hover:opacity-90`}><WorkflowHexagonIcon status={value} size={13}/>{!iconOnly && <span>{statusLabel}</span>}{!disabled && !iconOnly && <ChevronDown size={10} className="shrink-0 opacity-70"/>}</button>
+  const triggerDisabled = Boolean(disabled || saving || isLockedForStaff);
+  return <><button ref={button} disabled={triggerDisabled} onClick={toggle} aria-label={isEn ? "Change task status" : "Đổi trạng thái task"} title={isLockedForStaff ? restrictedTooltip : statusLabel} aria-expanded={open} className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 ${iconOnly ? 'p-1.5' : 'px-2 py-1'} rounded-md border text-[10px] font-bold transition-colors ${WORKFLOW_STATUS_CONFIG[value].bgLight} ${WORKFLOW_STATUS_CONFIG[value].bgDark} ${WORKFLOW_STATUS_CONFIG[value].textColor} ${WORKFLOW_STATUS_CONFIG[value].borderClass} ${isLockedForStaff ? 'disabled:cursor-not-allowed opacity-85' : 'disabled:cursor-default'} cursor-pointer shadow-2xs hover:opacity-90`}><WorkflowHexagonIcon status={value} size={13}/>{!iconOnly && <span>{statusLabel}</span>}{!disabled && !isLockedForStaff && !iconOnly && <ChevronDown size={10} className="shrink-0 opacity-70"/>}</button>
   {open&&createPortal(<div ref={popup} data-anchored-popover="true" style={{position:'fixed',left:position.left,top:position.top,maxHeight:position.maxHeight,width:'min(240px,calc(100vw - 24px))'}} className="dropdown-liquid-glass z-[200] overflow-y-auto p-1.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-gray-200/90 dark:border-slate-700/80 shadow-xl space-y-0.5">
     <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-1.5"><Sparkles size={11}/>{isEn ? 'Change task status' : 'Đổi trạng thái task'}</p>
-    {guides.map(g=><button key={g.status} disabled={saving} title={g.usageRule} onClick={async()=>{setSaving(true);try{await onChange(g.status);setOpen(false);}catch{/* Caller displays the write error; keep the picker open. */}finally{setSaving(false);}}} className="w-full px-2.5 py-2 text-left rounded-xl hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"><span className="grid grid-flow-col auto-cols-max items-center justify-between w-full text-xs font-bold"><span className="grid grid-flow-col auto-cols-max items-center gap-2"><WorkflowHexagonIcon status={g.status} size={15}/>{isEn ? WORKFLOW_STATUS_LABELS_EN[g.status] : WORKFLOW_STATUS_LABELS_VI[g.status]}</span>{g.status===value&&<Check size={13} className="text-primary justify-self-end"/>}</span></button>)}
+    {guides.map(g=>{
+      const isRestrictedItem = !canOperateClosing && isRestrictedClosingStatus(g.status);
+      return <button key={g.status} disabled={saving || isRestrictedItem} title={isRestrictedItem ? restrictedTooltip : g.usageRule} onClick={async()=>{if (isRestrictedItem) return;setSaving(true);try{await onChange(g.status);setOpen(false);}catch{/* Caller displays the write error; keep the picker open. */}finally{setSaving(false);}}} className={`w-full px-2.5 py-2 text-left rounded-xl transition-colors ${isRestrictedItem ? 'opacity-45 cursor-not-allowed' : 'hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer'}`}><span className="grid grid-flow-col auto-cols-max items-center justify-between w-full text-xs font-bold"><span className="grid grid-flow-col auto-cols-max items-center gap-2"><WorkflowHexagonIcon status={g.status} size={15}/>{isEn ? WORKFLOW_STATUS_LABELS_EN[g.status] : WORKFLOW_STATUS_LABELS_VI[g.status]}</span>{isRestrictedItem ? <Lock size={12} className="text-gray-400 justify-self-end"/> : g.status===value&&<Check size={13} className="text-primary justify-self-end"/>}</span></button>;
+    })}
   </div>,document.body)}</>;
 }

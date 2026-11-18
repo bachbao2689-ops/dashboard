@@ -25,7 +25,7 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
   isOpen,
   onToggle,
   onClose,
-  align = 'right',
+  align = 'left',
   disabled = false,
   compact = false,
 }) => {
@@ -106,7 +106,7 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
       >
         {compact ? (
           isFiltered && (
-            <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-500 ring-1 ring-white dark:ring-slate-900 pointer-events-none" />
+            <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-500 dark:bg-[#4eb648] ring-1 ring-white dark:ring-slate-900 pointer-events-none" />
           )
         ) : (
           <>

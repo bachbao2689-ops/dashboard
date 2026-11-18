@@ -159,8 +159,8 @@ export function WorkflowStageTimeline({
                       </div>
                     )}
                     {/* Header Row: Chặng order & Edit / Delete action buttons on hover */}
-                    <div className="w-full grid grid-cols-[1fr_auto] items-center mb-1">
-                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                    <div className="w-full grid grid-flow-col auto-cols-max items-center justify-center mb-1">
+                      <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full whitespace-nowrap transition-all duration-200 ${
                         isCompleted
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                           : isActive
@@ -169,11 +169,11 @@ export function WorkflowStageTimeline({
                             : 'bg-violet-500/10 text-violet-600 dark:text-violet-400'
                           : 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-gray-400'
                       }`}>
-                        {isEn ? `Phase ${p.position}` : `Chặng ${p.position}`}{canManagePhases ? '/' + phases.length : (isEn ? ' · assigned' : ' · được giao')}
+                        {isEn ? `Phase ${p.position}` : `Chặng ${p.position}`}{!canManagePhases && (isEn ? ' · assigned' : ' · được giao')}
                       </span>
 
                       {canManagePhases && (
-                        <div className="grid grid-flow-col auto-cols-max items-center gap-0.5 ml-auto opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <div className="grid grid-flow-col auto-cols-max items-center gap-0.5 max-w-0 overflow-hidden opacity-0 pointer-events-none group-hover:max-w-[56px] group-hover:opacity-100 group-hover:pointer-events-auto group-hover:ml-1.5 group-focus-within:max-w-[56px] group-focus-within:opacity-100 group-focus-within:pointer-events-auto group-focus-within:ml-1.5 transition-all duration-200 ease-out">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -272,7 +272,7 @@ export function WorkflowStageTimeline({
                       const pProg = taskProgress(phaseTasks);
                       const doneCount = pProg.done;
                       const totalCount = pProg.total;
-                      const pctDone = pProg.percent;
+                      const pctDone = pProg.percent ?? 0;
                       return (
                         <div
                           className="relative w-full h-5.5 rounded-lg overflow-hidden bg-gray-100 dark:bg-slate-900/60 border border-gray-200/80 dark:border-slate-700/80 shadow-2xs grid place-items-center my-1.5"

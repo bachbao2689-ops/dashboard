@@ -20,7 +20,7 @@ export const PriorityFilterDropdown: React.FC<PriorityFilterDropdownProps> = ({
   isOpen,
   onToggle,
   onClose,
-  align = 'right',
+  align = 'left',
   compact = false,
 }) => {
   const { t } = useTranslation();
@@ -79,7 +79,7 @@ export const PriorityFilterDropdown: React.FC<PriorityFilterDropdownProps> = ({
       >
         {compact ? (
           isFiltered && (
-            <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-500 ring-1 ring-white dark:ring-slate-900 pointer-events-none" />
+            <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-500 dark:bg-[#4eb648] ring-1 ring-white dark:ring-slate-900 pointer-events-none" />
           )
         ) : (
           <>
@@ -91,7 +91,7 @@ export const PriorityFilterDropdown: React.FC<PriorityFilterDropdownProps> = ({
 
       {isOpen && (
         <FilterPopover onClose={onClose} anchorRef={containerRef} panelRef={panelRef} align={align}
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full mt-1.5 w-44 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 py-1.5 animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] grid grid-cols-1 gap-0.5`}
+          className={`w-44 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 py-1.5 animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] grid grid-cols-1 gap-0.5`}
           onClick={e => e.stopPropagation()}
         >
           <div className="px-3 py-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">

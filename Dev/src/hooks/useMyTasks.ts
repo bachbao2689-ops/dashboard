@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../services/supabase';
 import { completeTrackedTask } from '../services/workspaceTasks';
 import { useAuthStore } from '../store/authStore';
+import { canCloseOrCancelTask } from '../lib/roleScope';
 import toast from 'react-hot-toast';
 
 export interface Task {
@@ -80,6 +81,10 @@ export function useMyTasks() {
   }, [profile?.id]);
 
   const markComplete = async (taskId: string) => {
+    if (!canCloseOrCancelTask(profile)) {
+      toast.error('Chỉ Admin, Manager hoặc Leader mới được hoàn thành công việc.');
+      return;
+    }
     try {
       await completeTrackedTask(taskId);
       toast.success('Task marked as complete');

@@ -31,8 +31,8 @@ export function useWorkflowHub({includeTasks = true}: {includeTasks?: boolean} =
       return data;
     } finally { lock.current = false; setBusy(false); }
   };
-  const updateTask = (task: Task, values: Record<string, unknown>) => mutate(async () => {
-    await updateTrackedTask(task.id, values);
+  const updateTask = (task: Task, values: Record<string, unknown>, options?: { isPhasePic?: boolean }) => mutate(async () => {
+    await updateTrackedTask(task.id, values, undefined, options);
     return {data: true, error: null};
   });
   return { tracks, tasks, people, profile, connected, loading: loading || (includeTasks && taskLoading && !tasks.length), error: error || (includeTasks ? taskError : null), busy, refreshTracks, refresh, mutate, updateTask };

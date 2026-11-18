@@ -3,7 +3,7 @@ import {useReadEntityNotifications} from '../hooks/useReadEntityNotifications';
 import {ActionButton} from '../components/common/ActionButton';
 import {MultiSelect} from '../components/common/MultiSelect';
 import React from 'react';
-import {Link, useLocation, useNavigate, useSearchParams} from 'react-router-dom';
+import {Link, useSearchParams} from 'react-router-dom';
 import {officialReadEnabled} from '../services/officialReadOnly';
 import {WorkflowTrackingSummary} from '../components/features/projects/WorkflowTrackingSummary';
 import {TaskDetailPanel} from '../components/features/tasks/TaskDetailPanel';
@@ -11,7 +11,7 @@ import {TaskDescriptionViewer} from '../components/features/tasks/TaskDescriptio
 import {Avatar} from '../components/common/Avatar';
 import {SmartCommentInput} from '../components/features/comments/SmartCommentInput';
 import {CommentMessage} from '../components/features/comments/CommentMessage';
-import {ArrowLeft,ChevronDown,ChevronRight,FolderKanban,MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,Eye,EyeOff,ListTodo,Check,CheckCircle2,Pencil,FileText,Edit3,Layers,Megaphone} from 'lucide-react';
+import {ChevronDown,ChevronRight,FolderKanban,MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,Eye,EyeOff,ListTodo,Check,CheckCircle2,Pencil,FileText,Edit3,Layers,Megaphone} from 'lucide-react';
 import {ConfirmDeleteModal} from '../components/common/ConfirmDeleteModal';
 import {ConfirmHideModal} from '../components/common/ConfirmHideModal';
 import {CampaignPanel} from '../components/features/projects/CampaignPanel';
@@ -32,7 +32,7 @@ import {EntityInfoPopover} from '../components/features/projects/EntityInfoPopov
 import {CommentPreviewPopover} from '../components/common/CommentPreviewPopover';
 import {TaskPinButton} from '../components/features/tasks/TaskPinButton';
 import {taskKey,isTaskDone} from '../lib/taskTracking';
-import {isGlobalManager, isDepartmentLeader, isAdmin} from '../lib/roleScope';
+import {isGlobalManager, isDepartmentLeader, isAdmin, canCloseOrCancelTask} from '../lib/roleScope';
 import {workAssignmentPeople} from '../lib/workAccessScope';
 import {QuickStatusDropdown} from '../components/common/QuickStatusDropdown';
 import {ProjectViewModeDropdown} from '../components/features/projects/ProjectViewModeDropdown';
@@ -49,9 +49,6 @@ export const Projects:React.FC=()=>{
    minWidth: 95,
  });
  const [searchParams, setSearchParams] = useSearchParams();
- const location = useLocation();
- const navigate = useNavigate();
- const canGoBack = Boolean((location.state as { canGoBack?: boolean } | null)?.canGoBack);
  const state=useProjectsController();
  const sourceTaskResource=useTasks(Boolean(state.sourceTask));
  React.useEffect(() => {
@@ -1187,33 +1184,6 @@ export const Projects:React.FC=()=>{
                     >
                       <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isProjectExpanded ? 'rotate-90 text-violet-500' : ''}`} />
                     </button>
-                    {(() => {
-                      const track = workflow.tracks.find(t => t.entity_type === 'project' && String(t.entity_id).trim() === String(project.id).trim());
-                      const primaryPicIds = new Set([
-                        ...(picMembers[project.id] || []).map(String),
-                        project.lead_id ? String(project.lead_id) : '',
-                        projectPrimaryOwners[project.id] ? String(projectPrimaryOwners[project.id]) : '',
-                      ].filter(Boolean));
-                      const filteredSubPersons = (subtaskMembers[project.id] || [])
-                        .filter(id => !primaryPicIds.has(String(id)))
-                        .map(id => {
-                          const p = people.find(x => String(x.id) === String(id));
-                          return { id, name: p?.name || 'Unknown', avatar_url: (p as any)?.avatar_url };
-                        });
-                      return (track?.phases?.length || 0) > 0 ? (
-                        <EntityInfoPopover
-                          entityType="project"
-                          entity={project}
-                          track={track}
-                          leadPerson={(() => {
-                            const leadId = projectPrimaryOwners[project.id] || (picMembers[project.id] || [])[0];
-                            const p = people.find(x => String(x.id) === String(leadId));
-                            return p ? { name: p.name, avatar_url: (p as any).avatar_url } : null;
-                          })()}
-                          subPersons={filteredSubPersons}
-                        />
-                      ) : null;
-                    })()}
                     <b className="block truncate text-gray-900 dark:text-white">{project.name}</b>
                     {(() => {
                       const track = workflow.tracks.find(t => t.entity_type === 'project' && String(t.entity_id).trim() === String(project.id).trim());
@@ -1304,16 +1274,43 @@ export const Projects:React.FC=()=>{
                 </td>
 
                 {/* Cột 3: DATES */}
-                <td className="p-4 overflow-hidden text-sm text-gray-600 dark:text-gray-300 text-center">
-                  <div className="grid place-content-center">
-                    <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-2 truncate mx-auto">
-                      <span>{dateValue(project.start_date || '')} – {dateValue(project.due_date || '')}</span>
-                      {project.due_date && (
-                        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
-                          {getDueStatusLabel(project.due_date, project.status, lang === 'en')}
-                        </div>
-                      )}
+                <td className="p-3 sm:p-4 overflow-hidden text-sm text-gray-600 dark:text-gray-300 text-center">
+                  <div className="grid justify-items-center gap-1 min-w-0">
+                    <div className="inline-grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 max-w-full min-w-0">
+                      {(() => {
+                        const track = workflow.tracks.find(t => t.entity_type === 'project' && String(t.entity_id).trim() === String(project.id).trim());
+                        const primaryPicIds = new Set([
+                          ...(picMembers[project.id] || []).map(String),
+                          project.lead_id ? String(project.lead_id) : '',
+                          projectPrimaryOwners[project.id] ? String(projectPrimaryOwners[project.id]) : '',
+                        ].filter(Boolean));
+                        const filteredSubPersons = (subtaskMembers[project.id] || [])
+                          .filter(id => !primaryPicIds.has(String(id)))
+                          .map(id => {
+                            const p = people.find(x => String(x.id) === String(id));
+                            return { id, name: p?.name || 'Unknown', avatar_url: (p as any)?.avatar_url };
+                          });
+                        return (track?.phases?.length || 0) > 0 ? (
+                          <EntityInfoPopover
+                            entityType="project"
+                            entity={project}
+                            track={track}
+                            leadPerson={(() => {
+                              const leadId = projectPrimaryOwners[project.id] || (picMembers[project.id] || [])[0];
+                              const p = people.find(x => String(x.id) === String(leadId));
+                              return p ? { name: p.name, avatar_url: (p as any).avatar_url } : null;
+                            })()}
+                            subPersons={filteredSubPersons}
+                          />
+                        ) : null;
+                      })()}
+                      <span className="whitespace-normal break-words leading-snug text-xs sm:text-sm">{dateValue(project.start_date || '')} – {dateValue(project.due_date || '')}</span>
                     </div>
+                    {project.due_date && (
+                      <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 max-w-full">
+                        {getDueStatusLabel(project.due_date, project.status, lang === 'en')}
+                      </div>
+                    )}
                   </div>
                 </td>
 
@@ -1956,23 +1953,7 @@ export const Projects:React.FC=()=>{
         <>
           {selected && (
         <div className="flex flex-col h-full min-h-0 overflow-hidden">
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                if (canGoBack) {
-                  navigate(-1);
-                  return;
-                }
-                setSelected(null);
-                setParams({}, { replace: true });
-              }}
-              className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white shrink-0"
-              title={lang === 'en' ? 'Back' : 'Quay lại'}
-              aria-label={lang === 'en' ? 'Back' : 'Quay lại'}
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0 self-center">
               <h3 className="font-bold text-xl text-gray-900 dark:text-white break-words leading-snug">{selected.name}</h3>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800 whitespace-nowrap shrink-0 self-center">{t('projects.projects')}</span>
@@ -2211,7 +2192,7 @@ export const Projects:React.FC=()=>{
                       return (
                         <div className="space-y-2">
                           {visibleSubtasks.map(s => {
-                            const canToggle = selectedRoot || isGlobalManager(profile) || Number(s.assignee_id) === Number(profile?.id);
+                            const canToggle = canCloseOrCancelTask(profile) && (selectedRoot || isGlobalManager(profile) || Number(s.assignee_id) === Number(profile?.id));
                             const pIdx = s.workflow_phase_id ? projectPhases.findIndex(p => p.id === s.workflow_phase_id) : -1;
                             const assignedPhase = pIdx >= 0 ? projectPhases[pIdx] : null;
 

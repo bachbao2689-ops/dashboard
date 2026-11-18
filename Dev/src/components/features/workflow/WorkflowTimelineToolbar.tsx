@@ -5,20 +5,21 @@ import {WORKFLOW_STATUS_CONFIG, WORKFLOW_STATUS_LABELS_VI, WORKFLOW_STATUS_LABEL
 export function WorkflowTimelineToolbar({model}: {model: WorkflowModel}) {
   const {isEn, isDetailOpen, setIsDetailOpen, activeTooltip, cancelCloseTooltip, openTooltip, scheduleCloseTooltip, togglePinTooltip, phases, activePhaseIndex, taskCountsByStatus, handlePhaseClick} = model;
   return (
-    <div className={`grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center justify-between gap-3 ${isDetailOpen ? 'pb-1' : 'border-b border-gray-100 dark:border-slate-700/80 pb-3'}`}>
-      <div>
+    <div className={`grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] items-center justify-between gap-3 min-w-0 ${isDetailOpen ? 'pb-1' : 'border-b border-gray-100 dark:border-slate-700/80 pb-3'}`}>
+      <div className="min-w-0">
         <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 dark:text-white">
           {isEn ? 'Stage-Gate Stepper Timeline' : 'Lộ trình giai đoạn'}
         </h3>
 
         {/* Thanh Task biểu hiện những Task trong đó */}
-        <div className="workflow-status-strip grid grid-flow-col auto-cols-max items-center gap-1.5 mt-2">
-          <span className="workflow-scope-label text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mr-0.5">
-            {isEn ? 'TASKS IN SCOPE:' : 'TASK TRONG PHẠM VI:'}
-          </span>
+        <div className="mt-2 min-w-0">
+          <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+              {isEn ? 'TASKS IN SCOPE:' : 'TASK TRONG PHẠM VI:'}
+            </span>
 
-          {/* Small (i) button for Staff guidance on Task Status mechanisms (Requirement 2) */}
-          <div className="relative inline-grid grid-flow-col auto-cols-max items-center mr-1" data-tooltip-container="true">
+            {/* Small (i) button for Staff guidance on Task Status mechanisms (Requirement 2) */}
+            <div className="relative inline-grid grid-flow-col auto-cols-max items-center" data-tooltip-container="true">
             <button
               type="button"
               data-tooltip-container="true"
@@ -100,64 +101,69 @@ export function WorkflowTimelineToolbar({model}: {model: WorkflowModel}) {
               </div>
             )}
           </div>
+          </div>
 
-          {(['backlog', 'planned', 'scoping', 'in_progress', 'in_qa', 'completed', 'canceled'] as WorkflowTaskStatus[])
-            .filter(st => (taskCountsByStatus[st] || 0) > 0)
-            .map(st => {
-              const count = taskCountsByStatus[st] || 0;
-              const cfg = WORKFLOW_STATUS_CONFIG[st];
-              const statusLabel = isEn ? WORKFLOW_STATUS_LABELS_EN[st] : (WORKFLOW_STATUS_LABELS_VI[st] || cfg.label);
-              return (
-                <span
-                  key={st}
-                  className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-0.5 rounded-[6px] border text-[11px] font-medium shadow-2xs transition-all ${cfg.bgLight} ${cfg.bgDark} ${cfg.borderClass}`}
-                  title={`${statusLabel}: ${count} ${isEn ? (count === 1 ? 'task' : 'tasks') : 'việc'}`}
-                >
-                  <WorkflowHexagonIcon status={st} size={13} />
-                  <strong className={`font-bold ${cfg.textColor}`}>
-                    {count}
-                  </strong>
-                  <span className="text-[10px] text-gray-600 dark:text-gray-300 font-semibold">
-                    {statusLabel}
+          <div className="grid grid-cols-2 sm:grid-cols-none sm:grid-flow-col sm:auto-cols-max items-center gap-1.5 mt-2 min-w-0">
+            {(['backlog', 'planned', 'scoping', 'in_progress', 'in_qa', 'completed', 'canceled'] as WorkflowTaskStatus[])
+              .filter(st => (taskCountsByStatus[st] || 0) > 0)
+              .map(st => {
+                const count = taskCountsByStatus[st] || 0;
+                const cfg = WORKFLOW_STATUS_CONFIG[st];
+                const statusLabel = isEn ? WORKFLOW_STATUS_LABELS_EN[st] : (WORKFLOW_STATUS_LABELS_VI[st] || cfg.label);
+                return (
+                  <span
+                    key={st}
+                    className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-0.5 rounded-[6px] border text-[11px] font-medium shadow-2xs transition-all max-w-full min-w-0 justify-self-start sm:justify-self-auto ${cfg.bgLight} ${cfg.bgDark} ${cfg.borderClass}`}
+                    title={`${statusLabel}: ${count} ${isEn ? (count === 1 ? 'task' : 'tasks') : 'việc'}`}
+                  >
+                    <WorkflowHexagonIcon status={st} size={13} />
+                    <strong className={`font-bold ${cfg.textColor}`}>
+                      {count}
+                    </strong>
+                    <span className="text-[10px] text-gray-600 dark:text-gray-300 font-semibold truncate">
+                      {statusLabel}
+                    </span>
                   </span>
-                </span>
-              );
-            })}
+                );
+              })}
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-flow-col auto-cols-max min-w-0 items-center gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] lg:grid-flow-col lg:auto-cols-max min-w-0 items-center gap-2">
         <span className="text-xs text-gray-500 whitespace-nowrap">{isEn ? 'Selected phase:' : 'Chặng đang chọn:'}</span>
-        <div className="relative">
-          <select
-            value={phases.length > 0 ? activePhaseIndex : 0}
-            disabled={phases.length === 0}
-            onChange={e => handlePhaseClick(Number(e.target.value))}
-            className="min-w-[140px] max-w-full appearance-none bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-xs font-bold text-gray-900 dark:text-white rounded-[8px] pl-3 pr-8 py-1.5 outline-none cursor-pointer hover:border-violet-400 dark:hover:border-violet-500 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {phases.length === 0 ? (
-              <option value={0} className="dark:bg-slate-800">
-                {isEn ? 'No phases yet' : 'Chưa có chặng'}
-              </option>
-            ) : (
-              phases.map((p, idx) => (
-                <option key={p.id} value={idx} className="dark:bg-slate-800">
-                  {p.name}
+        <div className={`grid ${isDetailOpen ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'} items-center gap-1.5 min-w-0`}>
+          <div className="relative min-w-0">
+            <select
+              value={phases.length > 0 ? activePhaseIndex : 0}
+              disabled={phases.length === 0}
+              onChange={e => handlePhaseClick(Number(e.target.value))}
+              className="w-full sm:w-auto sm:min-w-[140px] max-w-full appearance-none bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-xs font-bold text-gray-900 dark:text-white rounded-[8px] pl-3 pr-8 py-1.5 outline-none cursor-pointer hover:border-violet-400 dark:hover:border-violet-500 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {phases.length === 0 ? (
+                <option value={0} className="dark:bg-slate-800">
+                  {isEn ? 'No phases yet' : 'Chưa có chặng'}
                 </option>
-              ))
-            )}
-          </select>
-          <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400" />
-        </div>
+              ) : (
+                phases.map((p, idx) => (
+                  <option key={p.id} value={idx} className="dark:bg-slate-800">
+                    {p.name}
+                  </option>
+                ))
+              )}
+            </select>
+            <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400" />
+          </div>
 
-        {/* Toggle Expand / Collapse Button */}
-        {isDetailOpen && <button
-          onClick={() => setIsDetailOpen(false)}
-          className="p-1.5 rounded-[8px] border border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-700/60 text-gray-500 transition-colors ml-1 cursor-pointer"
-          title={isDetailOpen ? (isEn ? 'Collapse details' : 'Thu gọn chi tiết') : (isEn ? 'Expand details' : 'Mở rộng chi tiết')}
-        >
-          <ChevronUp size={16} />
-        </button>}
+          {/* Toggle Expand / Collapse Button */}
+          {isDetailOpen && <button
+            onClick={() => setIsDetailOpen(false)}
+            className="p-1.5 rounded-[8px] border border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-700/60 text-gray-500 transition-colors cursor-pointer"
+            title={isDetailOpen ? (isEn ? 'Collapse details' : 'Thu gọn chi tiết') : (isEn ? 'Expand details' : 'Mở rộng chi tiết')}
+          >
+            <ChevronUp size={16} />
+          </button>}
+        </div>
       </div>
     </div>
   );

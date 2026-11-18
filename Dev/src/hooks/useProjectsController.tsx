@@ -14,7 +14,7 @@ import {useAuthStore} from '../store/authStore';
 import {checkDateMatch,type CampaignFilters} from '../components/features/projects/CampaignPanel';
 import {recordTaskDeletion} from '../services/taskDeletionLog';
 import {type Project,type Person,strictFormatVN,getCampaignPriority} from '../components/features/projects/projectPresentation';
-import {canViewTeamManagement,isGlobalManager,isAdmin,isDepartmentLeader} from '../lib/roleScope';
+import {canViewTeamManagement,isGlobalManager,isAdmin,isDepartmentLeader,canCloseOrCancelTask} from '../lib/roleScope';
 import {isTaskDone} from '../lib/taskTracking';
 import {deleteOwnedComment,ownsComment} from '../lib/commentDeletion';
 import {editOwnedComment} from '../lib/commentEditing';
@@ -209,7 +209,7 @@ export function useProjectsController(){
 
   const removeCampaignSubtask = async (id: string) => { await supabase.from('campaign_subtasks').update({ status: 'deleted' }).eq('id', id); setCampaignSubtasks(campaignSubtasks.filter(s => s.id !== id)); };
   const completeCampaignSubtask = async (subtask: any) => {
-    if (!selectedCampaign || !profile?.id || (!selectedRoot && !isGlobalManager(profile) && Number(subtask.assignee_id) !== Number(profile.id)) || isTaskDone(subtask.status)) return;
+    if (!selectedCampaign || !profile?.id || !canCloseOrCancelTask(profile) || (!selectedRoot && !isGlobalManager(profile) && Number(subtask.assignee_id) !== Number(profile.id)) || isTaskDone(subtask.status)) return;
     try { await completeTrackedTask(`cs-${subtask.id}`); }
     catch (error: any) { return toast.error(error?.message || 'Không thể hoàn thành subtask. Kiểm tra quyền hoặc tải lại dữ liệu.'); }
     setCampaignSubtasks(current => current.map(item => item.id === subtask.id ? { ...item, status: 'completed' } : item));
@@ -1089,7 +1089,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
   };
 
   const toggleSubtask = async (subtask: any) => {
-    const canToggle = selectedRoot || isGlobalManager(profile) || Number(subtask.assignee_id) === Number(profile?.id);
+    const canToggle = canCloseOrCancelTask(profile) && (selectedRoot || isGlobalManager(profile) || Number(subtask.assignee_id) === Number(profile?.id));
     if (!canToggle) return;
     if (isTaskDone(subtask.status)) {
       try {
@@ -1110,7 +1110,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
   };
 
   const toggleCampaignSubtask = async (subtask: any) => {
-    const canToggle = selectedRoot || isGlobalManager(profile) || Number(subtask.assignee_id) === Number(profile?.id);
+    const canToggle = canCloseOrCancelTask(profile) && (selectedRoot || isGlobalManager(profile) || Number(subtask.assignee_id) === Number(profile?.id));
     if (!canToggle) return;
     if (isTaskDone(subtask.status)) {
       try {
@@ -1130,7 +1130,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
   };
 
   const completeSubtask = async (subtask: any) => {
-    if (!selected || !profile?.id || (!selectedRoot && !isGlobalManager(profile) && Number(subtask.assignee_id) !== Number(profile.id)) || isTaskDone(subtask.status)) return;
+    if (!selected || !profile?.id || !canCloseOrCancelTask(profile) || (!selectedRoot && !isGlobalManager(profile) && Number(subtask.assignee_id) !== Number(profile.id)) || isTaskDone(subtask.status)) return;
     try { await completeTrackedTask(`ps-${subtask.id}`); }
     catch (error: any) { return toast.error(error?.message || 'Không thể hoàn thành subtask. Kiểm tra quyền hoặc tải lại dữ liệu.'); }
     const updated = { ...subtask, status: 'completed' };

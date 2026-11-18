@@ -40,7 +40,7 @@ export function formatEntityDuration(startDate?: string | null, endDate?: string
 }
 export interface HubTrack {
   id: string; entity_type: 'project' | 'campaign'; entity_id: string; name: string; status: string;
-  start_date: string | null; due_date: string | null; root: boolean; asset: string | null;
+  created_at?: string | null; start_date: string | null; due_date: string | null; root: boolean; asset: string | null;
   pics: WorkflowPerson[]; phases: HubPhase[];
   creator?: WorkflowPerson | null;
   sub_pics?: WorkflowPerson[];
@@ -152,4 +152,373 @@ export function workflowMetrics(tasks: MetricTask[], now = new Date()) {
     onTime: dated.length ? Math.round(dated.filter(t => localDay(t.completed_at!) <= t.due_date!.slice(0, 10)).length * 100 / dated.length) : null,
     buckets,
   };
+}
+
+
+export type EntityScheduleTone = "emerald" | "rose" | "amber" | "sky" | "slate";
+export interface EntityScheduleMeta {
+  isCompleted: boolean;
+  daysLeft: number | null;
+  daysLeftText: string;
+  daysLeftTone: EntityScheduleTone;
+  statusLabel: string;
+  statusTone: Exclude<EntityScheduleTone, "slate">;
+}
+
+export function getEntityScheduleMeta(
+  entity: { status?: string | null; isCompletedEntity?: boolean; due_date?: string | null },
+  isEn = false,
+  now = new Date(),
+): EntityScheduleMeta {
+  const isCompleted = Boolean(entity.isCompletedEntity || isDone(entity.status));
+  const daysLeft = daysUntil(entity.due_date, now);
+
+  if (isCompleted) {
+    return {
+      isCompleted: true,
+      daysLeft,
+      daysLeftText: isEn ? "Completed" : "Hoàn thành",
+      daysLeftTone: "emerald",
+      statusLabel: isEn ? "Completed" : "Hoàn thành",
+      statusTone: "emerald",
+    };
+  }
+  if (daysLeft != null && daysLeft < 0) {
+    const overdue = Math.abs(daysLeft);
+    return {
+      isCompleted: false,
+      daysLeft,
+      daysLeftText: isEn ? `${overdue}d overdue` : `Trễ ${overdue} ngày`,
+      daysLeftTone: "rose",
+      statusLabel: isEn ? "Overdue" : "Quá hạn",
+      statusTone: "rose",
+    };
+  }
+  if (daysLeft != null && daysLeft <= 3) {
+    return {
+      isCompleted: false,
+      daysLeft,
+      daysLeftText:
+        daysLeft === 0
+          ? isEn
+            ? "Due today"
+            : "Hôm nay"
+          : isEn
+          ? `${daysLeft}d left`
+          : `Còn ${daysLeft} ngày`,
+      daysLeftTone: "amber",
+      statusLabel: isEn ? "Due Soon" : "Sắp hạn",
+      statusTone: "amber",
+    };
+  }
+  if (daysLeft != null) {
+    return {
+      isCompleted: false,
+      daysLeft,
+      daysLeftText: isEn ? `${daysLeft}d left` : `Còn ${daysLeft} ngày`,
+      daysLeftTone: "sky",
+      statusLabel: isEn ? "On Track" : "Đúng hạn",
+      statusTone: "sky",
+    };
+  }
+  return {
+    isCompleted: false,
+    daysLeft: null,
+    daysLeftText: isEn ? "No deadline" : "Chưa có hạn",
+    daysLeftTone: "slate",
+    statusLabel: isEn ? "On Track" : "Đúng hạn",
+    statusTone: "sky",
+  };
+}
+
+export type WorkflowTimelineTone = "sky" | "emerald" | "amber" | "rose" | "slate";
+export interface ComputedPhaseDot {
+  idx: number;
+  posPct: number;
+  tone: WorkflowTimelineTone;
+  isPhaseDone: boolean;
+  linePassedDot: boolean;
+  phaseDaysLeft: number | null;
+  isAheadOfTimeline?: boolean;
+}
+export interface ComputedCardTimeline {
+  effectiveStartDay: string;
+  dueDay: string;
+  hasDeadline: boolean;
+  progressFillPct: number;
+  lineTone: WorkflowTimelineTone;
+  gradientStyle: string;
+  phaseDots: ComputedPhaseDot[];
+}
+export function computeWorkflowCardTimeline(
+  entity: {
+    status?: string | null;
+    isCompletedEntity?: boolean;
+    created_at?: string | null;
+    start_date?: string | null;
+    due_date?: string | null;
+    phases?: Array<{ id?: string; status?: string | null; start_date?: string | null; due_date?: string | null }> | null;
+    tasks?: Array<{ workflow_phase_id?: string | number | null; status?: string | null; workflow_status?: string | null }> | null;
+  },
+  now = new Date(),
+): ComputedCardTimeline {
+  const isCompleted = Boolean(entity.isCompletedEntity || isDone(entity.status));
+  const createdDay = localDay(entity.created_at);
+  const startDay = localDay(entity.start_date);
+  const dueDay = localDay(entity.due_date);
+  const todayDay = localDay(now);
+  const hasDeadline = Boolean(dueDay);
+  const daysLeft = hasDeadline ? daysUntil(dueDay, now) : null;
+
+  const phases = entity.phases || [];
+  const earliestPhaseDue = phases
+    .map((p) => localDay(p.due_date))
+    .filter(Boolean)
+    .sort()[0] || "";
+
+  // Canonical Project/Campaign axis across UI: start_date first (fallback created_at if missing/inverted) -> due_date
+  let effectiveStartDay = startDay || createdDay || todayDay;
+  if (
+    startDay &&
+    createdDay &&
+    ((dueDay && startDay > dueDay && createdDay <= dueDay) ||
+      (earliestPhaseDue && startDay > earliestPhaseDue && createdDay <= earliestPhaseDue))
+  ) {
+    effectiveStartDay = createdDay;
+  }
+
+  const startMs = effectiveStartDay ? Date.parse(effectiveStartDay) : NaN;
+  const endMs = dueDay ? Date.parse(dueDay) : NaN;
+  const nowMs = todayDay ? Date.parse(todayDay) : NaN;
+
+  let progressFillPct = 0;
+  if (!hasDeadline) {
+    progressFillPct = 0;
+  } else if (isCompleted) {
+    progressFillPct = 100;
+  } else if (daysLeft != null && daysLeft < 0) {
+    progressFillPct = 100;
+  } else if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs && Number.isFinite(nowMs)) {
+    const rawPct = ((nowMs - startMs) / (endMs - startMs)) * 100;
+    progressFillPct = Math.min(100, Math.max(nowMs >= startMs ? 6 : 0, Math.round(rawPct)));
+  } else {
+    progressFillPct = daysLeft === 0 ? 100 : 12;
+  }
+
+  const totalPhases = phases.length;
+  const rawPositions = phases.map((phase, idx) => {
+    const fallbackPct = totalPhases <= 1 ? 50 : 6 + (idx / (totalPhases - 1)) * 88;
+    const pDueDay = localDay(phase.due_date);
+    let rawPct = fallbackPct;
+
+    if (pDueDay && hasDeadline && Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+      const pDueMs = Date.parse(pDueDay);
+      if (Number.isFinite(pDueMs)) {
+        const ratio = Math.min(1, Math.max(0, (pDueMs - startMs) / (endMs - startMs)));
+        rawPct = 6 + ratio * 88;
+      }
+    }
+    return { phase, idx, pDueDay, rawPct, fallbackPct };
+  });
+
+  // Spread evenly when all phases coincide on one position; separate colliding clusters locally
+  const distinctRawSet = new Set(rawPositions.map((r) => Math.round(r.rawPct * 10)));
+  let resolvedPositions = rawPositions.map((r) => r.rawPct);
+  if (totalPhases > 1 && distinctRawSet.size <= 1) {
+    resolvedPositions = rawPositions.map((r) => r.fallbackPct);
+  } else if (totalPhases > 1) {
+    const minGap = Math.min(4.5, 84 / Math.max(1, totalPhases - 1));
+    let i = 0;
+    while (i < resolvedPositions.length) {
+      let j = i + 1;
+      while (j < resolvedPositions.length && Math.abs(resolvedPositions[j] - resolvedPositions[j - 1]) < minGap) {
+        j++;
+      }
+      if (j - i > 1) {
+        const center = resolvedPositions.slice(i, j).reduce((a, b) => a + b, 0) / (j - i);
+        const span = (j - i - 1) * minGap;
+        const clusterStart = Math.max(6, Math.min(94 - span, center - span / 2));
+        for (let k = i; k < j; k++) {
+          resolvedPositions[k] = clusterStart + (k - i) * minGap;
+        }
+      }
+      i = j;
+    }
+  }
+
+  // Timeline bar vs Phase dot/label color contract:
+  // Bar (lineTone):
+  // - slate (Gray, 0%): missing deadline
+  // - emerald (Green): Completed (100%) OR strictly 1 active (sky) Phase ahead of timeline by > 2 days with no unstarted prior phase / overdue phase
+  // - rose (Red, 100%): Project/Campaign overdue (now > due_date, daysLeft < 0)
+  // - amber (Orange): unfinished phase overdue (>= 1d), OR unstarted (slate) phase precedes active/done phase, OR 2+ active phases with 1 crossed by timeline fill, OR timeline already running (>0%) with no phases created / all phases unstarted (slate)
+  // - sky (Blue): actively in progress (0..2d to active Phase, or 2+ active phases with none past timeline)
+  // Phase Dot & Hover Label (dotMeta.tone — 4 states):
+  // - emerald (Green): Phase Done / Completed
+  // - rose (Red): Phase Overdue (overdue/rejected status, phaseDaysLeft <= -1 unfinished, or overdue parent)
+  // - sky (Blue): Phase In Progress (in_progress/active/in_review or has active/started tasks)
+  // - slate (Gray): No tasks created / Phase Not Started (todo/pending/backlog with 0 or only todo tasks)
+  const isParentOverdue = Boolean(hasDeadline && !isCompleted && daysLeft != null && daysLeft < 0);
+  const totalSpanDays =
+    Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+      ? (endMs - startMs) / 86400000
+      : null;
+
+  const tasksByPhaseId = new Map<string, NonNullable<typeof entity.tasks>>();
+  for (const t of entity.tasks || []) {
+    if (!isTaskActive(t)) continue;
+    const pid = t.workflow_phase_id != null ? String(t.workflow_phase_id) : "";
+    if (!pid) continue;
+    const list = tasksByPhaseId.get(pid);
+    if (list) list.push(t);
+    else tasksByPhaseId.set(pid, [t]);
+  }
+
+  const phaseDots: ComputedPhaseDot[] = rawPositions.map(({ phase, idx, pDueDay }, i) => {
+    const posPct = Math.round(resolvedPositions[i] * 10) / 10;
+    const rawStatus = (phase.status || "").trim().toLowerCase().replace(/[ _]+/g, "-");
+    const isPhaseDone = rawStatus === "completed" || isDone(phase.status);
+    const phaseDaysLeft = pDueDay ? daysUntil(pDueDay, now) : null;
+    const estUndatedDaysLeft =
+      !pDueDay && totalSpanDays != null && hasDeadline
+        ? ((posPct - progressFillPct) / 88) * totalSpanDays
+        : null;
+    const linePassedDot = pDueDay
+      ? !isCompleted && !isPhaseDone && phaseDaysLeft != null && phaseDaysLeft <= -1
+      : !isCompleted &&
+        !isPhaseDone &&
+        hasDeadline &&
+        progressFillPct > 6 &&
+        progressFillPct > posPct &&
+        (estUndatedDaysLeft == null || estUndatedDaysLeft <= -1);
+
+    const phaseTasks = phase.id ? tasksByPhaseId.get(String(phase.id)) || [] : [];
+    const hasStartedTask = phaseTasks.some((t) => taskState(t) !== "todo");
+    const isPhaseActiveStatus = [
+      "in-progress",
+      "active",
+      "doing",
+      "in-review",
+      "in-qa",
+      "review",
+      "pending-approval",
+    ].includes(rawStatus);
+    const isPhaseOverdue =
+      !isCompleted &&
+      !isPhaseDone &&
+      (rawStatus === "overdue" ||
+        rawStatus === "rejected" ||
+        (phaseDaysLeft != null && phaseDaysLeft <= -1) ||
+        (isParentOverdue && (phaseDaysLeft == null || phaseDaysLeft < 0)) ||
+        (!pDueDay && linePassedDot));
+
+    let tone: WorkflowTimelineTone = "slate";
+    if (isCompleted || isPhaseDone) {
+      tone = "emerald";
+    } else if (isPhaseOverdue) {
+      tone = "rose";
+    } else if (isPhaseActiveStatus || hasStartedTask) {
+      tone = "sky";
+    } else {
+      tone = "slate";
+    }
+
+    const aheadDays = phaseDaysLeft != null ? phaseDaysLeft : estUndatedDaysLeft;
+    const isAheadOfTimeline =
+      tone === "sky" &&
+      hasDeadline &&
+      posPct > progressFillPct &&
+      aheadDays != null &&
+      aheadDays > 2;
+
+    return {
+      idx,
+      posPct,
+      tone,
+      isPhaseDone,
+      linePassedDot,
+      phaseDaysLeft,
+      isAheadOfTimeline,
+    };
+  });
+
+  const hasDistinctPhaseDueDates =
+    totalPhases > 1 ? distinctRawSet.size > 1 : Boolean(rawPositions[0]?.pDueDay);
+  const lastProgressedIdx = phaseDots.reduce((max, d, i) => (d.tone !== "slate" ? i : max), -1);
+  const hasUnstartedBeforeProgress =
+    lastProgressedIdx > 0 && phaseDots.slice(0, lastProgressedIdx).some((d) => d.tone === "slate");
+  const activeSkyDots = phaseDots.filter((d) => d.tone === "sky");
+  const multiActiveHasTimedOut =
+    activeSkyDots.length >= 2 &&
+    activeSkyDots.some((d) => d.linePassedDot || (hasDistinctPhaseDueDates && hasDeadline && progressFillPct > d.posPct));
+  const hasOverdueOrPassedPhase = phaseDots.some(
+    (d) => !d.isPhaseDone && (d.linePassedDot || d.tone === "amber" || d.tone === "rose"),
+  );
+  const timelineRunningWithoutStartedPhase =
+    hasDeadline &&
+    !isCompleted &&
+    !isParentOverdue &&
+    progressFillPct > 0 &&
+    (totalPhases === 0 || phaseDots.every((d) => d.tone === "slate"));
+
+  let lineTone: WorkflowTimelineTone = "sky";
+  if (!hasDeadline) {
+    lineTone = "slate";
+  } else if (isCompleted) {
+    lineTone = "emerald";
+  } else if (isParentOverdue) {
+    lineTone = "rose";
+  } else if (
+    hasOverdueOrPassedPhase ||
+    hasUnstartedBeforeProgress ||
+    multiActiveHasTimedOut ||
+    timelineRunningWithoutStartedPhase
+  ) {
+    lineTone = "amber";
+  } else if (activeSkyDots.length === 1 && Boolean(activeSkyDots[0].isAheadOfTimeline)) {
+    lineTone = "emerald";
+  } else {
+    lineTone = "sky";
+  }
+
+  const gradientStyle =
+    lineTone === "rose"
+      ? "bg-gradient-to-r from-rose-500 to-red-500"
+      : lineTone === "amber"
+      ? "bg-gradient-to-r from-amber-500 to-orange-400"
+      : lineTone === "emerald"
+      ? "bg-gradient-to-r from-emerald-500 to-teal-400"
+      : lineTone === "sky"
+      ? "bg-gradient-to-r from-sky-500 to-blue-500"
+      : "bg-slate-400 dark:bg-slate-500";
+
+  return {
+    effectiveStartDay,
+    dueDay,
+    hasDeadline,
+    progressFillPct,
+    lineTone,
+    gradientStyle,
+    phaseDots,
+  };
+}
+
+export type WorkflowHubStatusBucket = "open" | "due_soon" | "overdue" | "unphased" | "done";
+
+/** Map each Project/Campaign card to its top summary filter box; returns null when 0-phase entity has phase creation disabled. */
+export function classifyWorkflowHubStatusBucket(
+  entity: { status?: string | null; isCompletedEntity?: boolean; phases?: unknown[] | null },
+  timeline: Pick<ComputedCardTimeline, "lineTone">,
+  allowPhaseCreation = true,
+): WorkflowHubStatusBucket | null {
+  const isCompleted = Boolean(entity.isCompletedEntity || isDone(entity.status));
+  const totalPhases = entity.phases?.length || 0;
+
+  if (totalPhases === 0 && !allowPhaseCreation) return null;
+  if (isCompleted) return "done";
+  if (totalPhases === 0) return "unphased";
+  if (timeline.lineTone === "rose") return "overdue";
+  if (timeline.lineTone === "amber") return "due_soon";
+  if (timeline.lineTone === "emerald") return "done";
+  return "open";
 }

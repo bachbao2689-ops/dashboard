@@ -2,7 +2,7 @@
  * App Update Detection & Notification Service
  */
 
-export const SOFTWARE_RELEASE_LABEL = 'Ver 1.02';
+export const SOFTWARE_RELEASE_LABEL = 'Ver 1.03';
 
 export interface UpdateInfo {
   version: string;
@@ -104,11 +104,22 @@ class AppUpdateService {
     try {
       if ('serviceWorker' in navigator) {
         const registrations = await navigator.serviceWorker.getRegistrations();
+        let activatedWaiting = false;
         for (const reg of registrations) {
           if (reg.waiting) {
+            activatedWaiting = true;
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
           }
           await reg.update().catch(() => {});
+        }
+        if (activatedWaiting) {
+          await new Promise<void>((resolve) => {
+            const timer = window.setTimeout(resolve, 400);
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+              window.clearTimeout(timer);
+              resolve();
+            }, { once: true });
+          });
         }
       }
       if ('caches' in window) {

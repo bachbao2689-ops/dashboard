@@ -26,8 +26,9 @@ type Props = {
   onOpenTask: (task: Task) => void;
   deletingIds: string[];
   onStatusChange?: (task: Task, nextStatus: string) => Promise<void> | void;
+  picPhaseIds?: Set<string>;
 };
-export function TaskListCollection({loading, filteredTasks, groupedTasks, groupBy, collapsedGroups, toggleGroup, selectedTasks, setSelectedTasks, toggleSelectTask, onOpenTask, deletingIds, onStatusChange}: Props) {
+export function TaskListCollection({loading, filteredTasks, groupedTasks, groupBy, collapsedGroups, toggleGroup, selectedTasks, setSelectedTasks, toggleSelectTask, onOpenTask, deletingIds, onStatusChange, picPhaseIds}: Props) {
  const {lang, t} = useTranslation();
  const profile = useAuthStore(s => s.profile);
  const taskCommentCounts = useTaskCommentCounts(filteredTasks.map(t => t.id), profile?.id);
@@ -140,6 +141,7 @@ export function TaskListCollection({loading, filteredTasks, groupedTasks, groupB
                           <QuickStatusDropdown
                             currentStatus={task.status}
                             options={allTaskStatusOptions}
+                            allowClosingOverride={Boolean(task.workflow_phase_id && picPhaseIds?.has(String(task.workflow_phase_id)))}
                             onSelect={(nextStatus) => onStatusChange(task, nextStatus)}
                           />
                         ) : (
@@ -302,6 +304,7 @@ export function TaskListCollection({loading, filteredTasks, groupedTasks, groupB
                               <QuickStatusDropdown
                                 currentStatus={task.status}
                                 options={allTaskStatusOptions}
+                                allowClosingOverride={Boolean(task.workflow_phase_id && picPhaseIds?.has(String(task.workflow_phase_id)))}
                                 onSelect={(nextStatus) => onStatusChange(task, nextStatus)}
                               />
                             ) : (

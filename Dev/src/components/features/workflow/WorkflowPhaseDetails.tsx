@@ -12,10 +12,12 @@ import {TaskPinButton} from '../tasks/TaskPinButton';
 import {CommentPreviewPopover} from '../../common/CommentPreviewPopover';
 import {useSidebarPinStore} from '../../../store/sidebarPinStore';
 import {priorityClass} from '../projects/projectPresentation';
+import {canCloseOrCancelTask, isRestrictedClosingStatus} from '../../../lib/roleScope';
 
 export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
   const {hub, isEn, currentEntity, isCampaign, isDetailOpen, setIsDetailOpen, openTaskComments, openTaskDetails, activePhase, currentPhaseSubtasks, doneSubtasksCount, totalSubtasksCount, phaseProgressPct, taskCalendar, showAddTask, setShowAddTask, newTaskTitle, setNewTaskTitle, newTaskAssignees, setNewTaskAssignees, newTaskStatus, setNewTaskStatus, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskStart, setNewTaskStart, newTaskQuantity, setNewTaskQuantity, taskOptions, toggleSubtask, handleAddTask, handleDeleteTask, handleQuickChangeStatus, pct} = model;
   const pinnedTaskIds = useSidebarPinStore(s => s.pinnedIds);
+  const canOperateClosing = canCloseOrCancelTask(hub.profile, { isPhasePic: Boolean(activePhase?.isPhasePic) });
 
   const [splitPct, setSplitPct] = useState(58);
   const [resizing, setResizing] = useState(false);
@@ -48,7 +50,7 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
   if (!activePhase) return null;
   return (<>
 {isDetailOpen && activePhase && (
-          <div className="pt-1 space-y-4 animate-in fade-in duration-300">
+          <div className="space-y-3 animate-in fade-in duration-300">
 
             {/* Top Detail Bar with Back Arrow action and Collapse details (REQ-TOT-02 / Slide 2) */}
             <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 bg-primary/5 dark:bg-primary/10 px-3 py-2 rounded-[8px]">
@@ -62,10 +64,15 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
                 <ArrowLeft size={15} />
               </button>
 
-              <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2 min-w-0 overflow-hidden">
-                <b className="text-xs text-gray-900 dark:text-white truncate">
-                  {activePhase.name}{activePhase.desc ? ` — ${activePhase.desc}` : ''}
+              <div className="grid gap-0.5 min-w-0">
+                <b className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                  {activePhase.name}
                 </b>
+                {activePhase.desc && (
+                  <span className="text-[11px] font-normal text-gray-500 dark:text-slate-400 truncate" title={activePhase.desc}>
+                    {activePhase.desc}
+                  </span>
+                )}
               </div>
 
               <button
@@ -244,14 +251,21 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
                           </label>
                           <select
                             value={newTaskStatus}
-                            onChange={e => setNewTaskStatus(e.target.value as WorkflowTaskStatus)}
+                            onChange={e => {
+                              const next = e.target.value as WorkflowTaskStatus;
+                              if (!canOperateClosing && isRestrictedClosingStatus(next)) return;
+                              setNewTaskStatus(next);
+                            }}
                             className="w-full h-[38px] text-xs px-2.5 py-1.5 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white outline-none focus:border-blue-500 cursor-pointer"
                           >
-                            {(Object.keys(WORKFLOW_STATUS_CONFIG) as WorkflowTaskStatus[]).map(st => (
-                              <option key={st} value={st}>
-                                {isEn ? WORKFLOW_STATUS_LABELS_EN[st] : (WORKFLOW_STATUS_LABELS_VI[st] || WORKFLOW_STATUS_CONFIG[st].label)}
-                              </option>
-                            ))}
+                            {(Object.keys(WORKFLOW_STATUS_CONFIG) as WorkflowTaskStatus[]).map(st => {
+                              const restricted = !canOperateClosing && isRestrictedClosingStatus(st);
+                              return (
+                                <option key={st} value={st} disabled={restricted}>
+                                  {isEn ? WORKFLOW_STATUS_LABELS_EN[st] : (WORKFLOW_STATUS_LABELS_VI[st] || WORKFLOW_STATUS_CONFIG[st].label)}
+                                </option>
+                              );
+                            })}
                           </select>
                         </div>
                       </div>
@@ -323,14 +337,17 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
                               <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2 shrink-0">
                                 <input
                                   type="checkbox"
-                                  disabled={(done ? !s.canEdit : !s.canComplete) || hub.busy}
+                                  disabled={(done ? (!s.canEdit || !canOperateClosing) : !s.canComplete) || hub.busy}
                                   checked={done}
-                                  onChange={() => toggleSubtask(s.id)}
-                                  className="rounded text-blue-600 focus:ring-0 cursor-pointer shrink-0"
-                                  title={isEn ? 'Mark completed' : 'Đánh dấu hoàn thành'}
+                                  onChange={() => {
+                                    if (!canOperateClosing) return;
+                                    toggleSubtask(s.id);
+                                  }}
+                                  className="rounded text-blue-600 focus:ring-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+                                  title={!canOperateClosing ? (isEn ? 'Only Admin / Manager / Leader / Phase PIC can complete tasks' : 'Chỉ Admin / Manager / Leader / PIC Phase mới được thao tác Hoàn thành') : (isEn ? 'Mark completed' : 'Đánh dấu hoàn thành')}
                                 />
 
-                                <WorkflowStatusPicker iconOnly status={s.record.status} stage={s.status} disabled={!s.canEdit || hub.busy} onChange={async stage=>{await handleQuickChangeStatus(s.id,stage);}} />
+                                <WorkflowStatusPicker iconOnly allowClosingOverride={Boolean(activePhase?.isPhasePic)} status={s.record.status} stage={s.status} disabled={!s.canEdit || hub.busy || (!canOperateClosing && (isRestrictedClosingStatus(s.status) || isRestrictedClosingStatus(s.record.status)))} onChange={async stage=>{await handleQuickChangeStatus(s.id,stage);}} />
 
                                 {/* Quantity Badge */}
                                 {hasQty && (

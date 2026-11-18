@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Lock } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { useTranslation } from '../../i18n/translations';
+import { useAuthStore } from '../../store/authStore';
+import { canCloseOrCancelTask, isRestrictedClosingStatus } from '../../lib/roleScope';
 
 export interface QuickStatusOption {
   value: string;
@@ -15,6 +17,7 @@ export interface QuickStatusDropdownProps {
   options?: QuickStatusOption[];
   onSelect: (nextStatus: string) => void | Promise<void>;
   disabled?: boolean;
+  allowClosingOverride?: boolean;
   className?: string;
   title?: string;
 }
@@ -24,11 +27,19 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
   options,
   onSelect,
   disabled = false,
+  allowClosingOverride = false,
   className = '',
   title,
 }) => {
   const { lang } = useTranslation();
   const isEn = lang === 'en';
+  const profile = useAuthStore((s) => s.profile);
+  const canOperateClosing = canCloseOrCancelTask(profile, { isPhasePic: allowClosingOverride });
+  const isLockedForStaff = !canOperateClosing && isRestrictedClosingStatus(currentStatus);
+  const isTriggerDisabled = disabled || isLockedForStaff;
+  const restrictedTooltip = isEn
+    ? 'Only Admin / Manager / Leader / Phase PIC can set Completed or Canceled'
+    : 'Chỉ Admin / Manager / Leader / PIC Phase mới được thao tác trạng thái này';
 
   const defaultOptions: QuickStatusOption[] = [
     { value: 'planning', label: isEn ? 'Planning' : 'Lên kế hoạch', dotColor: 'bg-purple-500' },
@@ -69,7 +80,7 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
   const handleToggle = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (disabled) return;
+    if (isTriggerDisabled) return;
     if (!isOpen) {
       updatePosition();
       setIsOpen(true);
@@ -119,17 +130,17 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
       <button
         ref={triggerRef}
         type="button"
-        disabled={disabled}
+        disabled={isTriggerDisabled}
         onClick={handleToggle}
         className={`group/status inline-grid grid-flow-col auto-cols-max items-center gap-1 cursor-pointer transition-opacity select-none ${
-          disabled ? 'cursor-default opacity-85' : 'hover:opacity-85'
+          isLockedForStaff ? 'cursor-not-allowed opacity-85' : disabled ? 'cursor-default opacity-85' : 'hover:opacity-85'
         } ${className}`}
-        title={title || (isEn ? 'Click to change status' : 'Bấm để đổi trạng thái')}
+        title={isLockedForStaff ? restrictedTooltip : (title || (isEn ? 'Click to change status' : 'Bấm để đổi trạng thái'))}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
         <StatusBadge status={currentStatus} />
-        {!disabled && (
+        {!isTriggerDisabled && (
           <ChevronDown
             size={12}
             className={`text-gray-400 group-hover/status:text-gray-600 dark:group-hover/status:text-gray-200 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -166,29 +177,43 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
                   (normOpt === 'draft' && ['draft', 'todo', 'to-do', 'chưa-bắt-đầu'].includes(normCurrent)) ||
                   (normOpt === 'on-hold' && ['on-hold', 'paused', 'holding', 'tạm-dừng'].includes(normCurrent)) ||
                   (normOpt === 'completed' && ['completed', 'done', 'complete', 'hoàn-thành'].includes(normCurrent));
+                const isRestrictedOpt = !canOperateClosing && isRestrictedClosingStatus(opt.value);
                 return (
                   <button
                     key={opt.value}
                     type="button"
+                    disabled={isRestrictedOpt}
+                    title={isRestrictedOpt ? restrictedTooltip : undefined}
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
+                      if (isRestrictedOpt) return;
                       setIsOpen(false);
                       if (!isActive) {
                         void onSelect(opt.value);
                       }
                     }}
-                    className={`w-full px-2.5 py-1.5 rounded-[5px] text-xs font-semibold grid grid-cols-[auto_1fr_auto] items-center gap-2 hover:bg-gray-100 dark:hover:bg-slate-800/80 cursor-pointer transition-colors text-left ${
-                      isActive
-                        ? 'bg-primary/10 text-primary dark:text-primary font-bold'
-                        : 'text-gray-700 dark:text-gray-200'
+                    className={`w-full px-2.5 py-1.5 rounded-[5px] text-xs font-semibold grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors text-left ${
+                      isRestrictedOpt
+                        ? 'opacity-45 cursor-not-allowed text-gray-500 dark:text-slate-400'
+                        : `hover:bg-gray-100 dark:hover:bg-slate-800/80 cursor-pointer ${
+                            isActive
+                              ? 'bg-primary/10 text-primary dark:text-primary font-bold'
+                              : 'text-gray-700 dark:text-gray-200'
+                          }`
                     }`}
                     role="option"
                     aria-selected={isActive}
                   >
                     <span className={`w-2 h-2 rounded-full shrink-0 ${opt.dotColor}`} />
                     <span className="truncate">{opt.label}</span>
-                    {isActive ? <Check size={12} className="text-primary shrink-0" /> : <span className="w-3" />}
+                    {isRestrictedOpt ? (
+                      <Lock size={11} className="text-gray-400 justify-self-end" />
+                    ) : isActive ? (
+                      <Check size={12} className="text-primary shrink-0" />
+                    ) : (
+                      <span className="w-3" />
+                    )}
                   </button>
                 );
               })}

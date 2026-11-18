@@ -5,22 +5,25 @@ import {useWorkflowHub} from './useWorkflowHub';
 import {useTranslation} from '../i18n/translations';
 import {useRememberedState} from './useRememberedState';
 import type {Task} from './useTasks';
+import {isTaskActive, taskState} from '../lib/taskStatus';
 import {gateScore,gateReady,taskProgress,workflowMetrics,displayDate,inputDate,parentTasks,daysUntil,isDone,type HubPhase,type GateCriterion} from '../lib/workflowHub';
 import {workflowCalendarWindow,workflowDateError,taskContributors} from '../lib/workflowCalendar';
 import {canonicalWorkflowStatus,workflowStage,WORKFLOW_STATUS_CONFIG,type WorkflowTaskStatus} from '../components/features/tasks/WorkflowStatusPicker';
 import {supabase} from '../services/supabase';
 import {completeTrackedTask} from '../services/workspaceTasks';
 import {phaseLinkableTasks,phaseLinkTarget,taskTarget} from '../lib/taskTracking';
-import {isGlobalManager, isAdmin, isDepartmentLeader} from '../lib/roleScope';
+import {isGlobalManager, isAdmin, isDepartmentLeader, canCloseOrCancelTask, isRestrictedClosingStatus} from '../lib/roleScope';
 import {useWorkspaceDirectory} from './useWorkspaceData';
 import toast from 'react-hot-toast';
 import {workAssignmentPeople, workflowTaskAssigneePeople} from '../lib/workAccessScope';
 import {saveTaskDeliverables} from '../lib/taskDeliverables';
 import {getEntityPhasePermission, loadPhasePermissionsFromLogs} from '../lib/phasePermission';
 import {captureAnchorRect, type AnchorRectSnapshot} from '../lib/anchoredPopoverPosition';
+import {selectKpiTasksForActor, type WorkflowKpiScopeRole} from '../lib/workflowKpiScope';
 interface Phase extends HubPhase {
   name: string; desc: string; progress: number | null; gateChance: number | null;
   displayStatus: 'completed' | 'active' | 'locked';
+  isPhasePic: boolean;
 }
 interface WorkflowSubtask {
   id: string; phaseId?: string; title: string; assignee: string; assignee_id?: string;
@@ -252,6 +255,32 @@ export function useWorkflowManagement() {
     });
   }, [rawTasks, isFullAccess, isLeader, actorId, currentEntity?.phases]);
 
+  const teamMemberIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!resolvedDeptId || !directory.data?.users?.length) return ids;
+    for (const u of directory.data.users) {
+      if (u.department_id != null && String(u.department_id) === resolvedDeptId) {
+        ids.add(String(u.id));
+      }
+    }
+    return ids;
+  }, [resolvedDeptId, directory.data?.users]);
+
+  const kpiScope = useMemo<{ scopeRole: WorkflowKpiScopeRole; tasks: Task[] }>(() => {
+    return selectKpiTasksForActor({
+      tasks: allTasks,
+      actorId,
+      isFullAccess,
+      isLeader,
+      resolvedDeptId,
+      entityDepartmentId: currentEntity?.department_id ?? null,
+      teamMemberIds,
+      phases: currentEntity?.phases || [],
+    });
+  }, [allTasks, actorId, isFullAccess, isLeader, resolvedDeptId, currentEntity?.department_id, teamMemberIds, currentEntity?.phases]);
+  const kpiTasks = kpiScope.tasks;
+  const kpiScopeRole = kpiScope.scopeRole;
+
   // Phân quyền lộ trình giai đoạn (Phases):
   // - Manager/Admin & Root: Thấy hết tất cả các phase và full quyền
   // - PIC/Sub được gắn vào phase nào thì thấy và toàn quyền ở phase đó (can_edit_tasks = true)
@@ -267,25 +296,33 @@ export function useWorkflowManagement() {
       : rawPhases.filter(p => actorId && ((p.members || []).some(m => String(m.id) === actorId) || isPhaseAssigned(p.id)));
 
     return visiblePhases.map(p => {
+      const isPhasePic = Boolean(actorId && (p.members || []).some(m => String(m.id) === actorId && m.role === 'pic'));
       const isMemberOfPhase = Boolean(actorId && (p.members || []).some(m => String(m.id) === actorId));
       const canEditPhaseTasks = isFullAccess || isLeader || isMemberOfPhase || p.can_edit_tasks;
       const rows = allTasks.filter(t => t.workflow_phase_id === p.id);
       const progress = taskProgress(rows).percent;
       const score = gateScore(p.gate_criteria || []);
+      const hasStartedTask = rows.some(t => isTaskActive(t) && taskState(t) !== 'todo');
+      const displayStatus: Phase['displayStatus'] = isDone(p.status)
+        ? 'completed'
+        : (['in_progress', 'in_review', 'in_qa', 'active', 'doing'].includes(p.status) || hasStartedTask)
+        ? 'active'
+        : 'locked';
       return {
         ...p,
         can_edit_tasks: canEditPhaseTasks,
-        name: p.position + '. ' + p.title,
+        name: p.title,
         desc: p.description || '',
         progress,
         gateChance: p.opportunity ?? (score != null && progress != null ? Math.round(score * .65 + progress * .35) : null),
-        displayStatus: p.status === 'completed' ? 'completed' : ['in_progress','in_review'].includes(p.status) ? 'active' : 'locked'
+        displayStatus,
+        isPhasePic,
       };
     });
   }, [currentEntity?.phases, allTasks, isFullAccess, isLeader, actorId]);
 
   const requestedPhaseIndex = phases.findIndex(p => p.id === activePhaseId);
-  const activePhaseIndex = requestedPhaseIndex >= 0 ? requestedPhaseIndex : Math.max(0, phases.findIndex(p => p.status === 'in_progress' || p.status === 'in_review'));
+  const activePhaseIndex = requestedPhaseIndex >= 0 ? requestedPhaseIndex : Math.max(0, phases.findIndex(p => p.displayStatus === 'active'));
   const activePhase = phases[activePhaseIndex];
 
   // Shared business data comes from the phase, never per-user UI preferences.
@@ -296,9 +333,9 @@ export function useWorkflowManagement() {
     canEdit: Boolean(isFullAccess
       || phases.find(p => p.id === t.workflow_phase_id)?.can_edit_tasks
       || (actorId && (String(t.assignee_id) === actorId || (t.created_by != null && String(t.created_by) === actorId)))),
-    canComplete: Boolean(isFullAccess
+    canComplete: Boolean(canCloseOrCancelTask(hub.profile, { isPhasePic: Boolean(phases.find(p => p.id === t.workflow_phase_id)?.isPhasePic) }) && (isFullAccess
       || phases.find(p => p.id === t.workflow_phase_id)?.can_edit_tasks
-      || (actorId && (String(t.assignee_id) === actorId || (t.created_by != null && String(t.created_by) === actorId)))),
+      || (actorId && (String(t.assignee_id) === actorId || (t.created_by != null && String(t.created_by) === actorId))))),
   }));
   const currentPhaseSubtasks = subtasks.filter(t => t.phaseId === activePhase?.id);
   const doneSubtasksCount = currentPhaseSubtasks.filter(t => t.status === 'completed').length;
@@ -311,7 +348,7 @@ export function useWorkflowManagement() {
   const metrics = workflowMetrics(allTasks);
   const overallProjectProgressPct = metrics.progress;
   const daysRemaining = daysUntil(currentEntity?.due_date);
-  const entityTimeline = displayDate(currentEntity?.start_date) + ' – ' + displayDate(currentEntity?.due_date);
+  const entityTimeline = displayDate(currentEntity?.start_date || currentEntity?.created_at) + ' – ' + displayDate(currentEntity?.due_date);
   const subTeamMembers = useMemo(() => {
     const memberMap = new Map<string, { id: string | number; name: string; avatar_url?: string | null }>();
     const lead = (currentEntity as any)?.lead || currentEntity?.pics?.[0];
@@ -454,11 +491,41 @@ export function useWorkflowManagement() {
   const toggleSubtask = (id: string) => {
     const row = subtasks.find(t => t.id === id);
     if (!row) return;
+    const isRowPhasePic = Boolean(phases.find(p => p.id === row.phaseId)?.isPhasePic);
+    if (!canCloseOrCancelTask(hub.profile, { isPhasePic: isRowPhasePic })) {
+      toast.error(isEn ? 'Only Admin, Manager, Leader, or Phase PIC can update Completed tasks.' : 'Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Hoàn thành.');
+      return;
+    }
     if (row.status === 'completed') {
       if (row.canEdit) void attempt(() => hub.updateTask(row.record, stageValues('in_progress')), 'Đã cập nhật All Tasks');
       return;
     }
-    if (row.canComplete) void attempt(async () => { await completeTrackedTask(row.id); await hub.refresh(); }, 'Đã hoàn thành task');
+    if (row.canComplete) void attempt(async () => { await completeTrackedTask(row.id, { isPhasePic: isRowPhasePic }); await hub.refresh(); }, 'Đã hoàn thành task');
+  };
+  const canApproveReviewTask = (task: Task) => {
+    const phase = task.workflow_phase_id ? phases.find(p => p.id === task.workflow_phase_id) : undefined;
+    const isParentCreator = Boolean(currentEntity?.creator && actorId && String(currentEntity.creator.id) === actorId);
+    const isParentPic = Boolean(currentEntity?.pics?.some(p => String(p.id) === actorId));
+    const isPhasePic = Boolean(actorId && phase?.members?.some(m => String(m.id) === actorId && m.role === 'pic'));
+    return Boolean(
+      canCloseOrCancelTask(hub.profile, { isPhasePic }) && (
+        isFullAccess
+        || isLeader
+        || currentEntity?.root
+        || isParentCreator
+        || isParentPic
+        || isPhasePic
+      )
+    );
+  };
+  const handleQuickApproveTask = (taskId: string) => {
+    const targetTask = allTasks.find(t => t.id === taskId);
+    if (!targetTask || !canApproveReviewTask(targetTask)) return Promise.resolve(false);
+    const phase = targetTask.workflow_phase_id ? phases.find(p => p.id === targetTask.workflow_phase_id) : undefined;
+    return attempt(async () => {
+      await completeTrackedTask(targetTask.id, { isPhasePic: Boolean(phase?.isPhasePic) });
+      await hub.refresh();
+    }, isEn ? 'Task approved & completed' : 'Đã duyệt hoàn thành');
   };
   const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -526,7 +593,13 @@ export function useWorkflowManagement() {
   };
   const handleQuickChangeStatus = (id: string, status: WorkflowTaskStatus) => {
     const row = subtasks.find(t => t.id === id);
-    return row?.canEdit ? hub.updateTask(row.record, stageValues(status)).catch(e => {toast.error(e.message); throw e;}) : Promise.reject(new Error('Task không còn trong phạm vi chỉnh sửa'));
+    const isRowPhasePic = Boolean(phases.find(p => p.id === row?.phaseId)?.isPhasePic);
+    if (row && !canCloseOrCancelTask(hub.profile, { isPhasePic: isRowPhasePic }) && (isRestrictedClosingStatus(status) || isRestrictedClosingStatus(row.status) || isRestrictedClosingStatus(row.record.status))) {
+      const msg = isEn ? 'Only Admin, Manager, Leader, or Phase PIC can set Completed or Canceled.' : 'Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác Completed / Canceled.';
+      toast.error(msg);
+      return Promise.reject(new Error(msg));
+    }
+    return row?.canEdit ? hub.updateTask(row.record, stageValues(status), { isPhasePic: isRowPhasePic }).catch(e => {toast.error(e.message); throw e;}) : Promise.reject(new Error('Task không còn trong phạm vi chỉnh sửa'));
   };
   const handleOpenAddPhaseModal = (index: number, e?: React.MouseEvent, phase?: Phase) => {
     e?.stopPropagation();
@@ -663,6 +736,6 @@ export function useWorkflowManagement() {
     return hub.mutate(() => supabase.rpc('workflow_link_task', { p_phase: phaseId, p_task: target.id, p_kind: target.kind }));
   }, isEn ? 'Task assigned to phase' : 'Đã gắn task vào chặng');
 
-  return { hub, lang, isEn, params, setParams, entityFilter, setEntityFilter, isTitleDropdownOpen, setIsTitleDropdownOpen, searchEntityQuery, setSearchEntityQuery, entities, selectedKey, currentEntity, selectedEntityId, isCampaign, activeEntities, isSearchingEntities, filteredEntities, handleFilterChange, handleSelectEntity, handleBackToHub, toggleStarCriterion, activePhaseId, setActivePhaseId, isDetailOpen, setIsDetailOpen, selectedTask, setSelectedTask, commentsFocusToken, openTaskComments, openTaskDetails, activeTooltip, setActiveTooltip, pinnedTooltip, setPinnedTooltip, tooltipTimeoutRef, cancelCloseTooltip, openTooltip, scheduleCloseTooltip, togglePinTooltip, closeAllTooltips, allTasks, phases, requestedPhaseIndex, activePhaseIndex, activePhase, criteria, subtasks, currentPhaseSubtasks, doneSubtasksCount, totalSubtasksCount, phaseProgressPct, gatePassChancePct, criteriaScore, readyToApprove, readinessLabel, metrics, overallProjectProgressPct, daysRemaining, entityTimeline, subTeamMembers, parentCalendar, taskCalendar, leadInfo, taskCountsByStatus, currentMonthTaskStats, totalMonthTasks, performanceTrendData, unplanned, showAddCriteria, setShowAddCriteria, newCriteriaLabel, setNewCriteriaLabel, newCriteriaWeight, setNewCriteriaWeight, showAddTask, setShowAddTask, newTaskTitle, setNewTaskTitle, newTaskAssignee, setNewTaskAssignee, newTaskAssignees, setNewTaskAssignees, newTaskStatus, setNewTaskStatus, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskStart, setNewTaskStart, newTaskQuantity, setNewTaskQuantity, showAddPhaseModal, setShowAddPhaseModal, editingPhaseId, setEditingPhaseId, insertPhaseIndex, setInsertPhaseIndex, newPhaseName, setNewPhaseName, newPhaseDesc, setNewPhaseDesc, phasePicIds, setPhasePicIds, phaseSubIds, setPhaseSubIds, phaseStart, setPhaseStart, phaseDue, setPhaseDue, phaseStatus, setPhaseStatus, phaseOpportunity, setPhaseOpportunity, phaseReason, setPhaseReason, editingPhase, taskPeople, personOptions, taskOptions, attempt, saveGate, toggleCriterion, handleAddCriteria, stageValues, toggleSubtask, handleAddTask, handleDeleteTask, handleQuickChangeStatus, handleOpenAddPhaseModal, handleCreatePhase, phaseToDelete, setPhaseToDelete, taskToDelete, setTaskToDelete, confirmDeleteTask, timelineScrollRef, canScrollLeft, setCanScrollLeft, canScrollRight, setCanScrollRight, checkScrollBounds, scrollTimeline, handleDeletePhase, confirmDeletePhase, handleAdvancePhase, handlePhaseClick, linkTask, pct, field, toWorkflowStage, canManagePhases, isPhaseCreationAllowed, isStaff, isEntityPic };
+  return { hub, lang, isEn, params, setParams, entityFilter, setEntityFilter, isTitleDropdownOpen, setIsTitleDropdownOpen, searchEntityQuery, setSearchEntityQuery, entities, selectedKey, currentEntity, selectedEntityId, isCampaign, activeEntities, isSearchingEntities, filteredEntities, handleFilterChange, handleSelectEntity, handleBackToHub, toggleStarCriterion, activePhaseId, setActivePhaseId, isDetailOpen, setIsDetailOpen, selectedTask, setSelectedTask, commentsFocusToken, openTaskComments, openTaskDetails, activeTooltip, setActiveTooltip, pinnedTooltip, setPinnedTooltip, tooltipTimeoutRef, cancelCloseTooltip, openTooltip, scheduleCloseTooltip, togglePinTooltip, closeAllTooltips, allTasks, phases, requestedPhaseIndex, activePhaseIndex, activePhase, criteria, subtasks, currentPhaseSubtasks, doneSubtasksCount, totalSubtasksCount, phaseProgressPct, gatePassChancePct, criteriaScore, readyToApprove, readinessLabel, metrics, overallProjectProgressPct, daysRemaining, entityTimeline, subTeamMembers, parentCalendar, taskCalendar, leadInfo, taskCountsByStatus, currentMonthTaskStats, totalMonthTasks, performanceTrendData, unplanned, showAddCriteria, setShowAddCriteria, newCriteriaLabel, setNewCriteriaLabel, newCriteriaWeight, setNewCriteriaWeight, showAddTask, setShowAddTask, newTaskTitle, setNewTaskTitle, newTaskAssignee, setNewTaskAssignee, newTaskAssignees, setNewTaskAssignees, newTaskStatus, setNewTaskStatus, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskStart, setNewTaskStart, newTaskQuantity, setNewTaskQuantity, showAddPhaseModal, setShowAddPhaseModal, editingPhaseId, setEditingPhaseId, insertPhaseIndex, setInsertPhaseIndex, newPhaseName, setNewPhaseName, newPhaseDesc, setNewPhaseDesc, phasePicIds, setPhasePicIds, phaseSubIds, setPhaseSubIds, phaseStart, setPhaseStart, phaseDue, setPhaseDue, phaseStatus, setPhaseStatus, phaseOpportunity, setPhaseOpportunity, phaseReason, setPhaseReason, editingPhase, taskPeople, personOptions, taskOptions, attempt, saveGate, toggleCriterion, handleAddCriteria, stageValues, toggleSubtask, handleAddTask, handleDeleteTask, handleQuickChangeStatus, handleOpenAddPhaseModal, handleCreatePhase, phaseToDelete, setPhaseToDelete, taskToDelete, setTaskToDelete, confirmDeleteTask, timelineScrollRef, canScrollLeft, setCanScrollLeft, canScrollRight, setCanScrollRight, checkScrollBounds, scrollTimeline, handleDeletePhase, confirmDeletePhase, handleAdvancePhase, handlePhaseClick, linkTask, pct, field, toWorkflowStage, canManagePhases, isPhaseCreationAllowed, isStaff, isEntityPic, canApproveReviewTask, handleQuickApproveTask, kpiTasks, kpiScopeRole };
 }
 export type WorkflowModel = ReturnType<typeof useWorkflowManagement>;

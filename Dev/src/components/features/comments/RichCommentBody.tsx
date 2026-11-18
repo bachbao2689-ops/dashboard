@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -215,12 +215,34 @@ const AttachmentInlineChip: React.FC<{
   onOpenImage: (img: ImagePopupState) => void;
 }> = ({ rawLabel, url, isMineBubble, onOpenImage }) => {
   const [hovered, setHovered] = useState(false);
-  const cleanName = rawLabel.replace(/^[📎🖼️]\s*/, '').trim();
+  const [hoverPos, setHoverPos] = useState<{ top: number; left: number; placeAbove: boolean }>({
+    top: 0,
+    left: 12,
+    placeAbove: true,
+  });
+  const chipRef = useRef<HTMLSpanElement>(null);
+  const cleanName = rawLabel
+    .replace(/^(?:📎|🖼️|🖼|\uFE0F|\uFFFD|[\uD800-\uDFFF])+\s*/u, '')
+    .replace(/\uFFFD/g, '')
+    .trim();
   const isImg = isImageAttachment(cleanName, url);
+
+  const handleMouseEnter = () => {
+    if (chipRef.current) {
+      const rect = chipRef.current.getBoundingClientRect();
+      const previewW = 220;
+      const left = Math.max(12, Math.min(window.innerWidth - previewW - 12, rect.left));
+      const placeAbove = rect.top >= 175;
+      const top = placeAbove ? rect.top - 8 : rect.bottom + 8;
+      setHoverPos({ top, left, placeAbove });
+    }
+    setHovered(true);
+  };
 
   return (
     <span
-      onMouseEnter={() => setHovered(true)}
+      ref={chipRef}
+      onMouseEnter={handleMouseEnter}
       onMouseLeave={() => setHovered(false)}
       onClick={e => {
         e.stopPropagation();
@@ -246,24 +268,21 @@ const AttachmentInlineChip: React.FC<{
       )}
       <strong className="font-bold truncate max-w-[210px]">{cleanName}</strong>
 
-      {/* Hover Mini Preview for Images */}
-      {hovered && isImg && url && !url.startsWith('#') && (
-        <span
-          role="tooltip"
-          className="smart-inline-hover-card bottom-full left-0 mb-2 p-1.5 rounded-xl bg-zinc-900/95 text-white shadow-2xl border border-white/15 z-[95] pointer-events-none flex flex-col gap-1 w-40"
-        >
-          <img
-            src={url}
-            alt={cleanName}
-            className="w-full h-24 object-cover rounded-lg bg-zinc-800"
-          />
-          <span className="text-[10px] font-bold truncate px-0.5 text-zinc-100">
-            {cleanName}
-          </span>
-          <span className="text-[9.5px] text-zinc-400 px-0.5">
-            Nhấn để phóng to & xem thông tin
-          </span>
-        </span>
+      {/* Hover Image Preview (portaled outside scroll/popover clip, image-only without dark frame/text) */}
+      {hovered && isImg && url && !url.startsWith('#') && typeof document !== 'undefined' && createPortal(
+        <img
+          src={url}
+          alt={cleanName}
+          style={{
+            position: 'fixed',
+            top: `${hoverPos.top}px`,
+            left: `${hoverPos.left}px`,
+            transform: hoverPos.placeAbove ? 'translateY(-100%)' : 'none',
+            zIndex: 10040,
+          }}
+          className="pointer-events-none max-w-[220px] max-h-[160px] w-auto h-auto object-contain rounded-[10px] shadow-2xl border border-white/85 dark:border-slate-700/80 bg-white dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-150"
+        />,
+        document.body
       )}
 
       {/* Hover Full URL for non-image files */}

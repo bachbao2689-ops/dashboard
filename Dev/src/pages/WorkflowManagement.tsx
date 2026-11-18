@@ -43,7 +43,7 @@ export function WorkflowManagement() {
     name: activeParentDrawer.name || currentEntity.name || (activeParentDrawer.kind === 'campaign' ? 'Chiến dịch' : 'Dự án'),
    }}
    kind={activeParentDrawer.kind}
-   onBack={() => setParentDrawer(null)}
+   onBack={selectedTask ? () => setParentDrawer(null) : undefined}
    backLabel={
     selectedTask
      ? (model.isEn ? `Back to task: ${selectedTask.title}` : `Quay lại công việc: ${selectedTask.title}`)

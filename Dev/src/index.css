@@ -300,12 +300,35 @@ section.bg-white.border,
   border-style: solid;
 }
 
-.dark div.bg-white.border:not([data-filter-popover="true"]):not([data-anchored-popover="true"]):not(.popup-liquid-glass):not(.dropdown-liquid-glass):is(.rounded-2xl, .rounded-3xl, .rounded-xl.shadow-sm, .rounded-xl:not(input)),
-.dark section.bg-white.border,
-.dark .glass-panel,
-.dark .card-hub {
-  background: radial-gradient(circle at 100% 100%, rgba(59, 130, 246, 0.12) 0%, rgba(59, 130, 246, 0) 50%), #0f172a;
-  border-color: rgba(59, 130, 246, 0.15);
+.dark div:where(.bg-white.border:not([data-modal-surface="true"]):not(.modal-liquid-glass):not([data-filter-popover="true"]):not([data-anchored-popover="true"]):not(.popup-liquid-glass):not(.dropdown-liquid-glass):not([role="dialog"]):not([role="listbox"]):is(.rounded-2xl, .rounded-3xl, .rounded-xl.shadow-sm, .rounded-xl:not(input), .rounded-lg, .rounded-\[8px\], .rounded-\[10px\], .rounded-\[12px\], .rounded-\[14px\], .rounded-\[16px\])),
+.dark section:where(.bg-white.border),
+.dark article:where(.bg-white.border),
+.dark :where(.glass-panel, .card-hub) {
+  background:
+    radial-gradient(circle at 100% 100%, rgba(59, 130, 246, 0.12) 0%, rgba(59, 130, 246, 0) 55%),
+    linear-gradient(145deg, rgba(22, 36, 61, 0.80) 0%, rgba(12, 22, 41, 0.68) 100%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
+  backdrop-filter: blur(20px) saturate(185%) !important;
+  border-color: rgba(148, 197, 255, 0.18) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(195, 231, 255, 0.14),
+    inset 0 -1px 1px 0 rgba(56, 189, 248, 0.08),
+    inset 0 0 16px 0 rgba(148, 197, 255, 0.05),
+    0 8px 24px -6px rgba(2, 6, 23, 0.55),
+    0 2px 6px -1px rgba(2, 6, 23, 0.35) !important;
+}
+
+.dark .card-hub .card-hub,
+.dark .glass-panel .glass-panel {
+  background:
+    radial-gradient(circle at 100% 100%, rgba(59, 130, 246, 0.10) 0%, transparent 55%),
+    linear-gradient(145deg, rgba(28, 45, 74, 0.72) 0%, rgba(15, 26, 48, 0.58) 100%) !important;
+  border-color: rgba(148, 197, 255, 0.15) !important;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(195, 231, 255, 0.12),
+    inset 0 0 12px 0 rgba(148, 197, 255, 0.04),
+    0 4px 14px -4px rgba(2, 6, 23, 0.45) !important;
 }
 
 /* Top-Layer Modal & Popup Luminous iOS 27 Liquid Glass Surface */
@@ -477,8 +500,15 @@ html:not(.dark) .card-status-task {
     0 6px 20px -4px rgba(0, 46, 109, 0.06) !important;
 }
 .dark .card-status-task {
-  background: radial-gradient(circle at 100% 100%, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0) 50%), #0f172a !important;
-  border-color: rgba(59, 130, 246, 0.2) !important;
+  background: radial-gradient(circle at 100% 100%, rgba(59, 130, 246, 0.16) 0%, rgba(59, 130, 246, 0) 55%), linear-gradient(145deg, rgba(22, 36, 61, 0.80) 0%, rgba(12, 22, 41, 0.68) 100%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  border-color: rgba(59, 130, 246, 0.28) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(195, 231, 255, 0.14),
+    inset 0 0 14px 0 rgba(148, 197, 255, 0.05),
+    0 6px 20px -4px rgba(2, 6, 23, 0.55) !important;
 }
 
 html:not(.dark) .card-status-project {
@@ -493,8 +523,15 @@ html:not(.dark) .card-status-project {
     0 6px 20px -4px rgba(109, 40, 217, 0.06) !important;
 }
 .dark .card-status-project {
-  background: radial-gradient(ellipse at 100% 110%, rgba(139, 92, 246, 0.15) 0%, transparent 60%), #0f172a !important;
-  border-color: rgba(139, 92, 246, 0.2) !important;
+  background: radial-gradient(ellipse at 100% 110%, rgba(139, 92, 246, 0.16) 0%, transparent 60%), linear-gradient(145deg, rgba(22, 36, 61, 0.80) 0%, rgba(12, 22, 41, 0.68) 100%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  border-color: rgba(139, 92, 246, 0.28) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(195, 231, 255, 0.14),
+    inset 0 0 14px 0 rgba(148, 197, 255, 0.05),
+    0 6px 20px -4px rgba(2, 6, 23, 0.55) !important;
 }
 
 html:not(.dark) .card-status-campaign {
@@ -509,8 +546,15 @@ html:not(.dark) .card-status-campaign {
     0 6px 20px -4px rgba(217, 119, 6, 0.06) !important;
 }
 .dark .card-status-campaign {
-  background: radial-gradient(ellipse at 100% 110%, rgba(245, 158, 11, 0.15) 0%, transparent 60%), #0f172a !important;
-  border-color: rgba(245, 158, 11, 0.2) !important;
+  background: radial-gradient(ellipse at 100% 110%, rgba(245, 158, 11, 0.16) 0%, transparent 60%), linear-gradient(145deg, rgba(22, 36, 61, 0.80) 0%, rgba(12, 22, 41, 0.68) 100%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  border-color: rgba(245, 158, 11, 0.28) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(195, 231, 255, 0.14),
+    inset 0 0 14px 0 rgba(148, 197, 255, 0.05),
+    0 6px 20px -4px rgba(2, 6, 23, 0.55) !important;
 }
 
 html:not(.dark) .card-status-done {
@@ -525,8 +569,15 @@ html:not(.dark) .card-status-done {
     0 6px 20px -4px rgba(16, 185, 129, 0.06) !important;
 }
 .dark .card-status-done {
-  background: radial-gradient(ellipse at 100% 110%, rgba(16, 185, 129, 0.15) 0%, transparent 60%), #0f172a !important;
-  border-color: rgba(16, 185, 129, 0.2) !important;
+  background: radial-gradient(ellipse at 100% 110%, rgba(16, 185, 129, 0.16) 0%, transparent 60%), linear-gradient(145deg, rgba(22, 36, 61, 0.80) 0%, rgba(12, 22, 41, 0.68) 100%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  border-color: rgba(16, 185, 129, 0.28) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(195, 231, 255, 0.14),
+    inset 0 0 14px 0 rgba(148, 197, 255, 0.05),
+    0 6px 20px -4px rgba(2, 6, 23, 0.55) !important;
 }
 
 html:not(.dark) .card-status-overdue {
@@ -541,8 +592,15 @@ html:not(.dark) .card-status-overdue {
     0 6px 20px -4px rgba(239, 68, 68, 0.06) !important;
 }
 .dark .card-status-overdue {
-  background: radial-gradient(ellipse at 100% 110%, rgba(239, 68, 68, 0.15) 0%, transparent 60%), #0f172a !important;
-  border-color: rgba(239, 68, 68, 0.2) !important;
+  background: radial-gradient(ellipse at 100% 110%, rgba(239, 68, 68, 0.16) 0%, transparent 60%), linear-gradient(145deg, rgba(22, 36, 61, 0.80) 0%, rgba(12, 22, 41, 0.68) 100%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  border-color: rgba(239, 68, 68, 0.28) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(195, 231, 255, 0.14),
+    inset 0 0 14px 0 rgba(148, 197, 255, 0.05),
+    0 6px 20px -4px rgba(2, 6, 23, 0.55) !important;
 }
 
 /* Unified Responsive Detail Drawer System (16:9, 16:10, 4:3, and zoom-resilient) */
@@ -934,16 +992,77 @@ html:not(.dark) .hover-magnetic-card.is-magnetic-active {
   transform: translateY(-1.5px) !important;
 }
 
-/* Dark mode card hover */
+/* Interactive Box Cards & Action Buttons in Dark Mode (iOS 27 Liquid Glass) */
+html.dark :where(.hover-magnetic, .hover-magnetic-card, .hover-board-card, [data-board-card="true"], .kpi-card):not(.card-status-project):not(.card-status-campaign):not(.card-status-task):not(.card-status-done):not(.card-status-overdue) {
+  background:
+    radial-gradient(circle at 100% 100%, rgba(var(--glow-color, 59, 130, 246), 0.12) 0%, transparent 58%),
+    linear-gradient(145deg, rgba(22, 36, 61, 0.82) 0%, rgba(12, 22, 41, 0.70) 100%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  border-color: rgba(148, 197, 255, 0.18) !important;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(195, 231, 255, 0.15),
+    inset 0 -1px 1px 0 rgba(56, 189, 248, 0.08),
+    inset 0 0 14px 0 rgba(148, 197, 255, 0.05),
+    0 6px 20px -4px rgba(2, 6, 23, 0.52),
+    0 2px 6px -1px rgba(2, 6, 23, 0.32) !important;
+}
+
+/* Liquid Glass effect for Buttons in Dark Mode */
+html.dark :where(.btn-add-new, .btn-new-task, .btn-magnetic, .hover-magnetic-btn) {
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 1px 0 rgba(56, 189, 248, 0.14),
+    0 6px 16px -4px rgba(2, 6, 23, 0.50);
+}
+
+html.dark button:where(.border):where(.bg-white, .dark\:bg-slate-800, .dark\:bg-slate-800\/60, .dark\:bg-slate-800\/70, .dark\:bg-slate-800\/80, .dark\:bg-slate-900, .dark\:bg-slate-900\/60, .dark\:bg-slate-900\/80, .dark\:bg-slate-900\/90):not(.hover-magnetic-card):not(.btn-add-new):not([role="switch"]) {
+  background: linear-gradient(145deg, rgba(24, 39, 66, 0.82) 0%, rgba(13, 24, 44, 0.70) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  border-color: rgba(148, 197, 255, 0.20);
+  box-shadow:
+    inset 0 1px 1px 0 rgba(195, 231, 255, 0.16),
+    inset 0 -1px 1px 0 rgba(56, 189, 248, 0.08),
+    0 4px 12px -3px rgba(2, 6, 23, 0.45);
+}
+
+/* Dark mode card hover - Keep bright glowing border + halo + liquid glass rim */
 html.dark .hover-magnetic:hover,
 html.dark .hover-magnetic-card:hover,
+html.dark .kpi-card:hover,
 html.dark .hover-magnetic.is-magnetic-active,
 html.dark .hover-magnetic-card.is-magnetic-active {
   transform: scale(1.02) translate(var(--mag-x, 0px), var(--mag-y, 0px)) !important;
-  border-color: rgba(var(--glow-color), 0.70) !important;
-  box-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.5),
-              0 0 20px -3px rgba(var(--glow-color), 0.25),
-              inset 0 0 0 1px rgba(var(--glow-color), 0.3) !important;
+  border-color: rgba(var(--glow-color), 0.85) !important;
+  box-shadow:
+    0 12px 32px -6px rgba(0, 0, 0, 0.58),
+    0 0 22px -2px rgba(var(--glow-color), 0.38),
+    inset 0 0 0 1px rgba(var(--glow-color), 0.42),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Always keep bright Violet glow border on Project cards & bright Amber glow border on Campaign cards when hovered in Dark mode */
+html.dark .card-status-project:hover,
+html.dark .hover-magnetic-card.card-status-project:hover {
+  border-color: rgba(167, 139, 250, 0.92) !important;
+  box-shadow:
+    0 12px 32px -6px rgba(0, 0, 0, 0.60),
+    0 0 24px -2px rgba(139, 92, 246, 0.45),
+    inset 0 0 0 1px rgba(167, 139, 250, 0.48),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+html.dark .card-status-campaign:hover,
+html.dark .hover-magnetic-card.card-status-campaign:hover {
+  border-color: rgba(251, 191, 36, 0.92) !important;
+  box-shadow:
+    0 12px 32px -6px rgba(0, 0, 0, 0.60),
+    0 0 24px -2px rgba(245, 158, 11, 0.45),
+    inset 0 0 0 1px rgba(251, 191, 36, 0.48),
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.24) !important;
 }
 
 html:not(.dark) .hover-magnetic:hover::before,

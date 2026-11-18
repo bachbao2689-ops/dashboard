@@ -21,7 +21,7 @@ import { canCompleteTrackedTask, completeTrackedTask, updateTrackedTask } from '
 import { EntityActionBadges } from '../projects/EntityActionBadges';
 import { saveTaskDeliverables, computeDeliverableQuantity, fetchTaskDeliverableMeta, type DeliverableChecklistItem } from '../../../lib/taskDeliverables';
 import { priorityClass } from '../projects/projectPresentation';
-import { isGlobalManager, isDepartmentLeader, type RoleProfile } from '../../../lib/roleScope';
+import { isGlobalManager, isDepartmentLeader, canCloseOrCancelTask, isRestrictedClosingStatus, type RoleProfile } from '../../../lib/roleScope';
 import { MultiSelect } from '../../common/MultiSelect';
 
 interface TaskDetailPanelProps {
@@ -110,6 +110,8 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
   const [saving, setSaving] = useState(false);
   const [canEdit, setCanEdit] = useState(false);
   const [canComplete, setCanComplete] = useState(false);
+  const [isPhasePic, setIsPhasePic] = useState(false);
+  const canOperateClosing = canCloseOrCancelTask(profile as RoleProfile, { isPhasePic });
   const [mentionPeople, setMentionPeople] = useState<any[]>([]);
   const [taskCollaborators, setTaskCollaborators] = useState<(string | number)[]>([]);
   const [editingTask, setEditingTask] = useState(false);
@@ -276,18 +278,27 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
     if (task?.assignee_id) ids.add(task.assignee_id);
     if (task?.created_by) ids.add(task.created_by);
     if (task?.creator_id) ids.add(task.creator_id);
+    setIsPhasePic(false);
 
     if (task?.workflow_phase_id) {
-      supabase.from('workflow_phase_members').select('user_id').eq('phase_id', task.workflow_phase_id).then(({ data }) => {
+      supabase.from('workflow_phase_members').select('user_id, role').eq('phase_id', task.workflow_phase_id).then(({ data }) => {
         if (!active) return;
-        (data || []).forEach(m => { if (m.user_id) ids.add(m.user_id); });
+        let actorIsPic = false;
+        (data || []).forEach(m => {
+          if (m.user_id) ids.add(m.user_id);
+          if (profileId != null && String(m.user_id) === String(profileId) && m.role === 'pic') {
+            actorIsPic = true;
+          }
+        });
+        setIsPhasePic(actorIsPic);
         setTaskCollaborators(Array.from(ids));
       });
     } else {
+      setIsPhasePic(false);
       setTaskCollaborators(Array.from(ids));
     }
     return () => { active = false; };
-  }, [task?.id, task?.assignee_id, task?.created_by, task?.creator_id, task?.workflow_phase_id]);
+  }, [task?.id, task?.assignee_id, task?.created_by, task?.creator_id, task?.workflow_phase_id, profileId]);
 
 
   useEffect(() => {
@@ -809,9 +820,14 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
   };
 
   const completeTask = async () => {
-    if (readOnly||!canComplete||!task || ['done', 'completed', 'complete'].includes((task.status || '').toLowerCase())) return;
+    if (readOnly || !task || ['done', 'completed', 'complete'].includes((task.status || '').toLowerCase())) return;
+    if (!canOperateClosing) {
+      toast.error(lang === 'en' ? 'Only Admin / Manager / Leader / Phase PIC can complete tasks.' : 'Chỉ Admin / Manager / Leader / PIC Phase mới được thao tác trạng thái Hoàn thành.');
+      return;
+    }
+    if (!canComplete) return;
     setSaving(true);
-    try { await completeTrackedTask(task.id); }
+    try { await completeTrackedTask(task.id, { isPhasePic }); }
     catch (error: any) { setSaving(false); return toast.error(error?.message || 'Không thể hoàn thành task. Kiểm tra lại quyền task.'); }
     setSaving(false);
     await notifyTaskParticipants(task, { id: profileId, name: profile?.name, department_id: profile?.department_id }, 'task_completed');
@@ -838,6 +854,10 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
 
   const handleTaskStatusChange = async (newStatus: string) => {
     if (readOnly || !canEdit || !task || saving) return;
+    if (!canOperateClosing && (isRestrictedClosingStatus(newStatus) || isRestrictedClosingStatus(task.status) || isRestrictedClosingStatus(task.workflow_status))) {
+      toast.error(lang === 'en' ? 'Only Admin / Manager / Leader / Phase PIC can set Completed or Canceled.' : 'Chỉ Admin / Manager / Leader / PIC Phase mới được thao tác trạng thái Completed / Canceled.');
+      return;
+    }
     if (newStatus === 'completed') {
       if (!canComplete) {
         toast.error(lang === 'en' ? 'Cannot complete task' : 'Không thể hoàn thành task');
@@ -865,6 +885,11 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
 
   const changePhaseTaskStatus = async (stage: WorkflowTaskStatus): Promise<void> => {
     if (readOnly||!canEdit || !task) return;
+    if (!canOperateClosing && (isRestrictedClosingStatus(stage) || isRestrictedClosingStatus(task.status) || isRestrictedClosingStatus(task.workflow_status))) {
+      const msg = lang === 'en' ? 'Only Admin / Manager / Leader / Phase PIC can set Completed or Canceled.' : 'Chỉ Admin / Manager / Leader / PIC Phase mới được thao tác trạng thái Completed / Canceled.';
+      toast.error(msg);
+      throw new Error(msg);
+    }
     setSaving(true);
     const status = canonicalWorkflowStatus[stage];
     const { data, error } = await supabase.from('tasks').update({ status, workflow_status: stage, updated_at: new Date().toISOString() }).eq('id', task.id).select('id').maybeSingle();
@@ -919,7 +944,7 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
                     : (lang === 'en' ? 'Project' : 'Dự án')}
                 </span>
               </button>
-            ) : (
+            ) : onBack ? (
               <button
                 type="button"
                 onClick={handleBack}
@@ -929,7 +954,7 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
-            )}
+            ) : null}
             <span className="text-xs font-semibold px-3 py-1.5 rounded-[6px] uppercase tracking-wider border border-gray-200 dark:border-slate-700 truncate">{task?.task_ref || 'TASK'}</span>
           </div>
           <div className="grid grid-flow-col auto-cols-max items-center gap-1 shrink-0">
@@ -954,8 +979,9 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
                 priority={task.priority || 'medium'}
                 status={task.status || 'planning'}
                 hideStatus={Boolean(task.workflow_phase_id)}
+                allowClosingOverride={isPhasePic}
                 onPriorityChange={canEdit && !readOnly ? handleTaskPriorityChange : undefined}
-                onStatusChange={canEdit && !readOnly ? handleTaskStatusChange : undefined}
+                onStatusChange={canEdit && !readOnly && (canOperateClosing || !isRestrictedClosingStatus(task.status)) ? handleTaskStatusChange : undefined}
                 canManage={canEdit && !readOnly}
                 onEdit={canEdit && !readOnly ? () => {
                   const q = taskQuantity || String(Number((task as any)?.custom_fields?.base_quantity) || Number((task as any)?.custom_fields?.quantity) || Number((task as any)?.quantity) || '');
@@ -981,7 +1007,13 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
             </div>
             {task.workflow_phase_id && (
               <div className="mt-4">
-                <WorkflowStatusPicker status={task.status} stage={task.workflow_status} disabled={!canEdit||readOnly} onChange={changePhaseTaskStatus}/>
+                <WorkflowStatusPicker
+                  status={task.status}
+                  stage={task.workflow_status}
+                  allowClosingOverride={isPhasePic}
+                  disabled={!canEdit || readOnly || (!canOperateClosing && (isRestrictedClosingStatus(task.status) || isRestrictedClosingStatus(task.workflow_status)))}
+                  onChange={changePhaseTaskStatus}
+                />
               </div>
             )}
           </section>

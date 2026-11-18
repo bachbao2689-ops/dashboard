@@ -48,15 +48,17 @@ export function CalendarWorkDetail({ item, items, onClose, onBack, onOpen }: { i
         <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />
         <header className="grid grid-cols-[minmax(0,1fr)_auto] shrink-0 items-center gap-3 border-b border-gray-200 px-6 py-4 dark:border-slate-700">
           <div className="grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={onBack ?? onClose}
-              className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-              title={lang === 'en' ? 'Back' : 'Quay lại'}
-              aria-label={lang === 'en' ? 'Back' : 'Quay lại'}
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                title={lang === 'en' ? 'Back' : 'Quay lại'}
+                aria-label={lang === 'en' ? 'Back' : 'Quay lại'}
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+            )}
             <span className={`inline-grid grid-flow-col auto-cols-max items-center gap-2 text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full border ${item.kind === 'campaign' || item.kind === 'campaign_subtask' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800' : item.kind === 'project' || item.kind === 'project_subtask' ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800' : 'bg-blue-50 text-primary border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'}`}>
               <Icon size={15} />
               <span>{calendarKindLabel[item.kind]}</span>

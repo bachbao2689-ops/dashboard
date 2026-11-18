@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Edit3, Settings, History } from 'lucide-react';
+import { ChevronDown, Edit3, Settings, History, Lock } from 'lucide-react';
 import { useTranslation } from '../../../i18n/translations';
 import { getStatusLabel, getStatusBadgeVisual } from '../../../utils/statusTheme';
 import { priorityClass } from './projectPresentation';
@@ -8,6 +8,7 @@ import { StylizedPinIcon } from '../../common/StylizedPinIcon';
 import { useSidebarPinStore } from '../../../store/sidebarPinStore';
 import { useAuthStore } from '../../../store/authStore';
 import { taskKey } from '../../../lib/taskTracking';
+import { canCloseOrCancelTask, isRestrictedClosingStatus } from '../../../lib/roleScope';
 
 export interface StatusOption {
   value: string;
@@ -29,6 +30,7 @@ interface EntityActionBadgesProps {
   entityName?: string | null;
   workspaceId?: string;
   hideStatus?: boolean;
+  allowClosingOverride?: boolean;
 }
 
 export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
@@ -45,6 +47,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
   entityName,
   workspaceId,
   hideStatus = false,
+  allowClosingOverride = false,
 }) => {
   const { lang, t } = useTranslation();
   const isEn = lang === 'en';
@@ -57,7 +60,9 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
 
-  const profileId = useAuthStore(s => s.profile?.id);
+  const profile = useAuthStore(s => s.profile);
+  const profileId = profile?.id;
+  const canOperateClosing = canCloseOrCancelTask(profile, { isPhasePic: allowClosingOverride });
   const syncOwner = useSidebarPinStore(s => s.syncOwner);
   const pinnedIds = useSidebarPinStore(s => s.pinnedIds);
   const pinnedEntities = useSidebarPinStore(s => s.pinnedEntities);
@@ -139,6 +144,11 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
 
   const currentStatusLabel = getStatusLabel(currentStatus, lang);
   const statusVisual = getStatusBadgeVisual(currentStatus);
+  const isStatusLockedForStaff = !canOperateClosing && isRestrictedClosingStatus(currentStatus);
+  const canChangeStatus = canManage && Boolean(onStatusChange) && !isStatusLockedForStaff;
+  const restrictedTooltip = isEn
+    ? 'Only Admin / Manager / Leader / Phase PIC can set Completed or Canceled'
+    : 'Chỉ Admin / Manager / Leader / PIC Phase mới được thao tác trạng thái này';
 
   return (
     <div
@@ -210,22 +220,25 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
         <div className="relative inline-block">
           <button
             type="button"
-            disabled={!canManage || !onStatusChange}
+            disabled={!canChangeStatus}
             onClick={() => {
+              if (!canChangeStatus) return;
               setPriorityOpen(false);
               setStatusOpen((v) => !v);
             }}
             className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-xs font-semibold border transition-all ${statusVisual.badgeClass} ${
-              canManage && onStatusChange
+              canChangeStatus
                 ? 'cursor-pointer hover:shadow-xs hover:border-black/10 dark:hover:border-white/10'
+                : isStatusLockedForStaff
+                ? 'cursor-not-allowed opacity-85'
                 : 'cursor-default'
             }`}
             aria-expanded={statusOpen}
             aria-haspopup="listbox"
-            title={isEn ? 'Change status' : 'Đổi trạng thái'}
+            title={isStatusLockedForStaff ? restrictedTooltip : (isEn ? 'Change status' : 'Đổi trạng thái')}
           >
             <span>{currentStatusLabel}</span>
-            {canManage && onStatusChange && (
+            {canChangeStatus && (
               <ChevronDown
                 size={12}
                 className={`transition-transform duration-200 ${statusOpen ? 'rotate-180' : ''}`}
@@ -247,24 +260,33 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
                   (opt.value === 'pending_approval' && (currentStatus === 'in_qa' || currentStatus === 'in_review' || currentStatus === 'review' || currentStatus === 'pending-approval' || currentStatus === 'chờ duyệt')) ||
                   (opt.value === 'on_hold' && (currentStatus === 'paused' || currentStatus === 'on-hold')) ||
                   (opt.value === 'completed' && (currentStatus === 'done' || currentStatus === 'complete'));
+                const isRestrictedOpt = !canOperateClosing && isRestrictedClosingStatus(opt.value);
                 return (
                   <button
                     key={opt.value}
                     type="button"
+                    disabled={isRestrictedOpt}
+                    title={isRestrictedOpt ? restrictedTooltip : undefined}
                     onClick={() => {
+                      if (isRestrictedOpt) return;
                       setStatusOpen(false);
                       if (!isSelected) {
                         onStatusChange?.(opt.value);
                       }
                     }}
-                    className={`w-full text-left px-3 py-1.5 text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-gray-100 dark:hover:bg-[#0f1e36] transition-colors ${
-                      isSelected
-                        ? 'bg-primary/10 text-primary dark:text-blue-300 dark:bg-blue-950/40 font-bold'
-                        : 'text-gray-700 dark:text-gray-200'
+                    className={`w-full text-left px-3 py-1.5 text-xs font-medium grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors ${
+                      isRestrictedOpt
+                        ? 'opacity-45 cursor-not-allowed text-gray-500 dark:text-slate-400'
+                        : `hover:bg-gray-100 dark:hover:bg-[#0f1e36] cursor-pointer ${
+                            isSelected
+                              ? 'bg-primary/10 text-primary dark:text-blue-300 dark:bg-blue-950/40 font-bold'
+                              : 'text-gray-700 dark:text-gray-200'
+                          }`
                     }`}
                   >
                     <span className={`w-2 h-2 rounded-full ${opt.dotClass}`} />
-                    <span>{opt.label}</span>
+                    <span className="truncate">{opt.label}</span>
+                    {isRestrictedOpt ? <Lock size={11} className="text-gray-400 justify-self-end" /> : <span className="w-3" />}
                   </button>
                 );
               })}

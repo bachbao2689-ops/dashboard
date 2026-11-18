@@ -47,7 +47,7 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
   isOpen,
   onToggle,
   onClose,
-  align = 'right',
+  align = 'left',
   compact = false,
 }) => {
   const { t } = useTranslation();
@@ -113,7 +113,7 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
       >
         {compact ? (
           isFiltered && (
-            <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-500 ring-1 ring-white dark:ring-slate-900 pointer-events-none" />
+            <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-500 dark:bg-[#4eb648] ring-1 ring-white dark:ring-slate-900 pointer-events-none" />
           )
         ) : (
           <>
@@ -125,7 +125,7 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
 
       {isOpen && (
         <FilterPopover onClose={onClose} anchorRef={containerRef} panelRef={panelRef} align={align}
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full mt-1.5 w-64 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] grid grid-rows-[auto_1fr] max-h-80`}
+          className={`w-64 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] grid grid-rows-[auto_1fr] max-h-80`}
           onClick={e => e.stopPropagation()}
         >
           <div className="px-1 pb-2">

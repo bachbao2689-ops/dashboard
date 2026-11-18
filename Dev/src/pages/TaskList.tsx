@@ -23,10 +23,11 @@ import { ProjectCampaignDetailPanel } from '../components/features/projects/Proj
 import { checkDateMatch } from '../components/features/projects/CampaignPanel';
 import type { FilterPerson } from '../components/common/filters';
 import { useAuthStore } from '../store/authStore';
-import { isGlobalManager, isAdmin, isDepartmentLeader } from '../lib/roleScope';
+import { isGlobalManager, isAdmin, isDepartmentLeader, canCloseOrCancelTask, isRestrictedClosingStatus } from '../lib/roleScope';
 import { useRememberedState } from '../hooks/useRememberedState';
 import { useTranslation } from '../i18n/translations';
 import { updateTrackedTask } from '../services/workspaceTasks';
+import { supabase } from '../services/supabase';
 import toast from 'react-hot-toast';
 
 export const TaskList: React.FC = () => {
@@ -208,7 +209,21 @@ export const TaskList: React.FC = () => {
     }
   }, [searchParams, tasks]);
 
-  const canBulkComplete=useTrackingAvailability();
+  const trackingAvailable = useTrackingAvailability();
+  const [picPhaseIds, setPicPhaseIds] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    if (!profileId || canCloseOrCancelTask(profile)) return;
+    let active = true;
+    void supabase
+      .from('workflow_phase_members')
+      .select('phase_id')
+      .eq('user_id', profileId)
+      .eq('role', 'pic')
+      .then(({ data }) => {
+        if (active) setPicPhaseIds(new Set((data || []).map((row: any) => String(row.phase_id))));
+      });
+    return () => { active = false; };
+  }, [profileId, profile]);
   const actions=useTaskListActions(tasks,profileId,refetch);
   const {deletingIds}=actions;
   const handleBulkComplete=async()=>{if(await actions.complete(visibleSelectedTasks))setSelectedTasks([]);};
@@ -259,11 +274,16 @@ export const TaskList: React.FC = () => {
   const handleSingleDelete=async()=>{if(!taskToDelete)return;const key=taskToDelete.id;setTaskToDelete(null);const removed=await actions.remove([key]);if(selectedTask&&removed.includes(String(selectedTask.id)))closeTaskAndClearParam();};
 
   const handleTaskStatusChange = async (task: any, nextStatus: string) => {
+    const isPhasePic = Boolean(task?.workflow_phase_id && picPhaseIds.has(String(task.workflow_phase_id)));
+    if (!canCloseOrCancelTask(profile, { isPhasePic }) && (isRestrictedClosingStatus(nextStatus) || isRestrictedClosingStatus(task?.status) || isRestrictedClosingStatus(task?.workflow_status))) {
+      toast.error(lang === 'en' ? 'Only Admin, Manager, Leader, or Phase PIC can change Completed or Canceled status.' : 'Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Completed / Canceled.');
+      return;
+    }
     try {
       await updateTrackedTask(task.id, {
         status: nextStatus,
         workflow_status: nextStatus === 'done' ? 'completed' : nextStatus === 'todo' ? 'not_started' : nextStatus,
-      });
+      }, undefined, { isPhasePic });
       toast.success(lang === 'en' ? 'Status updated' : 'Đã cập nhật trạng thái');
       await refetch();
     } catch (err: any) {
@@ -285,8 +305,9 @@ export const TaskList: React.FC = () => {
       const isMyParentTask = Boolean(profileId && (t as any).checklist_parent && (String((t as any).checklist_parent.assignee_id) === String(profileId) || String((t as any).checklist_parent.created_by) === String(profileId)));
 
       if (isStaff) {
-        // Staff thường: Chỉ thấy phạm vi công việc mình được giao / tạo / liên quan trực tiếp
-        if (!(isMyTask || isCreator || hasMySubtask || isMyParentTask)) return false;
+        const isInMyPicPhase = Boolean(t.workflow_phase_id && picPhaseIds.has(String(t.workflow_phase_id)));
+        // Staff thường: Chỉ thấy phạm vi công việc mình được giao / tạo / liên quan trực tiếp hoặc thuộc Phase mình làm PIC
+        if (!(isMyTask || isCreator || hasMySubtask || isMyParentTask || isInMyPicPhase)) return false;
       }
     }
 
@@ -383,6 +404,13 @@ export const TaskList: React.FC = () => {
   });
 
   const visibleSelectedTasks = visibleTaskSelection(selectedTasks,filteredTasks);
+  const canBulkComplete = trackingAvailable && (
+    canCloseOrCancelTask(profile) ||
+    (visibleSelectedTasks.length > 0 && visibleSelectedTasks.every(id => {
+      const row = filteredTasks.find(t => String(t.id) === String(id)) || tasks.find(t => String(t.id) === String(id));
+      return Boolean(row?.workflow_phase_id && picPhaseIds.has(String(row.workflow_phase_id)));
+    }))
+  );
   useEffect(() => {
     setSelectedTasks(current => visibleTaskSelection(current,filteredTasks));
   }, [filteredTasks]);
@@ -492,6 +520,7 @@ export const TaskList: React.FC = () => {
           }}
           deletingIds={deletingIds}
           onStatusChange={handleTaskStatusChange}
+          picPhaseIds={picPhaseIds}
         />
 
         <TaskListBulkActions

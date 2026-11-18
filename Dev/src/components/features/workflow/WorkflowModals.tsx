@@ -73,12 +73,53 @@ export function WorkflowModals({model}: {model: WorkflowModel}) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3"><label className="text-xs font-semibold">{isEn ? 'Start date' : 'Ngày bắt đầu'}<WorkflowDateField id="workflow-phase-start" value={phaseStart} onChange={setPhaseStart} minDate={parentCalendar.start} maxDate={phaseDue || parentCalendar.due}/></label><label className="text-xs font-semibold">{isEn ? 'Due date' : 'Ngày kết thúc'}<WorkflowDateField id="workflow-phase-due" value={phaseDue} onChange={setPhaseDue} minDate={phaseStart || parentCalendar.start} maxDate={parentCalendar.due}/></label></div>
-              <label className="block text-xs font-semibold">{isEn ? 'Phase PIC *' : 'PIC phase *'}<MultiSelect options={personOptions} value={phasePicIds} onChange={setPhasePicIds} placeholder={isEn ? 'Select phase PIC...' : 'Chọn PIC phase...'}/></label>
-              <label className="block text-xs font-semibold">{isEn ? 'Phase Sub-PIC' : 'Sub-PIC phase'}<MultiSelect options={personOptions.filter(p=>!phasePicIds.includes(p.value))} value={phaseSubIds} onChange={setPhaseSubIds} placeholder={isEn ? 'Select phase Sub-PIC...' : 'Chọn sub-PIC phase...'}/></label>
-              <label className="block text-xs font-semibold">{isEn ? 'Status' : 'Trạng thái'}<select className={field} value={phaseStatus} onChange={e=>setPhaseStatus(e.target.value)}>{[['todo', isEn ? 'Todo' : 'Chưa bắt đầu'],['in_progress', isEn ? 'In progress' : 'Đang triển khai'],['in_review', isEn ? 'In review' : 'Đang nghiệm thu'],['on_hold', isEn ? 'On hold' : 'Tạm dừng'],['completed', isEn ? 'Completed' : 'Hoàn thành'],['cancelled', isEn ? 'Canceled' : 'Đã hủy']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-              <div className="space-y-2"><label className="block text-xs font-semibold">{isEn ? 'Gate opportunity · PIC evaluation (optional)' : 'Cơ hội qua phase · PIC đánh giá (tùy chọn)'}<input type="number" min="0" max="100" className={field} value={phaseOpportunity} onChange={e=>setPhaseOpportunity(e.target.value)} placeholder={isEn ? 'Not evaluated' : 'Chưa đánh giá'}/></label><textarea className={field} value={phaseReason} onChange={e=>setPhaseReason(e.target.value)} placeholder={isEn ? 'Evaluation basis · required when entering %' : 'Cơ sở đánh giá · bắt buộc khi nhập %'}/></div>
-              <div className="sticky bottom-0 bg-white dark:bg-slate-900 grid grid-flow-col auto-cols-max items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-slate-800">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="workflow-phase-start" className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    {isEn ? 'Start date' : 'Ngày bắt đầu'}
+                  </label>
+                  <WorkflowDateField id="workflow-phase-start" value={phaseStart} onChange={setPhaseStart} minDate={parentCalendar.start} maxDate={phaseDue || parentCalendar.due}/>
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="workflow-phase-due" className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    {isEn ? 'Due date' : 'Ngày kết thúc'}
+                  </label>
+                  <WorkflowDateField id="workflow-phase-due" value={phaseDue} onChange={setPhaseDue} minDate={phaseStart || parentCalendar.start} maxDate={parentCalendar.due}/>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  {isEn ? 'Phase PIC *' : 'PIC phase *'}
+                </label>
+                <MultiSelect options={personOptions} value={phasePicIds} onChange={setPhasePicIds} placeholder={isEn ? 'Select phase PIC...' : 'Chọn PIC phase...'}/>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  {isEn ? 'Phase Sub-PIC' : 'Sub-PIC phase'}
+                </label>
+                <MultiSelect options={personOptions.filter(p=>!phasePicIds.includes(p.value))} value={phaseSubIds} onChange={setPhaseSubIds} placeholder={isEn ? 'Select phase Sub-PIC...' : 'Chọn sub-PIC phase...'}/>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  {isEn ? 'Status' : 'Trạng thái'}
+                </label>
+                <select className={field} value={phaseStatus} onChange={e=>setPhaseStatus(e.target.value)}>{[['todo', isEn ? 'Todo' : 'Chưa bắt đầu'],['in_progress', isEn ? 'In progress' : 'Đang triển khai'],['in_review', isEn ? 'In review' : 'Đang nghiệm thu'],['on_hold', isEn ? 'On hold' : 'Tạm dừng'],['completed', isEn ? 'Completed' : 'Hoàn thành'],['cancelled', isEn ? 'Canceled' : 'Đã hủy']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
+              </div>
+
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    {isEn ? 'Gate opportunity · PIC evaluation (optional)' : 'Cơ hội qua phase · PIC đánh giá (tùy chọn)'}
+                  </label>
+                  <input type="number" min="0" max="100" className={field} value={phaseOpportunity} onChange={e=>setPhaseOpportunity(e.target.value)} placeholder={isEn ? 'Not evaluated' : 'Chưa đánh giá'}/>
+                </div>
+                <textarea className={field} value={phaseReason} onChange={e=>setPhaseReason(e.target.value)} placeholder={isEn ? 'Evaluation basis · required when entering %' : 'Cơ sở đánh giá · bắt buộc khi nhập %'}/>
+              </div>
+
+              <div className="grid grid-flow-col auto-cols-max items-center justify-end gap-2 pt-3 border-t border-gray-200/70 dark:border-slate-700/70">
                 <button
                   type="button"
                   onClick={() => setShowAddPhaseModal(false)}

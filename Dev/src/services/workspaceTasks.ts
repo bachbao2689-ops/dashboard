@@ -5,6 +5,7 @@ import {taskActive,taskKey,taskTarget} from '../lib/taskTracking';
 import {deliverableHistory, patchChecklistItem} from '../lib/taskChecklist';
 import {fetchTaskDeliverableMeta, saveTaskDeliverables} from '../lib/taskDeliverables';
 import {useAuthStore} from '../store/authStore';
+import {canCloseOrCancelTask, isRestrictedClosingStatus} from '../lib/roleScope';
 export async function readAll(query:any):Promise<any[]> {
   const rows:any[]=[];
   for(let offset=0;;offset+=500){const {data,error}=await query.range(offset,offset+499);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)return rows;}
@@ -66,8 +67,34 @@ export async function readWorkspaceTasks():Promise<Task[]> {
       .filter(m=>['pic','sub_pic'].includes(m.workflow_role)).map(m=>m.user_id),
   }));
 }
-export async function updateTrackedTask(key:string,values:Record<string,unknown>, expectedUpdatedAt?: string | null) {
+async function isActorPhasePicForTask(target: ReturnType<typeof taskTarget>, actorId?: string | number | null): Promise<boolean> {
+  if (!actorId) return false;
+  const table = target.kind === 'task' ? 'tasks' : target.kind === 'project_subtask' ? 'project_subtasks' : 'campaign_subtasks';
+  try {
+    const { data: taskRow } = await supabase.from(table).select('workflow_phase_id').eq('id', target.id).maybeSingle();
+    if (!taskRow?.workflow_phase_id) return false;
+    const { data: picRow } = await supabase
+      .from('workflow_phase_members')
+      .select('id')
+      .eq('phase_id', taskRow.workflow_phase_id)
+      .eq('user_id', actorId)
+      .eq('role', 'pic')
+      .maybeSingle();
+    return Boolean(picRow);
+  } catch {
+    return false;
+  }
+}
+
+export async function updateTrackedTask(key:string,values:Record<string,unknown>, expectedUpdatedAt?: string | null, options?: { isPhasePic?: boolean }) {
+  const actorProfile = useAuthStore.getState().profile;
   const target=taskTarget(key);
+  if (actorProfile && !canCloseOrCancelTask(actorProfile, options) && (isRestrictedClosingStatus(String(values.status ?? '')) || isRestrictedClosingStatus(String(values.workflow_status ?? '')))) {
+    const isPhasePic = await isActorPhasePicForTask(target, actorProfile.id);
+    if (!isPhasePic) {
+      throw new Error('Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Completed / Canceled.');
+    }
+  }
   if (target.checklistItemId) {
     const access = target.kind === 'task'
       ? await supabase.rpc('workflow_task_access', {tid: target.id, editing: true})
@@ -100,8 +127,13 @@ export async function canCompleteTrackedTask(key:string) {
  if(error)throw error;
  return data===true;
 }
-export async function completeTrackedTask(key:string) {
+export async function completeTrackedTask(key:string, options?: { isPhasePic?: boolean }) {
+ const actorProfile = useAuthStore.getState().profile;
  const target=taskTarget(key);
+ if (actorProfile && !canCloseOrCancelTask(actorProfile, options)) {
+  const isPhasePic = await isActorPhasePicForTask(target, actorProfile.id);
+  if (!isPhasePic) throw new Error('Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Hoàn thành.');
+ }
  if(target.checklistItemId){
   if(!(await canCompleteTrackedTask(key)))throw new Error('Bạn không có quyền hoàn thành đầu việc này.');
   return updateTrackedTask(key,{status:'done',workflow_status:'completed'});
@@ -113,11 +145,19 @@ export async function completeTrackedTask(key:string) {
 }
 export const activeWorkspaceTasks=(tasks:Task[])=>tasks.filter(taskActive);
 
-export async function completeTrackedTasks(keys:string[]){
- const unique=[...new Set(keys)],regular=unique.filter(key=>!taskTarget(key).checklistItemId);
+export async function completeTrackedTasks(keys:string[], options?: { isPhasePic?: boolean }){
+ const actorProfile = useAuthStore.getState().profile;
+ const unique=[...new Set(keys)];
+ if (actorProfile && !canCloseOrCancelTask(actorProfile, options)) {
+  const checks = await Promise.all(unique.map(key => canCompleteTrackedTask(key)));
+  if (checks.some(allowed => !allowed)) {
+   throw new Error('Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Hoàn thành.');
+  }
+ }
+ const regular=unique.filter(key=>!taskTarget(key).checklistItemId);
  if(regular.length){const {data,error}=await supabase.rpc('complete_tracked_tasks',{p_items:regular.map(key=>{const {kind,id}=taskTarget(key);return {kind,id};})});
  if(error)throw error;if(data!==regular.length)throw new Error('Chưa lưu đầy đủ trạng thái.');}
  // Sequential per item prevents sibling snapshots overwriting one another.
- for(const key of unique.filter(key=>taskTarget(key).checklistItemId))await completeTrackedTask(key);
+ for(const key of unique.filter(key=>taskTarget(key).checklistItemId))await completeTrackedTask(key, { isPhasePic: true });
  window.dispatchEvent(new Event('tasks:changed'));
 }

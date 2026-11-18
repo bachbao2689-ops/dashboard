@@ -1,14 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bell,
   BookOpen,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
+  Info,
   Layers,
+  Lock,
   MonitorSmartphone,
   Navigation,
   Palette,
   RefreshCw,
+  ShieldCheck,
   SlidersHorizontal,
   Smartphone,
 } from 'lucide-react';
@@ -21,6 +26,7 @@ import {
 } from '../services/appUpdateService';
 import { displayDate } from '../lib/workflowHub';
 import { SidebarMechanismModal } from '../components/layouts/SidebarMechanismModal';
+import { FilterPopover } from '../components/common/filters/FilterPopover';
 
 export type SoftwareUpdateSectionIcon =
   | 'palette'
@@ -28,7 +34,8 @@ export type SoftwareUpdateSectionIcon =
   | 'layers'
   | 'bell'
   | 'smartphone'
-  | 'sliders';
+  | 'sliders'
+  | 'shield';
 
 export interface SoftwareUpdateSection {
   id: string;
@@ -37,6 +44,13 @@ export interface SoftwareUpdateSection {
   icon: SoftwareUpdateSectionIcon;
   tone: 'sky' | 'violet' | 'indigo' | 'emerald' | 'amber' | 'blue';
   summary: string;
+  visualType?:
+    | 'timeline-5'
+    | 'phase-dots'
+    | 'filter-no-phase'
+    | 'pic-rules'
+    | 'scoped-kpis'
+    | 'liquid-controls';
   highlights: readonly string[];
 }
 
@@ -220,6 +234,212 @@ export const SOFTWARE_UPDATE_NOTES_EN = SOFTWARE_UPDATE_SECTIONS_EN.map(
 
 export const SOFTWARE_UPDATE_NOTES = SOFTWARE_UPDATE_NOTES_VI;
 
+export interface SoftwareUpdateVersionEntry {
+  version: string;
+  releaseDate: string;
+  titleVi: string;
+  titleEn: string;
+  scopeVi: string;
+  scopeEn: string;
+  detailsSubtitleVi: string;
+  detailsSubtitleEn: string;
+  sectionsVi: readonly SoftwareUpdateSection[];
+  sectionsEn: readonly SoftwareUpdateSection[];
+}
+
+export const SOFTWARE_UPDATE_V103_SECTIONS_VI: readonly SoftwareUpdateSection[] = [
+  {
+    id: 'workflow-timeline-colors',
+    title: 'Thanh Timeline 5 màu',
+    tag: 'Workflow · Timeline',
+    icon: 'sliders',
+    tone: 'sky',
+    summary: 'Thanh tiến độ tự đổi 5 màu theo hạn chót và tiến độ từng Phase.',
+    visualType: 'timeline-5',
+    highlights: [
+      '5 màu thanh tiến độ tự động cập nhật theo hạn tổng thể và tiến độ từng Phase.',
+      'Ngày bắt đầu, hạn chót và số ngày còn lại hiển thị đồng nhất giữa màn hình tổng quan và trang chi tiết.',
+    ],
+  },
+  {
+    id: 'phase-dot-hover-badge',
+    title: 'Phase Dot & Nhãn Phase',
+    tag: 'Phase · UI',
+    icon: 'layers',
+    tone: 'violet',
+    summary: 'Chấm tròn nhỏ gọn theo đúng trạng thái từng Phase, rê chuột xem nhanh tên Phase.',
+    visualType: 'phase-dots',
+    highlights: [
+      '4 màu chấm tròn hiển thị đúng tình trạng thực tế của từng Phase và công việc bên trong.',
+      'Góc dưới phải mỗi thẻ luôn hiển thị tổng số Phase (ví dụ: 4 Phases) để dễ theo dõi ngay.',
+    ],
+  },
+  {
+    id: 'filter-boxes-no-phase',
+    title: '5 Box Filter & No Phase',
+    tag: 'Filter · No Phase',
+    icon: 'navigation',
+    tone: 'emerald',
+    summary: '5 ô lọc gọn gàng khớp màu thẻ và chỉ đếm "Chưa có Phase" khi đã bật tạo Phase.',
+    visualType: 'filter-no-phase',
+    highlights: [
+      '5 ô lọc gọn gàng, đổi tên "Đang chạy" thành "Đúng tiến độ" và lọc đúng theo màu thanh tiến độ.',
+      'Mục "Chưa có Phase" & "+ Tạo Phase" chỉ hiển thị Dự án/Chiến dịch chưa có Phase nhưng đã bật cho phép tạo Phase.',
+    ],
+  },
+  {
+    id: 'closing-status-pic-phase',
+    title: 'Phân quyền Hoàn thành & PIC Phase',
+    tag: 'Phân quyền · Phase',
+    icon: 'shield',
+    tone: 'amber',
+    summary: 'Chỉ người có thẩm quyền hoặc PIC Phase mới chốt được trạng thái Hoàn thành và Đã hủy.',
+    visualType: 'pic-rules',
+    highlights: [
+      'Chỉ Admin, Manager, Leader hoặc người được giao PIC Phase mới thao tác được trạng thái Hoàn thành / Đã hủy; Staff & Sub-PIC vẫn chuyển các trạng thái triển khai khác bình thường, giữ khóa an toàn ở các trạng thái đóng.',
+      'Nhân sự được giao PIC Phase có thể duyệt chuyển Phase trực tiếp qua chặng kế tiếp.',
+    ],
+  },
+  {
+    id: 'role-scoped-kpis-stepper',
+    title: '4 Ô KPI Theo Cấp Bậc & Lộ Trình',
+    tag: 'KPI · Lộ trình',
+    icon: 'layers',
+    tone: 'blue',
+    summary: '4 ô KPI tự động lọc theo phạm vi cấp bậc, làm gọn số lượng và căn thoáng thẻ Chặng.',
+    visualType: 'scoped-kpis',
+    highlights: [
+      '4 ô KPI (Quá hạn, Đến hạn hôm nay, Khối lượng còn lại, Chờ kiểm duyệt) tự động theo dõi đúng công việc thuộc phạm vi cấp bậc đang xem (Toàn dự án / Team / Phase làm PIC / Việc cá nhân) kèm giải thích phạm vi ở biểu tượng (i).',
+      'Đưa tóm tắt số lượng (Tổng · Xong · Còn) ra ngoài thẻ Khối lượng còn lại và chuyển "% việc · % quỹ tg" vào bảng chi tiết; căn giữa nhãn Chặng với hiệu ứng đẩy mượt khi rê chuột và tách mô tả mục tiêu Phase xuống chữ xám dưới tiêu đề.',
+    ],
+  },
+  {
+    id: 'dark-liquid-glass-consistent-ui',
+    title: 'Dark Liquid Glass & Thao Tác Đồng Bộ',
+    tag: 'Giao diện · Tiện ích',
+    icon: 'palette',
+    tone: 'indigo',
+    summary: 'Hiệu ứng kính mờ Dark Mode rõ nét, giữ viền sáng khi rê chuột và đồng bộ thao tác toàn Dashboard.',
+    visualType: 'liquid-controls',
+    highlights: [
+      'Áp dụng hiệu ứng kính mờ Liquid Glass cho thẻ, box, nút bấm ở Dark Mode nhưng vẫn giữ viền phát sáng rõ cho Dự án/Chiến dịch khi rê chuột; nút lọc đang bật hiển thị nền kính xanh lá nổi bật, không vạch dọc; menu bộ lọc mở gọn về bên phải.',
+      'Bỏ nút Quay lại thừa khi đã ở Bảng chi tiết Dự án / Chiến dịch cha trên toàn Dashboard; đưa biểu tượng (i) sang đầu cột Thời gian và xem nhanh ảnh đính kèm trong bình luận bằng khung hình đầy đủ khi rê chuột.',
+    ],
+  },
+] as const;
+
+export const SOFTWARE_UPDATE_V103_SECTIONS_EN: readonly SoftwareUpdateSection[] = [
+  {
+    id: 'workflow-timeline-colors',
+    title: '5-Color Timeline',
+    tag: 'Workflow · Timeline',
+    icon: 'sliders',
+    tone: 'sky',
+    summary: 'Timeline bar automatically updates across 5 colors based on deadlines and Phase progress.',
+    visualType: 'timeline-5',
+    highlights: [
+      '5 timeline colors automatically update based on overall deadlines and Phase progress.',
+      'Start dates, deadlines, and days remaining stay consistent between overview cards and the detail header.',
+    ],
+  },
+  {
+    id: 'phase-dot-hover-badge',
+    title: 'Phase Dots & Card Label',
+    tag: 'Phase · UI',
+    icon: 'layers',
+    tone: 'violet',
+    summary: 'Compact Phase dots reflect real Phase status, with clean hover previews and fixed Phase counts.',
+    visualType: 'phase-dots',
+    highlights: [
+      '4 dot colors accurately reflect the real status of each Phase and its tasks.',
+      "Each card's bottom-right corner always shows the Phase count (e.g., 4 Phases) at a glance.",
+    ],
+  },
+  {
+    id: 'filter-boxes-no-phase',
+    title: '5 Filter Boxes & No Phase',
+    tag: 'Filter · No Phase',
+    icon: 'navigation',
+    tone: 'emerald',
+    summary: 'Compact 5 filter boxes match card colors and only track "No Phase" when Phase creation is enabled.',
+    visualType: 'filter-no-phase',
+    highlights: [
+      'Compact 5 filter boxes, renamed "Open" to "On Schedule", matching each card\'s timeline color.',
+      '"No Phase" & "+ Create Phase" only include Projects/Campaigns with 0 Phases that have Phase creation enabled.',
+    ],
+  },
+  {
+    id: 'closing-status-pic-phase',
+    title: 'Closing Status & Phase PIC',
+    tag: 'Access · Phase',
+    icon: 'shield',
+    tone: 'amber',
+    summary: 'Only authorized leads or the assigned Phase PIC can close tasks as Completed or Canceled.',
+    visualType: 'pic-rules',
+    highlights: [
+      'Only Admin, Manager, Leader, or the assigned Phase PIC can operate Completed or Canceled statuses; Staff & Sub-PICs can still update active progress statuses normally while closing statuses stay safely locked.',
+      'Staff assigned as a Phase PIC can approve moving a Phase directly to the next stage.',
+    ],
+  },
+  {
+    id: 'role-scoped-kpis-stepper',
+    title: 'Role-Scoped KPIs & Stepper',
+    tag: 'KPIs · Roadmap',
+    icon: 'layers',
+    tone: 'blue',
+    summary: 'Four KPI cards automatically follow your role scope, pairing tidy task metrics with a cleaner Phase stepper.',
+    visualType: 'scoped-kpis',
+    highlights: [
+      'Four KPI cards (Overdue, Due Today, Remaining Scope, Pending Review) automatically track tasks matching your active scope (Full Project, Team, Phase PIC, or Personal Tasks) with clear scope explanations under the (i) icon.',
+      'Moves the task count summary (Total · Done · Left) onto the Remaining Scope card and "% scope · % time left" into its detail panel; centers Phase labels with smooth hover lift and places Phase objective notes in muted gray beneath the title.',
+    ],
+  },
+  {
+    id: 'dark-liquid-glass-consistent-ui',
+    title: 'Dark Liquid Glass & Consistent UI',
+    tag: 'Glass · Controls',
+    icon: 'palette',
+    tone: 'indigo',
+    summary: 'Crisp Dark Mode Liquid Glass surfaces, clear hover borders, and unified controls across the Dashboard.',
+    visualType: 'liquid-controls',
+    highlights: [
+      'Applies Liquid Glass frosting across Dark Mode cards, boxes, and buttons while preserving clear hover glow borders on Projects and Campaigns; active filter buttons show emerald-green frosted glass without vertical stripes, and filter menus open neatly to the right.',
+      'Removes the redundant Back button when already inside a parent Project or Campaign detail panel across the Dashboard, moves the (i) info icon to the start of the Timeline column, and shows full-frame previews when hovering comment images.',
+    ],
+  },
+] as const;
+
+export const SOFTWARE_UPDATE_VERSIONS: readonly SoftwareUpdateVersionEntry[] = [
+  {
+    version: 'Ver 1.03',
+    releaseDate: '18/11/2026',
+    titleVi: 'Workflow Management & Tracking',
+    titleEn: 'Workflow Management & Tracking',
+    scopeVi: 'Timeline 5 màu, Chấm Phase, 5 Ô lọc, Phân quyền PIC Phase, 4 Ô KPI & Dark Liquid Glass',
+    scopeEn: '5-Color Timeline, Phase Dots, 5 Filters, Phase PIC Rules, Role KPIs & Dark Liquid Glass',
+    detailsSubtitleVi:
+      'Tổng hợp các cải tiến Workflow Management & toàn Dashboard: thanh Timeline 5 màu, chấm tròn Phase, 5 ô lọc theo màu thẻ, quy tắc Chưa có Phase, phân quyền Hoàn thành & PIC Phase, 4 ô KPI theo cấp bậc, thẻ Chặng tinh gọn và giao diện Dark Liquid Glass đồng bộ.',
+    detailsSubtitleEn:
+      'Summary of Workflow Management & Dashboard updates: 5-color timelines, Phase dots, color-matched 5-box filters, No Phase tracking, Closing Status & Phase PIC rules, role-scoped KPIs, cleaner Phase cards, and Dark Liquid Glass refinements.',
+    sectionsVi: SOFTWARE_UPDATE_V103_SECTIONS_VI,
+    sectionsEn: SOFTWARE_UPDATE_V103_SECTIONS_EN,
+  },
+  {
+    version: 'Ver 1.02',
+    releaseDate: '16/11/2026',
+    titleVi: 'UX/UI Refresh',
+    titleEn: 'UX/UI Refresh',
+    scopeVi: 'Giao diện, Điều hướng, Dropdown, Hồ sơ, Mobile, Các tab',
+    scopeEn: 'UI, Navigation, Dropdown, Profile, Mobile, Tabs',
+    detailsSubtitleVi:
+      'Tổng hợp các cải tiến giao diện, điều hướng, bộ lọc và trải nghiệm đa thiết bị đã được cập nhật trong phiên bản này.',
+    detailsSubtitleEn:
+      'Summary of UI/UX improvements, navigation upgrades, and cross-tab refinements applied in this release.',
+    sectionsVi: SOFTWARE_UPDATE_SECTIONS_VI,
+    sectionsEn: SOFTWARE_UPDATE_SECTIONS_EN,
+  },
+] as const;
+
 export type UpdateStatusPhase = 'checking' | 'update_available' | 'up_to_date';
 
 const SECTION_TONE_CLASSES: Record<
@@ -272,7 +492,306 @@ const renderSectionIcon = (icon: SoftwareUpdateSectionIcon) => {
       return <Smartphone size={17} />;
     case 'sliders':
       return <SlidersHorizontal size={17} />;
+    case 'shield':
+      return <ShieldCheck size={17} />;
   }
+};
+
+const renderSectionVisual = (
+  visualType: SoftwareUpdateSection['visualType'],
+  isEn: boolean
+) => {
+  if (!visualType) return null;
+
+  if (visualType === 'timeline-5') {
+    const items = [
+      {
+        dot: 'bg-rose-500',
+        tone: isEn ? 'Red' : 'Đỏ',
+        desc: isEn ? 'Overdue (100%)' : 'Quá hạn (100%)',
+        pill: 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30',
+      },
+      {
+        dot: 'bg-amber-500',
+        tone: isEn ? 'Amber' : 'Cam',
+        desc: isEn
+          ? 'Passed Phase / Missing / ≥2 Stuck'
+          : 'Vượt Phase / Chưa tạo Phase / ≥2 Phase kẹt',
+        pill: 'bg-amber-500/12 text-amber-700 dark:text-[#fbbf24] border-amber-500/30',
+      },
+      {
+        dot: 'bg-emerald-500',
+        tone: isEn ? 'Green' : 'Xanh lá',
+        desc: isEn
+          ? 'Completed / 1 Phase > 2d ahead'
+          : 'Hoàn thành / 1 Phase vượt > 2 ngày',
+        pill: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+      },
+      {
+        dot: 'bg-sky-500',
+        tone: isEn ? 'Blue' : 'Xanh dương',
+        desc: isEn ? 'On Schedule (0–2d)' : 'Đúng tiến độ (0–2 ngày)',
+        pill: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/30',
+      },
+      {
+        dot: 'bg-slate-400',
+        tone: isEn ? 'Gray' : 'Xám',
+        desc: isEn ? 'No deadline (0%)' : 'Chưa có hạn (0%)',
+        pill: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-400/35',
+      },
+    ];
+
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2.5">
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-[10px] font-semibold text-gray-500 dark:text-slate-400"
+        >
+          <span>{isEn ? 'Start' : 'Bắt đầu'}</span>
+          <div className="relative h-2 rounded-full bg-slate-200/90 dark:bg-[#26354d] overflow-hidden">
+            <div className="absolute inset-y-0 left-0 w-[64%] rounded-full bg-gradient-to-r from-sky-500 to-blue-500" />
+          </div>
+          <span>{isEn ? 'Due' : 'Hạn'}</span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-1.5 text-[10.5px]">
+          {items.map((item) => (
+            <div
+              key={item.tone}
+              className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-w-0"
+            >
+              <span
+                className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold border ${item.pill}`}
+              >
+                <span aria-hidden="true" className={`w-2 h-2 rounded-full ${item.dot}`} />
+                <span>{item.tone}</span>
+              </span>
+              <span className="text-gray-700 dark:text-slate-200 font-medium truncate" title={item.desc}>
+                {item.desc}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'phase-dots') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2.5">
+        <div
+          aria-hidden="true"
+          className="relative h-2 rounded-full bg-slate-200/90 dark:bg-[#26354d] my-1"
+        >
+          <div className="absolute inset-y-0 left-0 w-[62%] rounded-full bg-gradient-to-r from-sky-500 to-blue-500" />
+          <span className="absolute top-1/2 -translate-y-1/2 left-[14%] -translate-x-1/2 w-2 h-2 rounded-full bg-emerald-500/80 dark:bg-emerald-400/80 shadow-xs ring-2 ring-emerald-500/20" />
+          <span className="absolute top-1/2 -translate-y-1/2 left-[40%] -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-rose-400/60 ring-offset-1 ring-offset-white dark:ring-offset-slate-900 shadow-xs" />
+          <span className="absolute top-1/2 -translate-y-1/2 left-[64%] -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-sky-500 ring-2 ring-sky-400/60 ring-offset-1 ring-offset-white dark:ring-offset-slate-900" />
+          <span className="absolute top-1/2 -translate-y-1/2 left-[88%] -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5 text-[10px] font-semibold">
+          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
+            <span>{isEn ? 'Not started' : 'Chưa làm'}</span>
+          </span>
+          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+            <span aria-hidden="true" className="w-2 h-2 rounded-full bg-emerald-500/80 dark:bg-emerald-400/80 ring-2 ring-emerald-500/20" />
+            <span>{isEn ? 'Done' : 'Hoàn thành'}</span>
+          </span>
+          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 text-sky-700 dark:text-sky-300">
+            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-sky-500 ring-2 ring-sky-400/35" />
+            <span>{isEn ? 'Active' : 'Đang làm'}</span>
+          </span>
+          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 text-rose-700 dark:text-rose-300">
+            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-rose-400/35" />
+            <span>{isEn ? 'Overdue' : 'Quá hạn'}</span>
+          </span>
+        </div>
+
+        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/60 grid grid-cols-1 gap-1.5 text-[10px]">
+          <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
+            <span className="text-gray-500 dark:text-slate-400 font-medium">
+              {isEn ? 'Hover:' : 'Rê chuột:'}
+            </span>
+            <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-extrabold uppercase tracking-tight border bg-sky-500/15 text-sky-700 border-sky-500/30 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-400/40">
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+              <span>PHASE 2</span>
+            </span>
+            <span className="font-bold text-gray-800 dark:text-slate-100 truncate">
+              {isEn ? 'Design' : 'Thiết kế'}
+            </span>
+          </div>
+          <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
+            <span className="text-gray-500 dark:text-slate-400 font-medium">
+              {isEn ? 'Card badge:' : 'Góc thẻ:'}
+            </span>
+            <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold leading-none border bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30">
+              4 Phases
+            </span>
+            <span className="text-gray-400 dark:text-slate-500 line-through">
+              {isEn ? 'On Track' : 'Đúng hạn'}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'filter-no-phase') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2.5">
+        <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+          {[
+            { dot: 'bg-sky-500', label: isEn ? 'On Schedule' : 'Đúng tiến độ', cls: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25' },
+            { dot: 'bg-amber-500', label: isEn ? 'Due Soon' : 'Sắp hạn', cls: 'bg-amber-500/10 text-amber-700 dark:text-[#fbbf24] border-amber-500/25' },
+            { dot: 'bg-rose-500', label: isEn ? 'Overdue' : 'Trễ', cls: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25' },
+            { dot: 'bg-slate-400', label: isEn ? 'No Phase' : 'Chưa có Phase', cls: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-400/30' },
+            { dot: 'bg-emerald-500', label: isEn ? 'Completed' : 'Xong', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25' },
+          ].map((box) => (
+            <span
+              key={box.label}
+              className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-1 rounded-[6px] border ${box.cls}`}
+            >
+              <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${box.dot}`} />
+              <span className="truncate">{box.label}</span>
+            </span>
+          ))}
+        </div>
+
+        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/60 grid gap-1.5 text-[10.5px]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <span className="text-gray-700 dark:text-slate-200 font-medium truncate">
+              {isEn ? '0 Phases + Creation ON' : '0 Phase + Bật Tạo Phase'}
+            </span>
+            <span className="px-2 py-0.5 rounded-[5px] text-[10px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+              {isEn ? '✓ Shown in No Phase' : '✓ Hiện ở Chưa có Phase'}
+            </span>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <span className="text-gray-600 dark:text-slate-300 font-medium truncate">
+              {isEn ? '0 Phases + Creation OFF' : '0 Phase + Tắt Tạo Phase'}
+            </span>
+            <span className="px-2 py-0.5 rounded-[5px] text-[10px] font-bold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-400/30 whitespace-nowrap">
+              {isEn ? '✕ Excluded' : '✕ Không tính vào No Phase'}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'pic-rules') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[10.5px]">
+          <span className="text-gray-800 dark:text-slate-100 font-semibold truncate">
+            Admin · Manager · Leader · PIC Phase
+          </span>
+          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1 px-2 py-0.5 rounded-[5px] text-[10px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+            <CheckCircle2 size={11} aria-hidden="true" />
+            <span>{isEn ? 'Close · Approve' : 'Hoàn thành · Duyệt'}</span>
+          </span>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[10.5px]">
+          <span className="text-gray-600 dark:text-slate-300 font-medium truncate">
+            {isEn ? 'Staff · Sub-PIC' : 'Nhân viên · Sub-PIC'}
+          </span>
+          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1 px-2 py-0.5 rounded-[5px] text-[10px] font-bold bg-amber-500/12 text-amber-700 dark:text-[#fbbf24] border border-amber-500/30 whitespace-nowrap">
+            <Lock size={11} aria-hidden="true" />
+            <span>{isEn ? 'Closing Locked' : 'Khóa Hoàn thành / Hủy'}</span>
+          </span>
+        </div>
+        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/60 grid grid-cols-2 gap-1.5 text-[10px] font-semibold">
+          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-1 rounded-[6px] border bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25">
+            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+            <span className="truncate">{isEn ? 'In Progress · Open' : 'Đang làm · Mở'}</span>
+          </span>
+          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-1 rounded-[6px] border bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-400/30 opacity-80">
+            <Lock size={10} aria-hidden="true" />
+            <span className="truncate">{isEn ? 'Completed / Canceled' : 'Hoàn thành / Đã hủy'}</span>
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'scoped-kpis') {
+    const kpiBadges = [
+      { dot: 'bg-rose-500', label: isEn ? 'Overdue' : 'Quá hạn', cls: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25' },
+      { dot: 'bg-amber-500', label: isEn ? 'Due Today' : 'Đến hạn hôm nay', cls: 'bg-amber-500/10 text-amber-700 dark:text-[#fbbf24] border-amber-500/25' },
+      { dot: 'bg-violet-500', label: isEn ? 'Remaining Scope' : 'Khối lượng còn lại', cls: 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/25' },
+      { dot: 'bg-sky-500', label: isEn ? 'Pending Review' : 'Chờ kiểm duyệt', cls: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25' },
+    ];
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2.5">
+        <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+          {kpiBadges.map((item) => (
+            <span
+              key={item.label}
+              className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-1 rounded-[6px] border ${item.cls}`}
+            >
+              <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${item.dot}`} />
+              <span className="truncate">{item.label}</span>
+            </span>
+          ))}
+        </div>
+        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/60 grid gap-1.5 text-[10px]">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 text-gray-600 dark:text-slate-300 font-medium">
+            <Info size={11} className="text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <span className="truncate">
+              {isEn ? 'All · Team · Phase PIC · Own · Total · Done · Left' : 'Toàn dự án · Team · PIC · Cá nhân · Tổng · Xong · Còn'}
+            </span>
+          </div>
+          <div className="rounded-[7px] px-2.5 py-1.5 bg-slate-100/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 grid justify-items-center text-center gap-0.5">
+            <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-violet-500/12 text-violet-700 dark:text-violet-300">
+              {isEn ? 'Phase 2' : 'Chặng 2'}
+            </span>
+            <span className="text-[10.5px] font-bold text-gray-800 dark:text-slate-100">
+              {isEn ? 'Design & Production' : 'Thiết kế & Sản xuất'}
+            </span>
+            <span className="text-[9.5px] text-gray-500 dark:text-slate-400 truncate max-w-full">
+              {isEn ? 'Objective notes beneath the title' : 'Mô tả mục tiêu Phase chữ xám dưới tiêu đề'}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+      <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+        <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-1 rounded-[6px] border bg-slate-900/90 text-slate-100 border-sky-400/50 dark:bg-slate-800/90">
+          <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+          <span className="truncate">{isEn ? 'Dark Glass · Glow' : 'Kính Dark · Viền sáng'}</span>
+        </span>
+        <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-1 rounded-[6px] border bg-[#002e6d]/12 text-[#002e6d] border-[#002e6d]/35 dark:bg-[#4eb648]/20 dark:text-[#85df7d] dark:border-[#4eb648]/45">
+          <Check size={10} aria-hidden="true" />
+          <span className="truncate">{isEn ? 'Active Filter · Emerald' : 'Nút lọc · Xanh lá'}</span>
+        </span>
+      </div>
+      <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/60 grid gap-1.5 text-[10.5px]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1 text-gray-700 dark:text-slate-200 font-medium truncate">
+            <Info size={11} className="text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <span>{isEn ? 'Start of Timeline col' : 'Đầu cột Thời gian'}</span>
+          </span>
+          <span className="px-2 py-0.5 rounded-[5px] text-[10px] font-bold bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/30 whitespace-nowrap">
+            {isEn ? 'Menu opens right' : 'Menu mở bên phải'}
+          </span>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+          <span className="text-gray-600 dark:text-slate-300 font-medium truncate">
+            {isEn ? 'Comment image hover' : 'Ảnh bình luận khi rê chuột'}
+          </span>
+          <span className="px-2 py-0.5 rounded-[5px] text-[10px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+            {isEn ? 'Full-frame preview' : 'Khung hình đầy đủ'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export const SoftwareUpdate: React.FC = () => {
@@ -285,6 +804,42 @@ export const SoftwareUpdate: React.FC = () => {
   const [statusPhase, setStatusPhase] = useState<UpdateStatusPhase>('checking');
   const [showMechanismInline, setShowMechanismInline] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [selectedVersion, setSelectedVersion] = useState<string>(SOFTWARE_RELEASE_LABEL);
+  const [versionDropdownOpen, setVersionDropdownOpen] = useState(false);
+  const versionAnchorRef = useRef<HTMLDivElement>(null);
+  const versionPanelRef = useRef<HTMLDivElement>(null);
+  const mechanismSectionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showMechanismInline) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const target = mechanismSectionRef.current;
+      if (!target) return;
+      const prefersReducedMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [showMechanismInline]);
+
+  useEffect(() => {
+    if (!versionDropdownOpen) return;
+    const handleDocumentClick = (e: MouseEvent) => {
+      if (
+        versionAnchorRef.current &&
+        !versionAnchorRef.current.contains(e.target as Node) &&
+        !versionPanelRef.current?.contains(e.target as Node)
+      ) {
+        setVersionDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleDocumentClick);
+    return () => document.removeEventListener('mousedown', handleDocumentClick);
+  }, [versionDropdownOpen]);
 
   const runUpdateCheck = useCallback(async (cancelledRef?: { current: boolean }) => {
     setStatusPhase('checking');
@@ -347,8 +902,14 @@ export const SoftwareUpdate: React.FC = () => {
   };
 
   const hasAvailableUpdate = statusPhase === 'update_available' || Boolean(updateInfo);
-  const sections = isEn ? SOFTWARE_UPDATE_SECTIONS_EN : SOFTWARE_UPDATE_SECTIONS_VI;
-  const buildDateLabel = displayDate(updateInfo?.builtAt || appUpdateService.getBuildTime(), '16/11/2026');
+  const activeVersion =
+    SOFTWARE_UPDATE_VERSIONS.find((item) => item.version === selectedVersion) ??
+    SOFTWARE_UPDATE_VERSIONS[0];
+  const sections = isEn ? activeVersion.sectionsEn : activeVersion.sectionsVi;
+  const isLatestRelease = activeVersion.version === SOFTWARE_RELEASE_LABEL;
+  const buildDateLabel = isLatestRelease
+    ? displayDate(updateInfo?.builtAt || appUpdateService.getBuildTime(), activeVersion.releaseDate)
+    : activeVersion.releaseDate;
 
   const statusHeadline =
     statusPhase === 'checking'
@@ -387,9 +948,77 @@ export const SoftwareUpdate: React.FC = () => {
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">
               Software Update
             </h1>
-            <span className="inline-grid place-items-center px-2.5 py-0.5 rounded-[6px] bg-[#002e6d] dark:bg-sky-600 text-white text-[11px] font-extrabold tracking-wide leading-tight shadow-2xs">
-              {SOFTWARE_RELEASE_LABEL}
-            </span>
+            <div ref={versionAnchorRef} className="relative inline-grid">
+              <button
+                type="button"
+                aria-expanded={versionDropdownOpen}
+                aria-haspopup="listbox"
+                aria-label={isEn ? 'Select release version' : 'Chọn phiên bản phát hành'}
+                onClick={() => setVersionDropdownOpen((prev) => !prev)}
+                className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-1 rounded-[7px] bg-[#002e6d] hover:bg-[#003b8c] dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-[11px] font-extrabold tracking-wide leading-tight shadow-2xs cursor-pointer transition-colors"
+              >
+                <span>{activeVersion.version}</span>
+                <ChevronDown
+                  size={12}
+                  aria-hidden="true"
+                  className={`transition-transform duration-150 ${versionDropdownOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {versionDropdownOpen && (
+                <FilterPopover
+                  anchorRef={versionAnchorRef}
+                  panelRef={versionPanelRef}
+                  align="left"
+                  onClose={() => setVersionDropdownOpen(false)}
+                  role="listbox"
+                  aria-label={isEn ? 'Release version history' : 'Lịch sử phiên bản'}
+                  className="dropdown-liquid-glass w-72 sm:w-80 p-1.5 rounded-[12px] grid grid-cols-1 gap-1 animate-in fade-in zoom-in-95 duration-150"
+                >
+                  {SOFTWARE_UPDATE_VERSIONS.map((item) => {
+                    const isSelected = item.version === activeVersion.version;
+                    return (
+                      <button
+                        key={item.version}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => {
+                          setSelectedVersion(item.version);
+                          setVersionDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-2.5 py-2 rounded-[8px] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-sky-500/12 text-[#002e6d] dark:bg-sky-500/20 dark:text-sky-200 border border-sky-300/60 dark:border-sky-500/40'
+                            : 'text-gray-800 dark:text-slate-200 border border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/70'
+                        }`}
+                      >
+                        <div className="grid gap-0.5 min-w-0">
+                          <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
+                            <span className="text-xs font-extrabold tracking-wide">
+                              {item.version}
+                            </span>
+                            <span className="text-[10.5px] font-medium text-gray-500 dark:text-slate-400 tabular-nums">
+                              {item.releaseDate}
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-medium text-gray-600 dark:text-slate-300 truncate">
+                            {isEn ? item.titleEn : item.titleVi}
+                          </span>
+                        </div>
+                        {isSelected && (
+                          <Check
+                            size={14}
+                            aria-hidden="true"
+                            className="text-[#002e6d] dark:text-sky-300 shrink-0"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </FilterPopover>
+              )}
+            </div>
           </div>
 
           {hasAvailableUpdate && statusPhase !== 'checking' && (
@@ -467,10 +1096,10 @@ export const SoftwareUpdate: React.FC = () => {
             </span>
           </div>
           <p className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white leading-tight break-words">
-            {SOFTWARE_RELEASE_LABEL}
+            {activeVersion.version}
           </p>
           <p className="text-xs font-medium text-gray-600 dark:text-slate-300 leading-tight break-words lg:truncate">
-            UX/UI Refresh · {buildDateLabel}
+            {isEn ? activeVersion.titleEn : activeVersion.titleVi} · {buildDateLabel}
           </p>
         </div>
 
@@ -487,9 +1116,7 @@ export const SoftwareUpdate: React.FC = () => {
             {isEn ? `${sections.length} feature groups` : `${sections.length} nhóm tính năng`}
           </p>
           <p className="text-xs font-medium text-gray-600 dark:text-slate-300 leading-tight break-words lg:truncate">
-            {isEn
-              ? 'UI, Navigation, Dropdown, Profile, Mobile, Tabs'
-              : 'Giao diện, Điều hướng, Dropdown, Hồ sơ, Mobile, Các tab'}
+            {isEn ? activeVersion.scopeEn : activeVersion.scopeVi}
           </p>
         </div>
 
@@ -551,25 +1178,23 @@ export const SoftwareUpdate: React.FC = () => {
               {isEn ? 'Update Details' : 'Chi tiết bản cập nhật'}
             </h2>
             <p className="text-xs sm:text-[13px] text-gray-600 dark:text-slate-300 leading-relaxed">
-              {isEn
-                ? 'Summary of UI/UX improvements, navigation upgrades, and cross-tab refinements applied in this release.'
-                : 'Tổng hợp các cải tiến giao diện, điều hướng, bộ lọc và trải nghiệm đa thiết bị đã được cập nhật trong phiên bản này.'}
+              {isEn ? activeVersion.detailsSubtitleEn : activeVersion.detailsSubtitleVi}
             </p>
           </div>
           <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-[11px] font-semibold bg-slate-100/90 dark:bg-slate-800/80 text-gray-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 shrink-0">
-            <span>{SOFTWARE_RELEASE_LABEL}</span>
+            <span>{activeVersion.version}</span>
             <span aria-hidden="true" className="text-gray-400 dark:text-slate-500">·</span>
             <span>{buildDateLabel}</span>
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className={`grid grid-cols-1 gap-4 ${sections.some((s) => Boolean(s.visualType)) ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2'}`}>
           {sections.map((section) => {
             const tone = SECTION_TONE_CLASSES[section.tone];
             return (
               <article
                 key={section.id}
-                className="rounded-[12px] p-4 sm:p-5 bg-slate-50/75 dark:bg-[#071325]/65 border border-slate-200/80 dark:border-slate-700/70 grid grid-rows-[auto_auto_1fr] gap-3 min-w-0"
+                className="rounded-[12px] p-4 sm:p-5 bg-slate-50/75 dark:bg-[#071325]/65 border border-slate-200/80 dark:border-slate-700/70 grid content-start gap-3 min-w-0"
               >
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 min-w-0">
                   <span
@@ -591,6 +1216,8 @@ export const SoftwareUpdate: React.FC = () => {
                 <p className="text-xs sm:text-[13px] font-semibold text-gray-800 dark:text-slate-100 leading-relaxed">
                   {section.summary}
                 </p>
+
+                {renderSectionVisual(section.visualType, isEn)}
 
                 <ul className="grid grid-cols-1 gap-2 pl-0 list-none text-xs sm:text-[13px] text-gray-600 dark:text-slate-300 leading-relaxed content-start">
                   {section.highlights.map((item) => (
@@ -614,12 +1241,14 @@ export const SoftwareUpdate: React.FC = () => {
       </section>
 
       {/* Inline Mechanism Guide inside Software Update tab (no fullscreen popup) */}
-      <SidebarMechanismModal
-        open={showMechanismInline}
-        inline
-        onClose={() => setShowMechanismInline(false)}
-        lang={lang}
-      />
+      <div ref={mechanismSectionRef} className="scroll-mt-4">
+        <SidebarMechanismModal
+          open={showMechanismInline}
+          inline
+          onClose={() => setShowMechanismInline(false)}
+          lang={lang}
+        />
+      </div>
     </div>
   );
 };

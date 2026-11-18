@@ -95,15 +95,15 @@ export const TaskListToolbar: React.FC<TaskListToolbarProps> = ({
   ];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)] items-start lg:items-center justify-between gap-3 mb-4 w-full">
-      <div className="grid grid-flow-col auto-cols-max items-center gap-2.5">
+    <div className="grid grid-cols-1 2xl:grid-cols-[auto_minmax(0,1fr)] items-start 2xl:items-center justify-between gap-3 mb-4 w-full">
+      <div className="grid grid-flow-col auto-cols-max items-center gap-2.5 min-w-0">
         <ListTodo className="w-6 h-6 text-[#002e6d] dark:text-sky-400" />
-        <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none whitespace-nowrap">
           {t('tasks.title')}
         </h1>
       </div>
 
-      <div className="inline-grid grid-flow-col auto-cols-max items-center justify-start lg:justify-end lg:justify-self-end gap-2 max-w-full min-w-0">
+      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center justify-start 2xl:justify-end 2xl:justify-self-end gap-2 max-w-full min-w-0">
         <SlidingToolbarGroup
           className="mobile-actions-row inline-grid grid-flow-col auto-cols-max items-center justify-start gap-2 overflow-x-auto max-w-full min-w-0 no-scrollbar"
           showHoverPill={true}

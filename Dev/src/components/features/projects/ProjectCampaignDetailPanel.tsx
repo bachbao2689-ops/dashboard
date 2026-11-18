@@ -27,7 +27,7 @@ import {useMobileReadOnly} from '../../../hooks/useMobileReadOnly';
 import {saveTaskDeliverables} from '../../../lib/taskDeliverables';
 import {useTaskDetailVisibility} from '../../../hooks/useTaskDetailVisibility';
 import {useSmartDrawerOutsideClose} from '../../../hooks/useSmartDrawerOutsideClose';
-import {isAdmin, isGlobalManager, isDepartmentLeader} from '../../../lib/roleScope';
+import {isAdmin, isGlobalManager, isDepartmentLeader, canCloseOrCancelTask} from '../../../lib/roleScope';
 import {workAssignmentPeople} from '../../../lib/workAccessScope';
 
 const dateValue = (d?: string | null) => d ? d.split('-').reverse().join('/') : '---';
@@ -59,12 +59,12 @@ export function ProjectCampaignDetailPanel(props:PanelProps) {
 }
 function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpenSubtask,onOpenTask,onUpdated}:PanelProps) {
   const { t, lang } = useTranslation();
-  const handleBack = onBack ?? onClose;
-  const resolvedBackLabel = backLabel || (lang === 'en' ? 'Back' : 'Quay lại');
   useReadEntityNotifications(kind,item.id);
   const navigate = useNavigate();
   const details = useProjectCampaignDetails(kind, item.id);
   const { profile, subtasks, comments, people, busy } = details;
+  const authProfile = useAuthStore(s => s.profile) || profile;
+  const canOperateClosing = canCloseOrCancelTask(authProfile);
   const readOnly=useMobileReadOnly();
   const canManage=details.canManage&&!readOnly;
   const canAddSubtask=details.canAddSubtask&&!readOnly;
@@ -208,8 +208,13 @@ function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpen
   };
 
   const toggleSubtask = async (sub: any) => {
-    const canToggle = canManage || Number(sub.assignee_id) === Number(profile?.id);
-    if (!canToggle) return;
+    const canToggle = canOperateClosing && (canManage || Number(sub.assignee_id) === Number(authProfile?.id));
+    if (!canToggle) {
+      if (!canOperateClosing) {
+        toast.error(lang === 'en' ? 'Only Admin / Manager / Leader can complete tasks.' : 'Chỉ Admin / Manager / Leader mới được thao tác trạng thái Hoàn thành.');
+      }
+      return;
+    }
     const nextStatus = isTaskDone(sub.status) ? 'in_progress' : 'completed';
     if (await details.mutate(() => supabase.from(`${kind}_subtasks`).update({status: nextStatus}).eq('id', sub.id).select('id').single(), nextStatus === 'completed' ? (lang === 'en' ? 'Subtask completed' : 'Đã hoàn thành subtask') : (lang === 'en' ? 'Subtask reopened' : 'Đã mở lại subtask'))) {
       onUpdated?.();
@@ -246,16 +251,18 @@ function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpen
         className={`dashboard-detail-drawer opacity-100 bg-white dark:bg-[#0a192f] shrink-0 w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--panel-width)] xl:max-w-[min(var(--panel-width),50vw)] ${shadowClass} ${kind === 'project' ? 'border border-violet-500/20' : 'border border-amber-500/20'} z-[70] drawer-slide-in ${!resizing ? 'transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
       >
       <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white shrink-0"
-          title={resolvedBackLabel}
-          aria-label={resolvedBackLabel}
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
+      <div className={`grid ${onBack ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'} items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0`}>
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white shrink-0"
+            title={backLabel || (lang === 'en' ? 'Back' : 'Quay lại')}
+            aria-label={backLabel || (lang === 'en' ? 'Back' : 'Quay lại')}
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        )}
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0 self-center">
           <h3 className="font-bold text-xl text-gray-900 dark:text-white break-words leading-snug">{data.name}</h3>
           <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${kind==='project' ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800' : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'} border capitalize whitespace-nowrap shrink-0 self-center`}>{kind === 'project' ? t('projects.projects') : t('projects.campaigns')}</span>
@@ -395,7 +402,8 @@ function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpen
                 {visibleSubtasks.length === 0 ? (
                   <p className="text-xs text-gray-400 dark:text-gray-500 py-2 italic">{t('common.noData')}</p>
                 ) : visibleSubtasks.map(sub => {
-                  const canToggle = canManage || Number(sub.assignee_id) === Number(profile?.id);
+                  const canToggleSubtaskOwner = canManage || Number(sub.assignee_id) === Number(authProfile?.id);
+                  const canToggle = canOperateClosing && canToggleSubtaskOwner;
                   return (
                     <div
                       key={sub.id}
@@ -418,13 +426,18 @@ function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpen
                         className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity grid grid-flow-col auto-cols-max items-center gap-1 z-10"
                         onClick={event => event.stopPropagation()}
                       >
-                        {canToggle && (
+                        {canToggleSubtaskOwner && (
                           <button
                             type="button"
-                            onClick={(e) => { e.stopPropagation(); void toggleSubtask(sub); }}
-                            title={isTaskDone(sub.status) ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark done' : 'Hoàn thành nhanh')}
-                            aria-label={isTaskDone(sub.status) ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark done' : 'Hoàn thành nhanh')}
-                            className="p-1 rounded-lg text-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                            disabled={!canToggle || busy}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!canToggle) return;
+                              void toggleSubtask(sub);
+                            }}
+                            title={!canOperateClosing ? (lang === 'en' ? 'Only Admin / Manager / Leader can complete tasks' : 'Chỉ Admin / Manager / Leader mới được thao tác Hoàn thành') : isTaskDone(sub.status) ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark done' : 'Hoàn thành nhanh')}
+                            aria-label={!canOperateClosing ? (lang === 'en' ? 'Only Admin / Manager / Leader can complete tasks' : 'Chỉ Admin / Manager / Leader mới được thao tác Hoàn thành') : isTaskDone(sub.status) ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark done' : 'Hoàn thành nhanh')}
+                            className="p-1 rounded-lg text-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <Check size={13} strokeWidth={2.5} />
                           </button>

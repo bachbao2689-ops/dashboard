@@ -260,6 +260,22 @@ html:not(.dark) .filter-dropdown-trigger:not(:disabled):not(.has-sliding-pill .f
   color: #002e6d !important;
 }
 
+/* Dark Mode Picked/Active Filter Dropdown Triggers: Emerald Green Liquid Glass (matching Sidebar active pill without left bar) */
+.dark .filter-dropdown-trigger:not(:disabled):is([aria-expanded="true"], [data-filtered="true"]) {
+  background: linear-gradient(105deg, rgba(78, 182, 72, 0.24), rgba(78, 182, 72, 0.10)) !important;
+  border: 1px solid rgba(78, 182, 72, 0.48) !important;
+  color: #85df7d !important;
+  box-shadow: inset 0 1px 0 rgba(173, 241, 166, 0.16), 0 3px 12px rgba(0, 0, 0, 0.28) !important;
+  font-weight: 600 !important;
+}
+.dark .filter-dropdown-trigger:not(:disabled):is([aria-expanded="true"], [data-filtered="true"]) svg {
+  color: #85df7d !important;
+}
+.dark .filter-dropdown-trigger:not(:disabled):is([aria-expanded="true"], [data-filtered="true"])::before {
+  content: none !important;
+  display: none !important;
+}
+
 /* ========================================================
    Light Mode — Frosted Ice-Blue Glass Hover Standard
    (Visual: rgba(239, 246, 255, 0.72), hairline border/inset, #002e6d text & icon)

@@ -3,6 +3,7 @@ import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
 import {FolderKanban, Megaphone, ChevronDown, ChevronUp, Search, User, Clock, ArrowLeft, X, Info} from 'lucide-react';
 import {Avatar} from '../../common/Avatar';
 import {FilterPopover} from '../../common/filters/FilterPopover';
+import {getEntityScheduleMeta} from '../../../lib/workflowHub';
 
 export function WorkflowScopeHeader({
   model,
@@ -13,7 +14,7 @@ export function WorkflowScopeHeader({
   showKpis?: boolean;
   onToggleKpis?: () => void;
 }) {
-  const {isEn, entityFilter, isTitleDropdownOpen, setIsTitleDropdownOpen, searchEntityQuery, setSearchEntityQuery, currentEntity, selectedEntityId, isCampaign, filteredEntities, handleFilterChange, handleSelectEntity, handleBackToHub, entities, daysRemaining, entityTimeline, subTeamMembers, leadInfo} = model;
+  const {isEn, entityFilter, isTitleDropdownOpen, setIsTitleDropdownOpen, searchEntityQuery, setSearchEntityQuery, currentEntity, selectedEntityId, isCampaign, filteredEntities, handleFilterChange, handleSelectEntity, handleBackToHub, entities, entityTimeline, subTeamMembers, leadInfo} = model;
   const dropdownAnchorRef = useRef<HTMLDivElement>(null);
   const dropdownPanelRef = useRef<HTMLDivElement>(null);
 
@@ -34,15 +35,35 @@ export function WorkflowScopeHeader({
 
   if (!currentEntity) return null;
 
+  const scheduleMeta = getEntityScheduleMeta(currentEntity as any, isEn);
+  const daysLeftToneClass =
+    scheduleMeta.daysLeftTone === 'emerald'
+      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/35'
+      : scheduleMeta.daysLeftTone === 'rose'
+      ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/35'
+      : scheduleMeta.daysLeftTone === 'amber'
+      ? 'bg-amber-500/15 text-amber-700 dark:text-[#fbbf24] border-amber-500/35'
+      : scheduleMeta.daysLeftTone === 'sky'
+      ? 'bg-sky-500/12 text-sky-700 dark:text-sky-400 border-sky-500/35'
+      : 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30';
+  const statusToneClass =
+    scheduleMeta.statusTone === 'emerald'
+      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/35'
+      : scheduleMeta.statusTone === 'rose'
+      ? 'bg-rose-500/12 text-rose-700 dark:text-rose-400 border-rose-500/35'
+      : scheduleMeta.statusTone === 'amber'
+      ? 'bg-amber-500/12 text-amber-700 dark:text-[#fbbf24] border-amber-500/35'
+      : 'bg-sky-500/12 text-sky-700 dark:text-sky-400 border-sky-500/35';
+
   const primaryLeads = (currentEntity?.pics && currentEntity.pics.length > 1) 
     ? currentEntity.pics.slice(0, 2) 
     : (currentEntity?.pics?.[0] ? [currentEntity.pics[0]] : ((currentEntity as any)?.lead ? [(currentEntity as any).lead] : []));
   const primaryLeadIds = new Set(primaryLeads.map(p => String(p.id)));
   const otherMembers = subTeamMembers.filter(m => !primaryLeadIds.has(String(m.id)));
   return (
-    <div className="grid content-between gap-2.5 w-full">
+    <div className="grid content-between gap-2.5 w-full min-w-0">
       {/* Top Row: Button trên title scale nhỏ 20% (Projects / Campaigns) & Toggle KPI (Requirement 1 & 2) */}
-      <div className="grid grid-flow-col auto-cols-max items-center gap-2">
+      <div className="grid grid-cols-[auto_auto] sm:inline-grid sm:grid-flow-col sm:auto-cols-max items-center justify-start gap-2 min-w-0">
             {/* Back to All Projects / Campaigns */}
             <button
               type="button"
@@ -100,7 +121,7 @@ export function WorkflowScopeHeader({
           type="button"
           onClick={() => setIsTitleDropdownOpen(!isTitleDropdownOpen)}
           aria-expanded={isTitleDropdownOpen}
-          className={`inline-grid grid-cols-[auto_minmax(0,1fr)_auto] max-w-full min-w-0 items-center gap-2.5 px-3 py-2 -ml-1 rounded-[10px] border transition-all duration-200 group text-left focus:outline-none cursor-pointer w-fit shadow-2xs ${
+          className={`inline-grid grid-cols-[auto_minmax(0,1fr)_auto] max-w-full min-w-0 items-center gap-2.5 px-3 py-2 ml-0 sm:-ml-1 rounded-[10px] border transition-all duration-200 group text-left focus:outline-none cursor-pointer w-full sm:w-fit shadow-2xs ${
             isTitleDropdownOpen
               ? isCampaign
                 ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300/80 dark:border-amber-700/60 shadow-xs'
@@ -116,7 +137,7 @@ export function WorkflowScopeHeader({
           }`}>
             {isCampaign ? <Megaphone size={18} /> : <FolderKanban size={18} />}
           </div>
-          <h1 className={`min-w-0 max-w-full xl:max-w-[min(650px,50vw)] truncate text-base sm:text-lg font-extrabold text-gray-900 dark:text-white tracking-tight transition-colors ${
+          <h1 className={`min-w-0 max-w-full 2xl:max-w-[min(560px,42vw)] truncate text-base sm:text-lg font-extrabold text-gray-900 dark:text-white tracking-tight transition-colors ${
             isCampaign ? 'group-hover:text-amber-600 dark:group-hover:text-amber-300' : 'group-hover:text-violet-600 dark:group-hover:text-violet-300'
           }`}>
             {currentEntity.name.startsWith('[Project]') || currentEntity.name.startsWith('[Campaign]') 
@@ -242,15 +263,9 @@ export function WorkflowScopeHeader({
           {/* Time row: Timeline + Workload còn mấy ngày (Requirement 2) */}
           <div className="grid grid-flow-col auto-cols-max items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
             <span>{entityTimeline}</span>
-            <span className="grid grid-flow-col auto-cols-max items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <span className={`grid grid-flow-col auto-cols-max items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-semibold border ${daysLeftToneClass}`}>
               <Clock size={10} />
-              <span>
-                {daysRemaining == null
-                  ? (isEn ? 'No deadline' : 'Chưa có hạn')
-                  : daysRemaining < 0
-                  ? (isEn ? `${Math.abs(daysRemaining)}d overdue` : `Trễ ${Math.abs(daysRemaining)} ngày`)
-                  : (isEn ? `${daysRemaining}d left` : `Còn ${daysRemaining} ngày`)}
-              </span>
+              <span>{scheduleMeta.daysLeftText}</span>
             </span>
           </div>
 
@@ -320,12 +335,8 @@ export function WorkflowScopeHeader({
             )}
 
             {/* Project / Campaign Status Pill */}
-            <span className={`grid grid-flow-col auto-cols-max items-center gap-1 px-2.5 py-0.5 rounded-[6px] text-[10px] font-bold border ${
-              currentEntity.status === 'completed'
-                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
-            }`}>
-              <span>{currentEntity.status === 'completed' ? (isEn ? 'Completed' : 'Hoàn thành') : (isEn ? 'In Progress' : 'Đang thực hiện')}</span>
+            <span className={`grid grid-flow-col auto-cols-max items-center gap-1 px-2.5 py-0.5 rounded-[6px] text-[10px] font-bold border ${statusToneClass}`}>
+              <span>{scheduleMeta.statusLabel}</span>
             </span>
 
           </div>

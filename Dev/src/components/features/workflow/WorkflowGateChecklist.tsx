@@ -9,14 +9,14 @@ export function WorkflowGateChecklist({model}: {model: WorkflowModel}) {
   if (!currentEntity || !activePhase) return null;
 
   const actorId = profile?.id != null ? String(profile.id) : null;
-  const isPhaseMember = Boolean(activePhase.members?.some(m => String(m.id) === actorId));
+  const isPhasePic = Boolean(activePhase.members?.some(m => String(m.id) === actorId && m.role === 'pic'));
   const isParentCreator = Boolean(currentEntity.creator && String(currentEntity.creator.id) === actorId);
   const isParentPic = Boolean(currentEntity.pics?.some(p => String(p.id) === actorId));
   const canApprove = Boolean(
     isAdmin(profile) ||
     isGlobalManager(profile) ||
     currentEntity.root ||
-    isPhaseMember ||
+    isPhasePic ||
     isParentCreator ||
     isParentPic
   );
@@ -175,7 +175,7 @@ export function WorkflowGateChecklist({model}: {model: WorkflowModel}) {
                 {/* Gate Pass Approval Button */}
                 <div className="pt-2 border-t border-gray-200 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center justify-between gap-3">
                   <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                    {readyToApprove ? (isEn ? '✓ Tasks completed. Phase PIC/Sub can approve advance.' : '✓ Task đã hoàn thành. PIC/Sub Phase có thể duyệt chuyển Phase.') : (isEn ? 'Complete tasks or achieve checklist ≥80% before Gate approval.' : 'Hoàn thành task hoặc checklist đạt ≥80% trước khi PIC/Sub duyệt Gate.')}
+                    {readyToApprove ? (isEn ? '✓ Tasks completed. Phase PIC can approve advance.' : '✓ Task đã hoàn thành. PIC Phase có thể duyệt chuyển Phase.') : (isEn ? 'Complete tasks or achieve checklist ≥80% before Gate approval.' : 'Hoàn thành task hoặc checklist đạt ≥80% trước khi PIC Phase duyệt Gate.')}
                   </p>
 
                   {canApprove && !['completed','cancelled'].includes(activePhase.status) && (

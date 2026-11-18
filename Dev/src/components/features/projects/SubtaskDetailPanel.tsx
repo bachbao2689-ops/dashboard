@@ -19,7 +19,7 @@ import { TaskDescriptionEditor } from '../tasks/TaskDescriptionEditor';
 import { useTranslation } from '../../../i18n/translations';
 import { canonicalWorkflowStatus, workflowStage, type WorkflowTaskStatus } from '../tasks/WorkflowStatusPicker';
 import { logTaskActivity } from '../../../services/taskActivityLogger';
-import { isGlobalManager, isDepartmentLeader, type RoleProfile } from '../../../lib/roleScope';
+import { isGlobalManager, isDepartmentLeader, canCloseOrCancelTask, isRestrictedClosingStatus, type RoleProfile } from '../../../lib/roleScope';
 import { workAssignmentPeople } from '../../../lib/workAccessScope';
 import { displayDate as formatHubDate, displayDateTime, inputDate } from '../../../lib/workflowHub';
 import { saveTaskDeliverables, computeDeliverableQuantity, fetchTaskDeliverableMeta } from '../../../lib/taskDeliverables';
@@ -380,6 +380,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
   const isAssignee = Boolean(profile?.id && subtask?.assignee_id && String(profile.id) === String(subtask.assignee_id));
   const canManage = canEdit || isLeaderOrHigher || isAssignee;
   const canAddSubtaskItem = canManage;
+  const canOperateClosing = canCloseOrCancelTask(profile as RoleProfile, { isPhasePic: canCompleteTask });
 
   const handleAddChecklistItem = async () => {
     if (!newItemTitle.trim() || !subtask || !profile?.id) return;
@@ -728,6 +729,11 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
       toast.error(lang === 'en' ? 'Subtask dates must fit Project/Campaign calendar bounds.' : 'Lịch subtask phải nằm trong khoảng thời gian của Project/Campaign cha.');
       return;
     }
+    const currentStage = workflowStage(subtask.status, (subtask as any).workflow_status);
+    if (!canOperateClosing && editStatus !== currentStage && (isRestrictedClosingStatus(editStatus) || isRestrictedClosingStatus(canonicalWorkflowStatus[editStatus]))) {
+      toast.error(lang === 'en' ? 'Only Admin, Manager, Leader, or Phase PIC can set Completed or Canceled.' : 'Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Completed / Canceled.');
+      return;
+    }
     setSaving(true);
     const nowIso = new Date().toISOString();
     const primaryAssigneeId = editAssigneeIds.length > 0 ? Number(editAssigneeIds[0]) : (editAssigneeId ? Number(editAssigneeId) : null);
@@ -753,7 +759,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
       updated_at: nowIso,
     };
     try {
-      const mutation = await updateTrackedTask(taskKey(entityType, subtask.id), values, currentUpdatedAt || subtask.updated_at);
+      const mutation = await updateTrackedTask(taskKey(entityType, subtask.id), values, currentUpdatedAt || subtask.updated_at, { isPhasePic: canCompleteTask });
       setCurrentUpdatedAt(mutation?.updated_at || nowIso);
       const assignee = (assignablePeople || []).find(person => String(person.id) === editAssigneeId)
         || people.find(person => String(person.id) === editAssigneeId);
@@ -886,10 +892,15 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
 
 
   const complete = async () => {
-    if (readOnly || !subtask || !canCompleteTask || saving || isDone(subtask.status)) return;
+    if (readOnly || !subtask || saving || isDone(subtask.status)) return;
+    if (!canOperateClosing) {
+      toast.error(lang === 'en' ? 'Only Admin, Manager, Leader, or Phase PIC can complete tasks.' : 'Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Hoàn thành.');
+      return;
+    }
+    if (!canCompleteTask) return;
     setSaving(true);
     try {
-      await completeTrackedTask(taskKey(entityType, subtask.id));
+      await completeTrackedTask(taskKey(entityType, subtask.id), { isPhasePic: canCompleteTask });
       onUpdated({ ...subtask, status: 'completed' });
       toast.success('Đã hoàn thành subtask');
     } catch (error: any) { toast.error(error.message || 'Không thể hoàn thành subtask'); }
@@ -930,6 +941,10 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
 
   const handleStatusChange = async (newStatus: string) => {
     if (readOnly || !canManage || !subtask || saving) return;
+    if (!canOperateClosing && (isRestrictedClosingStatus(newStatus) || isRestrictedClosingStatus(subtask.status) || isRestrictedClosingStatus((subtask as any).workflow_status))) {
+      toast.error(lang === 'en' ? 'Only Admin, Manager, Leader, or Phase PIC can set Completed or Canceled.' : 'Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Completed / Canceled.');
+      return;
+    }
     if (newStatus === 'completed') {
       if (!canCompleteTask) {
         toast.error(lang === 'en' ? 'Cannot complete: Checklist items are still open.' : 'Không thể hoàn thành: Vẫn còn đầu việc chưa xong.');
@@ -946,7 +961,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
       updated_at: nowIso,
     };
     try {
-      await updateTrackedTask(taskKey(entityType, subtask.id), values, currentUpdatedAt || subtask.updated_at);
+      await updateTrackedTask(taskKey(entityType, subtask.id), values, currentUpdatedAt || subtask.updated_at, { isPhasePic: canCompleteTask });
       setCurrentUpdatedAt(nowIso);
       onUpdated({ ...subtask, ...values });
       toast.success(lang === 'en' ? 'Status updated' : 'Đã cập nhật trạng thái');
@@ -994,7 +1009,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
 
   if (!subtask) return null;
   const completed = isDone(subtask.status);
-  const canComplete = canCompleteTask;
+  const canComplete = canCompleteTask && canOperateClosing;
   const priority = subtask.priority || parentDetails?.priority || 'medium';
 
   return (
@@ -1028,7 +1043,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
                   : (lang === 'en' ? 'Project' : 'Dự án')}
               </span>
             </button>
-          ) : (
+          ) : onBack ? (
             <button
               type="button"
               onClick={handleBack}
@@ -1038,7 +1053,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-          )}
+          ) : null}
           <span className={`text-xs font-semibold px-2.5 py-1 rounded-lg tracking-wide truncate ${
             entityType === 'campaign_subtask'
               ? 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
@@ -1068,8 +1083,9 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
             <EntityActionBadges
               priority={priority}
               status={subtask.status || 'planning'}
+              allowClosingOverride={canCompleteTask}
               onPriorityChange={canManage && !readOnly ? handlePriorityChange : undefined}
-              onStatusChange={canManage && !readOnly ? handleStatusChange : undefined}
+              onStatusChange={canManage && !readOnly && (canOperateClosing || !isRestrictedClosingStatus(subtask.status)) ? handleStatusChange : undefined}
               canManage={canManage && !readOnly}
               onEdit={canManage && !readOnly ? () => setEditingTask(v => !v) : undefined}
               entityType={entityType}
@@ -1115,8 +1131,23 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
               </div>
             </label>
             <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300">{lang === 'en' ? 'Status' : 'Trạng thái'}
-              <select value={editStatus} onChange={event => setEditStatus(event.target.value as WorkflowTaskStatus)} className="mt-1.5 w-full rounded-[8px] border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 dark:border-slate-700 dark:bg-[#071325] dark:text-white">
-                <option value="backlog">{lang === 'en' ? 'Backlog' : 'Chờ xử lý'}</option><option value="planned">{lang === 'en' ? 'Planned' : 'Đã lên kế hoạch'}</option><option value="scoping">{lang === 'en' ? 'Scoping' : 'Làm rõ phạm vi'}</option><option value="in_progress">{lang === 'en' ? 'In progress' : 'Đang triển khai'}</option><option value="in_qa">{lang === 'en' ? 'In review' : 'Rà soát & duyệt'}</option><option value="completed" disabled={!canComplete && !completed}>{t('common.completed')}</option><option value="canceled">{lang === 'en' ? 'Canceled' : 'Đã hủy'}</option>
+              <select
+                value={editStatus}
+                disabled={!canOperateClosing && isRestrictedClosingStatus(subtask.status)}
+                onChange={event => {
+                  const next = event.target.value as WorkflowTaskStatus;
+                  if (!canOperateClosing && isRestrictedClosingStatus(next)) return;
+                  setEditStatus(next);
+                }}
+                className="mt-1.5 w-full rounded-[8px] border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-[#071325] dark:text-white"
+              >
+                <option value="backlog">{lang === 'en' ? 'Backlog' : 'Chờ xử lý'}</option>
+                <option value="planned">{lang === 'en' ? 'Planned' : 'Đã lên kế hoạch'}</option>
+                <option value="scoping">{lang === 'en' ? 'Scoping' : 'Làm rõ phạm vi'}</option>
+                <option value="in_progress">{lang === 'en' ? 'In progress' : 'Đang triển khai'}</option>
+                <option value="in_qa">{lang === 'en' ? 'In review' : 'Rà soát & duyệt'}</option>
+                <option value="completed" disabled={!canOperateClosing || (!canComplete && !completed)}>{t('common.completed')}</option>
+                <option value="canceled" disabled={!canOperateClosing}>{lang === 'en' ? 'Canceled' : 'Đã hủy'}</option>
               </select>
             </label>
             <div className="tw-calendar-picker relative">

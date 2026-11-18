@@ -94,7 +94,9 @@ test('Admin Dev Tools matches actual account RLS/RPC and never inherits Admin wr
    await start(staffA);
    await denied(()=>db.query("insert into public.projects(workspace_id,name,created_by,department_id) values($1,'Denied Staff fixture',$2,$3)",[space.id,staffA.id,deptA]));
    await denied(()=>db.query("update public.users set role='admin' where id=$1",[staffA.id]));
-   const done=await db.query("update public.tasks set status='completed' where id=$1 returning id",[tasks[0]]);eq(done.rowCount,1,'selected Staff can complete assigned task');
+   const active=await db.query("update public.tasks set status='in_progress' where id=$1 returning id",[tasks[0]]);
+   eq(active.rowCount,1,'selected Staff can move assigned work between open statuses');
+   await denied(()=>db.query("update public.tasks set status='completed' where id=$1 returning id",[tasks[0]]));
    await denied(()=>db.query("select register_dashboard_push('https://fcm.googleapis.com/no-device','bad','bad','https://fixture.invalid')"));
   });
   const sid2=randomUUID();await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[sid2,admin.auth]);
