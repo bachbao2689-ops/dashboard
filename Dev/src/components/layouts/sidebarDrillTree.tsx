@@ -3,7 +3,7 @@ import {
   BarChart2, Layers, CheckSquare, FolderKanban, Megaphone, User, Users,
   Box, History, MessageSquare, AtSign, AlertTriangle,
   Clock, CheckCircle2, ExternalLink
-} from 'lucide-react';
+} from '../common/icons';
 import type { EnrichedSidebarTask, EnrichedProjectTrack } from '../../hooks/useSidebarTrackingData';
 import { displayDate } from '../../lib/workflowHub';
 import { StylizedPinIcon } from '../common/StylizedPinIcon';

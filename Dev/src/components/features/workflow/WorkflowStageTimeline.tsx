@@ -1,7 +1,7 @@
 import {ActionButton} from '../../common/ActionButton';
 import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
 import React, { useState } from 'react';
-import {Plus, ChevronUp, ChevronLeft, ChevronRight, Trash2, Pencil, Eye, Check, Circle, Pause, CircleX, ScanEye} from 'lucide-react';
+import {Plus, ChevronUp, ChevronLeft, ChevronRight, Trash2, Pencil, Eye, Check, Circle, Pause, CircleX, ScanEye} from '../../common/icons';
 import {workflowPhaseContributors} from '../../../lib/workflowCalendar';
 import {WorkflowPeopleRows} from '../../features/projects/WorkflowPeopleRows';
 import {WorkflowPhaseDates} from '../../features/projects/WorkflowPhaseDates';

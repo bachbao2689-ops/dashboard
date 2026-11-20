@@ -8,7 +8,7 @@ import {
   Users, 
   Package, 
   Compass 
-} from 'lucide-react';
+} from '../common/icons';
 import { useTranslation } from '../../i18n/translations';
 import type { EnrichedSidebarTask, EnrichedProjectTrack } from '../../hooks/useSidebarTrackingData';
 import { cn } from '../common/KpiCard';

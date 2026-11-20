@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, X } from 'lucide-react';
+import { Bell, Check, X } from '../../common/icons';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../services/supabase';
 import { useAuthStore } from '../../../store/authStore';
 import { markNotificationsRead } from '../../../store/notificationStore';
 import { useNotificationCenter } from '../../../hooks/useNotificationCenter';
+import { useActivityContextLookup } from '../../../hooks/useActivityContextLookup';
+import { formatNotificationDetail } from '../../../lib/activityDetailFormatter';
 import { useWorkspaceRealtime } from '../../../hooks/useWorkspaceRealtime';
 import { workspaceScope } from '../../../services/workspaceResources';
 import { entityLink } from '../../../lib/taskTracking';
-import { NotificationIcon, TONES, toneOf, toneStyle, PicText, formatNotificationTimestamp } from '../notifications/notificationVisual';
+import { NotificationIcon, NotificationDetailMeta, TONES, toneOf, toneStyle, PicText, formatNotificationTimestamp } from '../notifications/notificationVisual';
 import { useTranslation } from '../../../i18n/translations';
 
 type NotificationEntry = {
@@ -77,6 +79,20 @@ export const NotificationLog: React.FC<{
 
   const entries = includeTeam ? (teamScope === scope ? teamEntries : []) : personalEntries;
   const loading = includeTeam ? teamLoading : Boolean(profile && !center.ready);
+  const notifLookupTargets = useMemo(
+    () =>
+      entries.slice(0, 20).map(e => ({
+        entity_type: e.entity_type,
+        entity_id: e.entity_id,
+        parent_kind: typeof e.metadata?.parent_kind === 'string' ? e.metadata.parent_kind : undefined,
+        parent_id: typeof e.metadata?.parent_id === 'string' ? e.metadata.parent_id : undefined,
+      })),
+    [entries]
+  );
+  const notifLookups = useActivityContextLookup(notifLookupTargets, {
+    enabled: entries.length > 0,
+    includeActivityLogs: true,
+  });
 
   useWorkspaceRealtime(['notifications'], () => reload.current(), includeTeam ? profile?.id : undefined);
 
@@ -238,6 +254,7 @@ export const NotificationLog: React.FC<{
         ) : (
           entries.map(entry => {
             const itemTitle = entry.title || resolveTitle(entry.type);
+            const detail = formatNotificationDetail(entry as any, notifLookups, lang);
             const toneKey = toneOf(entry as any);
             const chipLabel = (toneKey === 'other' || !entry.entity_type)
               ? (lang === 'en' ? 'Internal' : 'Nội bộ')
@@ -262,7 +279,7 @@ export const NotificationLog: React.FC<{
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <b className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100">
-                      {itemTitle}
+                      {detail.smartTitle || itemTitle}
                     </b>
                     <span className="notif-chip rounded-full px-1.5 py-px text-[10px] font-semibold">
                       {chipLabel}
@@ -271,6 +288,7 @@ export const NotificationLog: React.FC<{
                   <span className="notif-msg mt-0.5 block text-xs leading-4">
                     <PicText message={entry.message} metadata={entry.metadata} />
                   </span>
+                  <NotificationDetailMeta detail={detail} />
                   <time className="mt-1 block text-[10px] text-gray-400 dark:text-slate-500" dateTime={entry.created_at}>
                     {formatNotificationTimestamp(entry.created_at, lang)}
                   </time>

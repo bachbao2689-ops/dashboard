@@ -1,7 +1,7 @@
 import {useSearchParams} from 'react-router-dom';
 import { ProjectCampaignDetailPanel } from '../components/features/projects/ProjectCampaignDetailPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FileText, RotateCcw, X } from 'lucide-react';
+import { FileText, RotateCcw, X } from '../components/common/icons';
 import { useTranslation } from '../i18n/translations';
 import { DepartmentFilterDropdown, PicFilterDropdown } from '../components/common/filters';
 
@@ -305,8 +305,6 @@ export const MyTasks: React.FC = () => {
           item={activeParentPanel.item}
           kind={activeParentPanel.kind}
           onClose={handleDrawerClose}
-          onBack={handleDrawerBack}
-          backLabel={backLabel}
           onOpenSubtask={(subtask, subKind) => {
             const rawId = String(subtask.id).replace(/^(ps|cs)-/, '');
             const targetKey = `${subKind}:${rawId}`;

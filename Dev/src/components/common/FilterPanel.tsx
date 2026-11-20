@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Filter } from 'lucide-react';
+import { X, Filter } from './icons';
 
 interface FilterPanelProps {
   isOpen: boolean;

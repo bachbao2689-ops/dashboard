@@ -3,7 +3,7 @@ import { useAuthStore } from '../../store/authStore';
 import { Navigate, useLocation } from 'react-router-dom';
 import { isAdmin, canViewTeamManagement } from '../../lib/roleScope';
 import {ActionButton} from '../common/ActionButton';
-import {RefreshCw,LogOut} from 'lucide-react';
+import {RefreshCw,LogOut} from '../common/icons';
 
 const AuthLoading: React.FC<{ message: string }> = ({ message }) => (
   <div role="status" className="grid min-h-screen place-items-center bg-slate-50 text-sm text-gray-500 dark:bg-[#0b1120] dark:text-gray-400">

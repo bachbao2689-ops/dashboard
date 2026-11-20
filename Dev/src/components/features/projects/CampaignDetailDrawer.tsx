@@ -10,7 +10,7 @@ import {CommentPreviewPopover} from '../../common/CommentPreviewPopover';
 import {SmartCommentInput} from '../comments/SmartCommentInput';
 import {CommentMessage} from '../comments/CommentMessage';
 import {MultiSelect} from '../../common/MultiSelect';
-import {MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,ListTodo,Check,CheckCircle2,Edit3,ChevronDown,Layers} from 'lucide-react';
+import {MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,ListTodo,Check,CheckCircle2,Edit3,ChevronDown,Layers} from '../../common/icons';
 import {dateValue,priorityClass,getCampaignPriority,setCachedCampaignPriority} from './projectPresentation';
 import {TaskPinButton} from '../tasks/TaskPinButton';
 import {taskKey,isTaskDone} from '../../../lib/taskTracking';

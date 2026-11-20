@@ -2,7 +2,7 @@ import { useTaskDetailVisibility } from '../../../hooks/useTaskDetailVisibility'
 import {useTrackingAvailability} from '../../../hooks/useTrackingAvailability';
 import { WeeklyReportPreview } from './WeeklyReportPreview';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BellRing, CalendarDays, ChevronDown, ExternalLink, ImagePlus, Layers3, Send, X, CheckSquare , } from 'lucide-react';
+import { BellRing, CalendarDays, ChevronDown, ExternalLink, ImagePlus, Layers3, Send, X, CheckSquare , } from '../../common/icons';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../services/supabase';
 import {readWeeklyReports,saveWeeklyReports,weeklyUserActivity} from '../../../services/weeklyReports';

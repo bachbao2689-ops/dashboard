@@ -1,5 +1,5 @@
 import {useEffect} from 'react';
-import {BellRing} from 'lucide-react';
+import {BellRing} from '../../common/icons';
 import {useAuthStore} from '../../../store/authStore';
 import {useUiStore} from '../../../store/uiStore';
 import {isIOS,isStandalone,supportsPush,pushErrorMessage} from '../../../services/pushNotifications';

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useId } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search, X } from '../icons';
 
 export interface SearchInputProps {
   value: string;

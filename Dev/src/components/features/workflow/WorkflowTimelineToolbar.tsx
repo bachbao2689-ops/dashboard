@@ -1,5 +1,5 @@
 import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
-import {Sparkles, ChevronDown, ChevronUp, Info} from 'lucide-react';
+import {Sparkles, ChevronDown, ChevronUp, Info} from '../../common/icons';
 import {WORKFLOW_STATUS_CONFIG, WORKFLOW_STATUS_LABELS_VI, WORKFLOW_STATUS_LABELS_EN, MARKETING_STATUS_GUIDES_EN, MARKETING_STATUS_GUIDES_VI, WorkflowHexagonIcon, type WorkflowTaskStatus} from '../../features/tasks/WorkflowStatusPicker';
 
 export function WorkflowTimelineToolbar({model}: {model: WorkflowModel}) {

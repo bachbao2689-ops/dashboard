@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, ArrowRightLeft, Package } from 'lucide-react';
+import { CheckCircle2, ArrowRightLeft, Package } from '../../common/icons';
 import { useProfileWorkload } from '../../../hooks/useProfileWorkload';
 import { borrowStatusLabel } from '../../../services/borrowWorkflow';
 import { displayDateTime } from '../../../lib/workflowHub';

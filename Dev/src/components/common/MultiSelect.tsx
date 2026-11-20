@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { X } from './icons';
 export const MultiSelect = ({ options, value, onChange, placeholder, maxSelected = Infinity, primaryValue, onPrimaryChange, buttonClassName }: any) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');

@@ -1,14 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, X, Search, Sun, Moon, Bell, BellOff, Sidebar, Globe, RefreshCw, Sparkles } from 'lucide-react';
+import { Check, X, Search, Sun, Moon, Bell, BellOff, Sidebar, Globe, RefreshCw, Sparkles } from '../common/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '../common/KpiCard';
 import { useUiStore } from '../../store/uiStore';
 import { useTranslation } from '../../i18n/translations';
 import { useNotificationCenter } from '../../hooks/useNotificationCenter';
+import { useActivityContextLookup } from '../../hooks/useActivityContextLookup';
+import { formatNotificationDetail } from '../../lib/activityDetailFormatter';
 import { markNotificationsRead, type NotificationItem } from '../../store/notificationStore';
 import { PushNotificationSettings } from '../features/notifications/PushNotificationSettings';
-import { NotificationIcon, TONES, toneOf, toneStyle, PicText, formatNotificationTimestamp } from '../features/notifications/notificationVisual';
+import { NotificationIcon, NotificationDetailMeta, TONES, toneOf, toneStyle, PicText, formatNotificationTimestamp } from '../features/notifications/notificationVisual';
 import toast from 'react-hot-toast';
 import { entityLink } from '../../lib/taskTracking';
 import { TopCollapsedNavbar } from './TopCollapsedNavbar';
@@ -112,6 +114,20 @@ export const Header: React.FC<{mobileHidden?:boolean; entranceClass?: string}> =
   }, [location.pathname]);
   const {items:notifications,unread} = useNotificationCenter();
   const latestUnread = notifications.find(item => !item.is_read);
+  const notifLookupTargets = useMemo(
+    () =>
+      notifications.slice(0, 20).map(n => ({
+        entity_type: n.entity_type,
+        entity_id: n.entity_id,
+        parent_kind: typeof n.metadata?.parent_kind === 'string' ? n.metadata.parent_kind : undefined,
+        parent_id: typeof n.metadata?.parent_id === 'string' ? n.metadata.parent_id : undefined,
+      })),
+    [notifications]
+  );
+  const notifLookups = useActivityContextLookup(notifLookupTargets, {
+    enabled: showNotifs && notifications.length > 0,
+    includeActivityLogs: true,
+  });
   const [markingRead, setMarkingRead] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(() => appUpdateService.getUpdateInfo());
@@ -375,7 +391,7 @@ export const Header: React.FC<{mobileHidden?:boolean; entranceClass?: string}> =
               </button>
             
             {showNotifs && createPortal(
-              <div ref={panelRef} style={(() => { const r = notifRef.current?.getBoundingClientRect(); return r ? { top: r.bottom + 8, right: Math.max(12, window.innerWidth - r.right) } : { top: 64, right: 12 }; })()} className="dropdown-liquid-glass fixed w-[min(360px,calc(100vw-24px))] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-700 z-[9999] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+              <div ref={panelRef} style={(() => { const r = notifRef.current?.getBoundingClientRect(); return r ? { top: r.bottom + 8, right: Math.max(12, window.innerWidth - r.right) } : { top: 64, right: 12 }; })()} className="dropdown-liquid-glass fixed w-[min(360px,calc(100vw-24px))] rounded-[12px] z-[9999] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                 <div className="px-4 py-3 border-b border-gray-100 dark:border-slate-700/80 font-semibold text-gray-800 dark:text-gray-100 flex justify-between items-center">
                   <span className="text-xs font-semibold">{lang === 'en' ? 'Notifications' : 'Thông báo'}{unread > 0 && <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary dark:bg-blue-500/20 dark:text-blue-300">{unread}</span>}</span>
                   <div className="flex items-center gap-1">
@@ -443,7 +459,7 @@ export const Header: React.FC<{mobileHidden?:boolean; entranceClass?: string}> =
                       </button>
                     </div>
                   )}
-                  {notifications.length === 0 ? <p className="p-4 text-sm text-gray-500">{lang === 'en' ? 'No notifications yet.' : 'Chưa có thông báo.'}</p> : notifications.map(notification => <div key={notification.id} role="button" tabIndex={0} onClick={() => void openNotification(notification)} onKeyDown={e => { if (e.key === 'Enter') void openNotification(notification); }} style={toneStyle(notification)} className="notif-row group flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/50"><NotificationIcon dim={notification.is_read} message={notification.message} metadata={notification.metadata} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><b className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100">{notification.title}</b><span className="notif-chip rounded-full px-1.5 py-px text-[10px] font-semibold">{TONES[toneOf(notification)].label}</span></span><span className="notif-msg mt-0.5 block text-xs leading-4">{<PicText message={notification.message} metadata={notification.metadata}/>}</span><time className="mt-1 block text-[10px] text-gray-400 dark:text-slate-500" dateTime={notification.created_at}>{formatNotificationTimestamp(notification.created_at,lang)}</time></span>{!notification.is_read && <button type="button" aria-label={lang === 'en' ? 'Mark as read' : 'Đánh dấu đã đọc'} onClick={e => { e.stopPropagation(); void markNotificationsRead([notification.id]).catch(() => toast.error('Chưa đồng bộ trạng thái đã đọc.')); }} className="notif-x notif-x-static"><X size={13} /></button>}</div>)}
+                  {notifications.length === 0 ? <p className="p-4 text-sm text-gray-500">{lang === 'en' ? 'No notifications yet.' : 'Chưa có thông báo.'}</p> : notifications.map(notification => { const detail = formatNotificationDetail(notification, notifLookups, lang); return <div key={notification.id} role="button" tabIndex={0} onClick={() => void openNotification(notification)} onKeyDown={e => { if (e.key === 'Enter') void openNotification(notification); }} style={toneStyle(notification)} className="notif-row group grid grid-cols-[auto_minmax(0,1fr)_auto] w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/50"><NotificationIcon dim={notification.is_read} message={notification.message} metadata={notification.metadata} /><span className="min-w-0"><span className="grid grid-flow-col auto-cols-max items-center justify-start gap-2"><b className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100">{detail.smartTitle}</b><span className="notif-chip rounded-full px-1.5 py-px text-[10px] font-semibold">{TONES[toneOf(notification)].label}</span></span><span className="notif-msg mt-0.5 block text-xs leading-4">{<PicText message={notification.message} metadata={notification.metadata}/>}</span><NotificationDetailMeta detail={detail} /><time className="mt-1 block text-[10px] text-gray-400 dark:text-slate-500" dateTime={notification.created_at}>{formatNotificationTimestamp(notification.created_at,lang)}</time></span>{!notification.is_read && <button type="button" aria-label={lang === 'en' ? 'Mark as read' : 'Đánh dấu đã đọc'} onClick={e => { e.stopPropagation(); void markNotificationsRead([notification.id]).catch(() => toast.error('Chưa đồng bộ trạng thái đã đọc.')); }} className="notif-x notif-x-static"><X size={13} /></button>}</div>; })}
                 </div>
               </div>,
               document.body

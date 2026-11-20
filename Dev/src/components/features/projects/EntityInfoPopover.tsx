@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, Star, CheckCircle2, Circle, ChevronDown } from 'lucide-react';
+import { Info, Star, CheckCircle2, Circle, ChevronDown } from '../../common/icons';
 import { Avatar } from '../../common/Avatar';
 import {
   extractKeyGateCriteria,

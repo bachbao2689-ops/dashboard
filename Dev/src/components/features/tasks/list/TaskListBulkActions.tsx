@@ -1,4 +1,4 @@
-import { Trash2, CheckCircle2, X } from 'lucide-react';
+import { Trash2, CheckCircle2, X } from '../../../common/icons';
 import { useTranslation } from '../../../../i18n/translations';
 import {useMobileReadOnly} from '../../../../hooks/useMobileReadOnly';
 

@@ -1,4 +1,4 @@
-import { Calendar, Clock } from 'lucide-react';
+import { Calendar, Clock } from '../../common/icons';
 import { daysUntil, displayDate, isDone } from '../../../lib/workflowHub';
 
 export function WorkflowPhaseDates({ start, due, status, en, inherited = false }: { start?: string | null; due?: string | null; status: string; en: boolean; inherited?: boolean }) {

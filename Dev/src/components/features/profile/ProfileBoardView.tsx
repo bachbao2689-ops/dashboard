@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Megaphone, FolderKanban, FileText } from 'lucide-react';
+import { Megaphone, FolderKanban, FileText } from '../../common/icons';
 import type { CalendarItem } from '../../../lib/profileCalendar';
 import { isCalendarDone, formatCalendarDay } from '../../../lib/profileCalendar';
 import { daysUntil } from '../../../lib/workflowHub';
@@ -277,7 +277,7 @@ export const ProfileBoardView: React.FC<ProfileBoardViewProps> = ({
                 </div>
 
                 {/* Column Body: Cards List */}
-                <div className="grid gap-2.5 content-start overflow-y-auto max-h-[calc(100dvh-250px)] sm:max-h-[calc(100vh-270px)] -mx-1.5 px-1.5 py-1 custom-scrollbar">
+                <div className="grid gap-2.5 content-start overflow-y-auto max-h-[calc(100dvh-250px)] sm:max-h-[calc(100vh-270px)] -mx-2.5 px-2.5 py-1.5 custom-scrollbar">
                   {(() => {
                     const filteredItems =
                       col.key === 'draft_on_hold'
@@ -364,6 +364,13 @@ export const ProfileBoardView: React.FC<ProfileBoardViewProps> = ({
                         item.record?.creator?.avatar_url ||
                         '';
 
+                      const magneticCardTone =
+                        item.kind === 'project' || item.kind === 'project_subtask'
+                          ? 'card-status-project magnetic-violet hover:!border-violet-500 dark:hover:!border-violet-400 hover:ring-1 hover:ring-violet-500/40'
+                          : item.kind === 'campaign' || item.kind === 'campaign_subtask'
+                          ? 'card-status-campaign magnetic-amber hover:!border-amber-500 dark:hover:!border-amber-400 hover:ring-1 hover:ring-amber-500/40'
+                          : 'card-status-task magnetic-blue hover:!border-sky-500 dark:hover:!border-sky-400 hover:ring-1 hover:ring-sky-500/40';
+
                       return (
                         <div
                           key={item.key}
@@ -379,7 +386,7 @@ export const ProfileBoardView: React.FC<ProfileBoardViewProps> = ({
                             setDragOverCol(null);
                           }}
                           onClick={() => onOpen(item)}
-                          className={`group relative p-3 rounded-[8px] border border-gray-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-blue-400 dark:hover:border-sky-500 shadow-2xs hover:shadow-xs transition-all text-left grid gap-2 content-start cursor-grab active:cursor-grabbing select-none hover-board-card ${
+                          className={`board-card-shell group relative p-3 rounded-[12px] border border-gray-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/80 shadow-2xs hover:shadow-md transition-all text-left grid gap-2 content-start cursor-grab active:cursor-grabbing select-none hover-magnetic-card hover:z-30 ${magneticCardTone} ${
                             isDragging ? 'opacity-50 ring-2 ring-primary/40' : ''
                           }`}
                         >
@@ -427,10 +434,27 @@ export const ProfileBoardView: React.FC<ProfileBoardViewProps> = ({
                             )}
                           </div>
 
-                          {/* Card Footer: Deadline, Priority & Assignee Avatar */}
-                          <div className="grid grid-cols-[1fr_auto] items-center gap-2 pt-1 border-t border-gray-100 dark:border-slate-800/80 text-[11px] text-gray-500 dark:text-slate-400">
-                            {/* Left: Deadline & Priority */}
-                            <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 overflow-hidden">
+                          {/* Card Footer: Owner / Assignee Avatar (Left) + Deadline & Priority (Right) */}
+                          <div className="board-card-footer pt-2 border-t border-gray-100 dark:border-slate-800/80 text-[11px] text-gray-500 dark:text-slate-400">
+                            {/* Left: Owner / Assignee Avatar */}
+                            {ownerName ? (
+                              <div
+                                className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0 text-[10.5px] font-semibold text-gray-700 dark:text-slate-300"
+                                title={ownerName}
+                              >
+                                <Avatar
+                                  name={ownerName}
+                                  src={ownerAvatar}
+                                  className="h-5 w-5 text-[9px] shadow-2xs ring-1 ring-white dark:ring-slate-800"
+                                />
+                                <span className="truncate max-w-[110px]">{ownerName}</span>
+                              </div>
+                            ) : (
+                              <div className="min-w-0" />
+                            )}
+
+                            {/* Right: Deadline & Priority */}
+                            <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0 justify-self-end">
                               {daysLeftLabel ? (
                                 <span
                                   className={`px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold ${daysLeftColor}`}
@@ -453,21 +477,6 @@ export const ProfileBoardView: React.FC<ProfileBoardViewProps> = ({
                                 </span>
                               )}
                             </div>
-
-                            {/* Right: Owner / Assignee Avatar */}
-                            {ownerName && (
-                              <div
-                                className="inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[10.5px] font-semibold text-gray-700 dark:text-slate-300"
-                                title={ownerName}
-                              >
-                                <Avatar
-                                  name={ownerName}
-                                  src={ownerAvatar}
-                                  className="h-4 w-4 text-[9px] shadow-2xs ring-1 ring-white dark:ring-slate-800"
-                                />
-                                <span className="truncate max-w-[80px]">{ownerName}</span>
-                              </div>
-                            )}
                           </div>
                         </div>
                       );

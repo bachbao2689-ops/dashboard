@@ -8,7 +8,7 @@ import { workflowDateError } from '../../../lib/workflowCalendar';
 import { TaskComments } from '../comments/TaskComments';
 import { Avatar } from '../../common/Avatar';
 
-import { AlignLeft, Calendar, Edit3, ImagePlus, User, X, Clock, Save, ListTodo, Trash2, Plus, Check, ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
+import { AlignLeft, Calendar, Edit3, ImagePlus, User, X, Clock, Save, ListTodo, Trash2, Plus, Check, ArrowLeft, ChevronDown, ChevronRight } from '../../common/icons';
 import toast from 'react-hot-toast';
 import {useMobileReadOnly} from '../../../hooks/useMobileReadOnly';
 import { supabase } from '../../../services/supabase';
@@ -81,7 +81,10 @@ interface SubtaskDetailPanelProps {
 
 export const SubtaskDetailPanel: React.FC<SubtaskDetailPanelProps> = (props) => {
   const parent = (props.subtask as any)?.checklist_parent;
-  const resolved = parent ? {...parent, id: parent.raw_id || parent.id} : props.subtask;
+  const rawResolved = parent ? {...parent, id: parent.raw_id || parent.id} : props.subtask;
+  const resolved = rawResolved && rawResolved.id
+    ? { ...rawResolved, id: String(rawResolved.id).replace(/^(ps|cs)-/, '').split('::item:')[0] }
+    : rawResolved;
   return <SubtaskDetailPanelContent {...props} subtask={resolved} focusChecklistItemId={(props.subtask as any)?.checklist_item_id || props.focusChecklistItemId} />;
 };
 
@@ -1023,7 +1026,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
       <aside 
         ref={panelRef}
         style={{ '--panel-width': `${width}px` } as React.CSSProperties} 
-        className={embedded ? 'flex flex-col h-full min-h-0 w-full bg-white dark:bg-[#0a192f]' : `dashboard-detail-drawer opacity-100 bg-white dark:bg-[#0a192f] shrink-0 w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--panel-width)] xl:max-w-[min(var(--panel-width),50vw)] shadow-drawer-subtask border border-blue-500/20 z-[90] drawer-slide-in ${!resizing ? 'transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+        className={embedded ? 'grid grid-rows-[auto_minmax(0,1fr)] h-full min-h-0 w-full bg-white dark:bg-[#0a192f]' : `dashboard-detail-drawer opacity-100 bg-white dark:bg-[#0a192f] shrink-0 w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--panel-width)] xl:max-w-[min(var(--panel-width),50vw)] shadow-drawer-subtask border border-blue-500/20 z-[90] drawer-slide-in ${!resizing ? 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
       >
       {!embedded && <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
@@ -1032,7 +1035,11 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
             <button
               type="button"
               onClick={handleBack}
-              className="min-h-[44px] xl:min-h-[34px] px-2.5 rounded-[8px] border border-gray-200/80 dark:border-slate-700/80 bg-slate-50/90 hover:bg-blue-50/80 dark:bg-slate-800/70 dark:hover:bg-slate-700 text-gray-700 hover:text-[#002e6d] dark:text-slate-200 dark:hover:text-white text-xs font-semibold inline-grid grid-flow-col auto-cols-max items-center gap-1.5 transition-colors cursor-pointer"
+              className={`min-h-[44px] xl:min-h-[34px] -ml-2 px-2.5 rounded-[8px] text-xs font-semibold inline-grid grid-flow-col auto-cols-max items-center gap-1.5 transition-colors cursor-pointer ${
+                parentKind === 'campaign'
+                  ? 'text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/50'
+                  : 'text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-violet-950/50'
+              }`}
               title={resolvedBackLabel}
               aria-label={resolvedBackLabel}
             >

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ShieldCheck, ArrowRight, Plus, Sparkles } from 'lucide-react';
+import { ShieldCheck, ArrowRight, Plus, Sparkles } from '../../common/icons';
 import { toast } from 'react-hot-toast';
 
 export interface Phase {

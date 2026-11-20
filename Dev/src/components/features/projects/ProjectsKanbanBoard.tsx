@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Megaphone, FolderKanban, Plus, EyeOff, Trash2, FileText, Check } from 'lucide-react';
+import { Megaphone, FolderKanban, Plus, EyeOff, Trash2, FileText, Check } from '../../common/icons';
 import { Avatar } from '../../common/Avatar';
 import { ActionButton } from '../../common/ActionButton';
 import { EntityInfoPopover } from './EntityInfoPopover';
@@ -54,7 +54,6 @@ interface ColumnConfig {
   dotColor: string;
   pillClass: string;
   countBadgeClass: string;
-  glowClass: string;
   targetStatus: string;
 }
 
@@ -66,7 +65,6 @@ const COLUMNS: ColumnConfig[] = [
     dotColor: 'bg-slate-400',
     pillClass: 'bg-slate-100 text-slate-700 border border-slate-200/80 dark:bg-slate-800/90 dark:text-slate-300 dark:border-slate-700/80',
     countBadgeClass: 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700',
-    glowClass: 'board-glow-slate',
     targetStatus: 'draft'
   },
   {
@@ -76,7 +74,6 @@ const COLUMNS: ColumnConfig[] = [
     dotColor: 'bg-purple-500',
     pillClass: 'bg-purple-50 text-purple-700 border border-purple-200/80 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800/60',
     countBadgeClass: 'bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60',
-    glowClass: 'board-glow-purple',
     targetStatus: 'planning'
   },
   {
@@ -86,7 +83,6 @@ const COLUMNS: ColumnConfig[] = [
     dotColor: 'bg-sky-500',
     pillClass: 'bg-sky-50 text-sky-700 border border-sky-200/80 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60',
     countBadgeClass: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60',
-    glowClass: 'board-glow-sky',
     targetStatus: 'active'
   },
   {
@@ -96,7 +92,6 @@ const COLUMNS: ColumnConfig[] = [
     dotColor: 'bg-emerald-500',
     pillClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60',
     countBadgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60',
-    glowClass: 'board-glow-emerald',
     targetStatus: 'completed'
   }
 ];
@@ -454,7 +449,7 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                 </div>
 
                 {/* Column Body: Cards List */}
-                <div className="grid gap-2.5 content-start overflow-y-auto max-h-[calc(100dvh-250px)] sm:max-h-[calc(100vh-270px)] -mx-1.5 px-1.5 py-1 custom-scrollbar">
+                <div className="grid gap-2.5 content-start overflow-y-auto max-h-[calc(100dvh-250px)] sm:max-h-[calc(100vh-270px)] -mx-2.5 px-2.5 py-1.5 custom-scrollbar">
                   {(() => {
                     const filteredItems = col.key === 'draft_on_hold'
                       ? items.filter(({ raw }) => {
@@ -568,12 +563,11 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                             if (isCampaign) onSelectCampaign(raw);
                             else onSelectProject(raw);
                           }}
-                          onMouseMove={(e) => {
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            e.currentTarget.style.setProperty('--mouse-x', `${((e.clientX - rect.left) / rect.width) * 100}%`);
-                            e.currentTarget.style.setProperty('--mouse-y', `${((e.clientY - rect.top) / rect.height) * 100}%`);
-                          }}
-                          className={`min-w-0 rounded-[8px] border bg-white dark:bg-[#162436]/95 border-gray-200/90 dark:border-[#2c3e55] hover:border-gray-300 dark:hover:border-[#3e5673] p-3 shadow-2xs hover:shadow-md transition-all relative group grid gap-2 hover-board-card ${col.glowClass} hover:z-30 ${
+                          className={`board-card-shell min-w-0 rounded-[12px] border bg-white dark:bg-[#162436]/95 border-gray-200/90 dark:border-[#2c3e55] p-3 shadow-2xs hover:shadow-md transition-all relative group grid gap-2 hover-magnetic-card hover:z-30 ${
+                            isCampaign
+                              ? 'card-status-campaign magnetic-amber hover:!border-amber-500 dark:hover:!border-amber-400 hover:ring-1 hover:ring-amber-500/40'
+                              : 'card-status-project magnetic-violet hover:!border-violet-500 dark:hover:!border-violet-400 hover:ring-1 hover:ring-violet-500/40'
+                          } ${
                             canManage ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
                           } ${
                             isDragging
@@ -752,9 +746,12 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                           />
 
                           {/* Card Bottom Row: PIC & SUB stack (Matching List view) + Due Date & Priority */}
-                          <div className="grid grid-cols-[1fr_auto] items-center gap-2 pt-2 border-t border-gray-100 dark:border-slate-800/80">
-                            {/* Left: PIC & SUB matching List view exactly */}
-                            <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0 overflow-hidden">
+                          <div
+                            data-dense-pics={(!isCampaign && (picMembers[id] || []).length >= 2 && filteredSubPersons.length > 0) ? 'true' : undefined}
+                            className="board-card-footer pt-2 border-t border-gray-100 dark:border-slate-800/80"
+                          >
+                            {/* Left: PIC & SUB matching List view without clipping */}
+                            <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
                               {/* PIC chính avatars */}
                               <div className="grid grid-flow-col auto-cols-max -space-x-2 shrink-0">
                                 {isCampaign ? (
@@ -765,17 +762,24 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                                   />
                                 ) : (
                                   (picMembers[id] || []).length > 0 ? (
-                                    (picMembers[id] || []).slice(0, 4).map(memberId => {
-                                      const p = people.find(x => String(x.id) === String(memberId));
-                                      return (
-                                        <Avatar
-                                          key={'o' + memberId}
-                                          name={p?.name || '?'}
-                                          src={(p as any)?.avatar_url || undefined}
-                                          className="w-6 h-6 text-[9px] border-2 border-white dark:border-slate-900 shadow-sm z-10"
-                                        />
-                                      );
-                                    })
+                                    <>
+                                      {(picMembers[id] || []).slice(0, 3).map(memberId => {
+                                        const p = people.find(x => String(x.id) === String(memberId));
+                                        return (
+                                          <Avatar
+                                            key={'o' + memberId}
+                                            name={p?.name || '?'}
+                                            src={(p as any)?.avatar_url || undefined}
+                                            className="w-6 h-6 text-[9px] border-2 border-white dark:border-slate-900 shadow-sm z-10"
+                                          />
+                                        );
+                                      })}
+                                      {(picMembers[id] || []).length > 3 && (
+                                        <span className="w-6 h-6 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border-2 border-white dark:border-slate-900 text-[9px] font-bold grid place-items-center shadow-sm z-10">
+                                          +{(picMembers[id] || []).length - 3}
+                                        </span>
+                                      )}
+                                    </>
                                   ) : (
                                     leadPerson ? (
                                       <Avatar
@@ -807,7 +811,7 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                                       SUB
                                     </span>
                                     <div className="grid grid-flow-col auto-cols-max -space-x-1.5">
-                                      {filteredSubPersons.slice(0, 4).map(sp => (
+                                      {filteredSubPersons.slice(0, 3).map(sp => (
                                         <Avatar
                                           key={'s' + sp.id}
                                           name={(sp.name || 'Unknown') + ' (Subtask)'}
@@ -815,6 +819,15 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                                           className="w-5 h-5 text-[8px] border-2 border-white dark:border-slate-900 shadow-sm z-10 opacity-90"
                                         />
                                       ))}
+                                      {filteredSubPersons.length > 3 && (
+                                        <span className={`w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 text-[8px] font-bold grid place-items-center shadow-sm z-10 ${
+                                          isCampaign
+                                            ? 'bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-300'
+                                            : 'bg-violet-100 dark:bg-violet-900/70 text-violet-800 dark:text-violet-300'
+                                        }`}>
+                                          +{filteredSubPersons.length - 3}
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                 </>

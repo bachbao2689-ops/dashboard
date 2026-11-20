@@ -8,7 +8,7 @@ import {useTasks} from './useTasks';
 import {taskKey} from '../lib/taskTracking';
 import {isGlobalManager} from '../lib/roleScope';
 
-type Snapshot = { key: string; data: any; subtasks: any[]; comments: any[]; people: any[]; canManage: boolean; canAddSubtask: boolean };
+type Snapshot = { key: string; data: any; subtasks: any[]; comments: any[]; people: any[]; members: any[]; canManage: boolean; canAddSubtask: boolean };
 const sources = ['projects', 'campaigns', 'project_subtasks', 'campaign_subtasks', 'project_comments', 'activity_log', 'project_members', 'campaign_members'];
 
 export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: string) {
@@ -27,16 +27,17 @@ export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: stri
     if (!profile?.id) return;
     try {
       const parent = kind === 'project'
-        ? supabase.from('projects').select('*, creator:created_by(name,avatar_url)').eq('id', id).single()
-        : supabase.from('campaigns').select('*, lead:lead_id(name,avatar_url), creator:created_by(name,avatar_url)').eq('id', id).single();
+        ? supabase.from('projects').select('*, creator:created_by(name,avatar_url), department:department_id(name)').eq('id', id).single()
+        : supabase.from('campaigns').select('*, lead:lead_id(name,avatar_url), creator:created_by(name,avatar_url), department:department_id(name)').eq('id', id).single();
       const comments = kind === 'project'
         ? supabase.from('project_comments').select('*, author:author_id(name,avatar_url)').eq('project_id', id)
         : supabase.from('activity_log').select('id,user_id,metadata,new_value,created_at,author:user_id(name,avatar_url)').eq('entity_type', 'campaign').eq('entity_id', id).eq('action', 'comment');
-      const [p, rows, thread, people, permission, subtaskPerm] = await Promise.all([
+      const [p, rows, thread, people, memberRows, permission, subtaskPerm] = await Promise.all([
         parent,
         readAll(supabase.from(`${kind}_subtasks`).select('*, assignee:assignee_id(name,avatar_url)').eq(`${kind}_id`, id).order('created_at').order('id')),
         readAll(comments.order('created_at').order('id')),
         readAll(supabase.from('users').select('id,name').eq('is_active', true).order('name').order('id')),
+        readAll(supabase.from(`${kind}_members`).select('user_id, workflow_role, user:user_id(id,name,avatar_url)').eq(`${kind}_id`, id)),
         supabase.rpc('workflow_root', { k: kind, e: id }),
         supabase.rpc('workflow_subtask_create_allowed', { k: kind, e: id })
       ]);
@@ -60,6 +61,7 @@ export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: stri
         data: p.data,
         subtasks: ['deleted', 'archived'].includes((p.data.status || '').toLowerCase()) ? rows : rows.filter(row => !['deleted','archived'].includes(row.status)),
         people,
+        members: memberRows || [],
         canManage,
         canAddSubtask,
         comments: thread.map(c => ({...c, user_id:kind === 'project' ? c.author_id : c.user_id, body:kind === 'project' ? c.body : c.metadata?.body || ''})),
@@ -100,5 +102,5 @@ export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: stri
     const task = byKey.get(taskKey(`${kind}_subtask`, row.id));
     return task ? {...row, status: task.status, quantity: task.quantity, subtask_total_quantity: task.subtask_total_quantity} : row;
   });
-  return { profile, data:visible?.data, subtasks, comments:visible?.comments || [], people:visible?.people || [], canManage:visible?.canManage || false, canAddSubtask:visible?.canAddSubtask || false, loading:!visible && !error, error, busy, refresh, mutate };
+  return { profile, data:visible?.data, subtasks, comments:visible?.comments || [], people:visible?.people || [], members:visible?.members || [], canManage:visible?.canManage || false, canAddSubtask:visible?.canAddSubtask || false, loading:!visible && !error, error, busy, refresh, mutate };
 }

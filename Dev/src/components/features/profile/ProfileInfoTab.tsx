@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAuthStore } from '../../../store/authStore';
-import { Mail, Phone, Briefcase, Building, ShieldCheck } from 'lucide-react';
+import { Mail, Phone, Briefcase, Building, ShieldCheck } from '../../common/icons';
 
 export const ProfileInfoTab: React.FC = () => {
   const user = useAuthStore(state => state.user);

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, X, Bell, RefreshCw, Sparkles } from 'lucide-react';
+import { Check, X, Bell, RefreshCw, Sparkles } from '../common/icons';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../i18n/translations';
 import { useNotificationCenter } from '../../hooks/useNotificationCenter';

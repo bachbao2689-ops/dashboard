@@ -2,14 +2,14 @@ import {FilterPopover} from '../../common/filters/FilterPopover';
 import {ActionButton} from '../../common/ActionButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Bell, BellOff, CalendarDays, CheckCircle2, LayoutGrid, List, ChevronDown, ChevronLeft, ChevronRight, FileText, FolderKanban, Megaphone, RefreshCw, RotateCcw } from 'lucide-react';
+import { AlertCircle, Bell, BellOff, CalendarDays, CheckCircle2, LayoutGrid, List, ChevronDown, ChevronLeft, ChevronRight, FileText, FolderKanban, Megaphone, RefreshCw, RotateCcw } from '../../common/icons';
 import type { CalendarItem } from '../../../lib/profileCalendar';
 import { calendarKindLabel, formatCalendarDay, isCalendarDone, isCalendarOverdue, localDay, monthDays, occursOnCalendar } from '../../../lib/profileCalendar';
 import type { CalendarNotification } from '../../../hooks/useProfileCalendar';
 import { NotificationLog } from './NotificationLog';
 import { ProfileBoardView } from './ProfileBoardView';
 import { Avatar } from '../../common/Avatar';
-import { SearchInput, StatusFilterDropdown } from '../../common/filters';
+import { CalendarRangeSurface, SearchInput, StatusFilterDropdown } from '../../common/filters';
 import { useTranslation } from '../../../i18n/translations';
 import { useUiStore } from '../../../store/uiStore';
 import { useRememberedState } from '../../../hooks/useRememberedState';
@@ -42,6 +42,12 @@ interface Props {
 const filterIds = ['all', 'task', 'project', 'campaign'] as const;
 const rangeIds = ['today', 'three', 'week', 'month'] as const;
 type CalendarRange = (typeof rangeIds)[number] | 'custom';
+const parseIsoLocalNoon = (iso?: string): Date | null => {
+  if (!iso) return null;
+  const parts = iso.slice(0, 10).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(n => Number.isNaN(n))) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2], 12);
+};
 const iconFor = (item: CalendarItem) => item.kind === 'project' ? FolderKanban : item.kind === 'campaign' ? Megaphone : FileText;
 const category = (item: CalendarItem) => item.kind.includes('subtask') ? 'task' : item.kind;
 const eventColor = (item: CalendarItem, today: string) => isCalendarDone(item.status)
@@ -74,11 +80,8 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
   const [rangeOpen, setRangeOpen] = useState(false);
   const [customStart, setCustomStart] = useState<Date | null>(null);
   const [customEnd, setCustomEnd] = useState<Date | null>(null);
-  const [dragStart, setDragStart] = useState<Date | null>(null);
-  const [dragHover, setDragHover] = useState<Date | null>(null);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => new Date().getFullYear());
-  const [pickerMonth, setPickerMonth] = useState(() => new Date().getMonth());
   const [filter, setFilter] = useRememberedState<(typeof filterIds)[number]>('profile.calendarFilter', 'task');
   const [query, setQuery] = useRememberedState('profile.calendarSearch', '');
   const [showNotifications, setShowNotifications] = useState(false);
@@ -279,8 +282,40 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
       : new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + direction * step, 12);
     setCursor(next); setExpandedDays(new Set()); setHovered(null);
   };
-  const selectRange = (next: CalendarRange) => { setRange(next); setCursor(new Date()); setRangeOpen(false); setExpandedDays(new Set()); setHovered(null); };
-  const selectedRangeLabel = range === 'custom' && customStart && customEnd ? `${formatCalendarDay(localDay(customStart))} - ${formatCalendarDay(localDay(customEnd))}` : range === 'today' && localDay(cursor) !== today ? formatCalendarDay(localDay(cursor)) : ranges.find(option => option.id === range)?.label;
+  const handleSelectRangePreset = (nextKey: string) => {
+    setRange(nextKey as CalendarRange);
+    setCustomStart(null);
+    setCustomEnd(null);
+    setCursor(new Date());
+    setExpandedDays(new Set());
+    setHovered(null);
+  };
+  const handleSelectCustomRange = (startIso: string, endIso: string) => {
+    const startDate = parseIsoLocalNoon(startIso);
+    const endDate = parseIsoLocalNoon(endIso || startIso) || startDate;
+    if (!startDate) return;
+    setRange('custom');
+    setCustomStart(startDate);
+    setCustomEnd(endDate);
+    setCursor(startDate);
+    setExpandedDays(new Set());
+    setHovered(null);
+  };
+  const handleClearRange = () => {
+    setRange('month');
+    setCustomStart(null);
+    setCustomEnd(null);
+    setCursor(new Date());
+    setExpandedDays(new Set());
+    setHovered(null);
+  };
+  const selectedRangeLabel = range === 'custom' && customStart && customEnd
+    ? (localDay(customStart) === localDay(customEnd)
+        ? formatCalendarDay(localDay(customStart))
+        : `${formatCalendarDay(localDay(customStart))} - ${formatCalendarDay(localDay(customEnd))}`)
+    : range === 'today' && localDay(cursor) !== today
+      ? formatCalendarDay(localDay(cursor))
+      : ranges.find(option => option.id === range)?.label;
   const periodTitle = lang === 'vi' ? `Tháng ${cursor.getMonth() + 1}, ${cursor.getFullYear()}` : `${cursor.toLocaleString('en-US', { month: 'long' })}, ${cursor.getFullYear()}`;
   const showHover = (item: CalendarItem, element: HTMLElement) => {
     const rect = element.getBoundingClientRect();
@@ -306,7 +341,7 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
         <div className="mobile-actions-row flex flex-wrap items-center gap-2">
           <div className="relative" ref={notifRef}>
             <ActionButton badge={unread.length || undefined} label={t('profile.notifications')} icon={notificationsMuted ? <BellOff size={15} /> : <Bell size={15} />} type="button" onClick={() => setShowNotifications(value => !value)} aria-expanded={showNotifications} className={`hover-magnetic-btn magnetic-blue inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-gray-200 px-3 text-xs font-semibold transition-all dark:border-slate-700 ${showNotifications ? 'bg-primary/10 text-primary dark:bg-slate-700 dark:text-blue-300' : 'text-primary hover:bg-primary/5 dark:text-blue-300'}`}>{t('profile.notifications')}</ActionButton>
-            {showNotifications && <FilterPopover anchorRef={notifRef} panelRef={notifPanelRef} align="right" onClose={() => setShowNotifications(false)} style={{ overflow: 'hidden' }} className="z-[120] w-[min(360px,calc(100vw-24px))] sm:w-[380px] rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden animate-in fade-in zoom-in-95 duration-150"><NotificationLog
+            {showNotifications && <FilterPopover anchorRef={notifRef} panelRef={notifPanelRef} align="right" onClose={() => setShowNotifications(false)} style={{ overflow: 'hidden' }} className="z-[120] w-[min(360px,calc(100vw-24px))] sm:w-[380px] rounded-[12px] overflow-hidden animate-in fade-in zoom-in-95 duration-150"><NotificationLog
               includeTeam={includeTeamNotifications} 
               inline 
               onClose={() => setShowNotifications(false)} 
@@ -421,8 +456,8 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
           </button>
           <p className="mt-0.5 text-xs text-gray-500">{formatCalendarDay(visibleStart)} – {formatCalendarDay(visibleEnd)} · {t('profile.workItemsCount', { count: rangeItems.length })}</p>
           
-          {monthPickerOpen && <FilterPopover anchorRef={monthMenuRef} panelRef={monthPanelRef} align="right" onClose={() => setMonthPickerOpen(false)} className="absolute left-0 top-[calc(100%+8px)] z-[100] w-64 rounded-2xl border border-gray-100 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-800">
-            <div className="mb-3 flex items-center justify-between">
+          {monthPickerOpen && <FilterPopover anchorRef={monthMenuRef} panelRef={monthPanelRef} align="left" onClose={() => setMonthPickerOpen(false)} className="z-[100] w-64 rounded-[12px] p-3">
+            <div className="mb-3 grid grid-cols-[auto_1fr_auto] items-center justify-items-center">
               <button type="button" onClick={() => setPickerYear(y => y - 1)} className="rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-slate-700"><ChevronLeft size={16}/></button>
               <span className="font-bold text-gray-900 dark:!text-white">{pickerYear}</span>
               <button type="button" onClick={() => setPickerYear(y => y + 1)} className="rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-slate-700"><ChevronRight size={16}/></button>
@@ -485,98 +520,41 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
             <List size={15} />
           </button>
         </div>
-        <div className="inline-flex rounded-xl border border-gray-200 dark:border-slate-700"><ActionButton icon={<ChevronLeft size={17} />} type="button" aria-label="Khoảng trước" onClick={() => move(-1)} className="rounded-l-xl p-2.5 hover:bg-primary/5"></ActionButton><div ref={rangeMenuRef} className="relative border-x border-gray-200 dark:border-slate-700">
-          <ActionButton icon={<CalendarDays size={16}/>} type="button" onClick={() => { setPickerMonth(cursor.getMonth()); setPickerYear(cursor.getFullYear()); setRangeOpen(value => !value); setMonthPickerOpen(false); }} aria-expanded={rangeOpen} className="flex h-full min-w-[104px] items-center justify-center gap-1.5 px-3 text-xs font-semibold hover:bg-primary/5">
+        <div className="inline-grid grid-flow-col auto-cols-max items-stretch rounded-xl border border-gray-200 dark:border-slate-700"><ActionButton icon={<ChevronLeft size={17} />} type="button" aria-label="Khoảng trước" onClick={() => move(-1)} className="rounded-l-xl p-2.5 hover:bg-primary/5"></ActionButton><div ref={rangeMenuRef} className="relative border-x border-gray-200 dark:border-slate-700">
+          <ActionButton icon={<CalendarDays size={16}/>} type="button" onClick={() => { setRangeOpen(value => !value); setMonthPickerOpen(false); }} aria-expanded={rangeOpen} className="grid grid-flow-col auto-cols-max h-full min-w-[104px] items-center justify-center gap-1.5 px-3 text-xs font-semibold hover:bg-primary/5">
             {selectedRangeLabel}
-            <ChevronDown size={14} className={`transition-transform ${rangeOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown size={14} className={`transition-transform duration-200 ${rangeOpen ? 'rotate-180' : ''}`} />
           </ActionButton>
-          {rangeOpen && <FilterPopover anchorRef={rangeMenuRef} panelRef={rangePanelRef} align="right" onClose={() => setRangeOpen(false)} className="absolute right-0 top-[calc(100%+8px)] z-50 grid w-[280px] grid-cols-1 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800 sm:w-[320px] sm:grid-cols-[minmax(0,1fr)_8rem]">
-            
-            {/* Calendar Grid */}
-            <div className="p-3 min-w-0">
-              <div className="mb-2 grid grid-cols-[auto_1fr_auto] items-center justify-between">
-                <button type="button" onClick={() => { let m = pickerMonth - 1; let y = pickerYear; if (m < 0) { m = 11; y--; }; setPickerMonth(m); setPickerYear(y); }} className="rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-slate-700"><ChevronLeft size={14}/></button>
-                <span className="text-xs font-bold text-center text-gray-900 dark:!text-white">{lang === 'vi' ? `Tháng ${pickerMonth + 1}, ${pickerYear}` : `${new Date(pickerYear, pickerMonth, 1).toLocaleString('en-US', { month: 'long' })}, ${pickerYear}`}</span>
-                <button type="button" onClick={() => { let m = pickerMonth + 1; let y = pickerYear; if (m > 11) { m = 0; y++; }; setPickerMonth(m); setPickerYear(y); }} className="rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-slate-700"><ChevronRight size={14}/></button>
-              </div>
-              <div className="grid grid-cols-7 gap-1 text-center">
-                {(lang === 'vi' ? ['T2','T3','T4','T5','T6','T7','CN'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']).map(d => <div key={d} className="text-[10px] font-semibold text-gray-400">{d}</div>)}
-                {(() => {
-                  const daysInMonth = new Date(pickerYear, pickerMonth + 1, 0).getDate();
-                  const firstDay = new Date(pickerYear, pickerMonth, 1).getDay();
-                  const offset = (firstDay + 6) % 7;
-                  const days = [];
-                  for (let i = 0; i < offset; i++) days.push(<div key={`e-${i}`} />);
-                  
-                  const activeStart = dragStart || (range === 'custom' ? customStart : cursor);
-                  const activeEnd = dragStart ? dragHover : (range === 'custom' ? customEnd : null);
-                  const s = activeStart && activeEnd ? (activeStart < activeEnd ? activeStart : activeEnd) : activeStart;
-                  const e = activeStart && activeEnd ? (activeStart > activeEnd ? activeStart : activeEnd) : activeEnd;
-                  const sStr = s ? localDay(s) : null;
-                  const eStr = e ? localDay(e) : null;
-
-                  for (let i = 1; i <= daysInMonth; i++) {
-                    const date = new Date(pickerYear, pickerMonth, i, 12);
-                    const dateStr = localDay(date);
-                    
-                    let isSelected = false;
-                    let isRange = false;
-                    
-                    if (range === 'custom' || dragStart) {
-                      if (sStr === dateStr || eStr === dateStr) isSelected = true;
-                      if (sStr && eStr && dateStr > sStr && dateStr < eStr) isRange = true;
-                    } else if (range === 'today') {
-                      isSelected = cursor.getDate() === i && cursor.getMonth() === pickerMonth && cursor.getFullYear() === pickerYear;
-                    }
-                    
-                    days.push(
-                      <div key={i} className={`relative ${isRange ? 'bg-primary/10 dark:bg-primary/20' : ''} ${(isSelected && eStr && dateStr === sStr && sStr !== eStr) ? 'rounded-l-full bg-primary/10 dark:bg-primary/20' : ''} ${(isSelected && sStr && dateStr === eStr && sStr !== eStr) ? 'rounded-r-full bg-primary/10 dark:bg-primary/20' : ''}`}>
-                        <button type="button" 
-                          onPointerEnter={() => { if (dragStart) setDragHover(date); }}
-                          onClick={() => {
-                            if (!dragStart) {
-                              setDragStart(date);
-                              setDragHover(date);
-                              setRange('custom');
-                            } else {
-                              let start = dragStart;
-                              let end = date;
-                              if (end < start) { start = date; end = dragStart; }
-                              setCustomStart(start);
-                              setCustomEnd(end);
-                              setDragStart(null);
-                              setDragHover(null);
-                              setCursor(start);
-                            }
-                          }} 
-                          className={`relative z-10 h-7 w-full rounded-full text-xs font-medium transition-colors ${isSelected ? 'bg-primary text-white shadow-md' : 'text-gray-700 hover:bg-primary/20 dark:text-gray-200 dark:hover:bg-slate-700'}`}>
-                          {i}
-                        </button>
-                      </div>
-                    );
-                  }
-                  return days;
-                })()}
-              </div>
-            </div>
-
-            {/* Presets */}
-            <div className="grid grid-rows-[1fr_auto] border-t border-slate-200/70 bg-[#eef5ff]/40 dark:border-slate-700/80 dark:bg-[#0d1c33]/50 sm:border-l sm:border-t-0">
-              <div className="p-2 space-y-1 overflow-y-auto">
-                {ranges.map(option => (
-                  <button key={option.id} type="button" onClick={() => selectRange(option.id)} className={`block w-full rounded-lg px-3 py-2 text-left text-xs font-semibold ${range === option.id ? 'bg-white text-primary shadow-sm dark:bg-slate-800' : 'text-gray-600 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-slate-700'}`}>
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-              <div className="p-2 border-t border-gray-200 dark:border-slate-700">
-                <button type="button" onClick={() => setRangeOpen(false)} className="w-full rounded-lg bg-primary py-2 text-center text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary/90">
-                  {t('profile.apply')}
-                </button>
-              </div>
-            </div>
-            
-          </FilterPopover>}
+          {rangeOpen && (
+            <FilterPopover
+              anchorRef={rangeMenuRef}
+              panelRef={rangePanelRef}
+              align="right"
+              onClose={() => setRangeOpen(false)}
+              className="rounded-[12px] p-0 overflow-x-hidden max-w-[calc(100vw-24px)] max-h-[85vh] overflow-y-auto custom-scrollbar z-50 animate-in fade-in zoom-in-95 duration-200"
+            >
+              <CalendarRangeSurface
+                calendarFilter={range}
+                customStartDate={range === 'custom' && customStart ? localDay(customStart) : ''}
+                customEndDate={range === 'custom' && customEnd ? localDay(customEnd) : (range === 'custom' && customStart ? localDay(customStart) : '')}
+                displayStartDate={visibleStart}
+                displayEndDate={visibleEnd}
+                presets={[
+                  { key: 'today', label: t('profile.rangeToday'), tone: 'amber' },
+                  { key: 'three', label: t('profile.rangeThreeDays'), tone: 'emerald' },
+                  { key: 'week', label: t('profile.rangeOneWeek'), tone: 'blue' },
+                  { key: 'month', label: t('profile.rangeOneMonth'), tone: 'violet' },
+                ]}
+                presetLayout="grid-3"
+                closeOnPresetSelect={false}
+                allowApplyWithoutCustom={true}
+                onSelectPreset={handleSelectRangePreset}
+                onSelectCustomRange={handleSelectCustomRange}
+                onClear={handleClearRange}
+                onClose={() => setRangeOpen(false)}
+              />
+            </FilterPopover>
+          )}
         </div><ActionButton icon={<ChevronRight size={17} />} type="button" aria-label="Khoảng sau" onClick={() => move(1)} className="rounded-r-xl p-2.5 hover:bg-primary/5"></ActionButton></div><ActionButton icon={<RefreshCw size={16} className={loading ? 'animate-spin' : ''} />} type="button" aria-label="Đồng bộ lịch" title="Đồng bộ lịch" disabled={loading} onClick={onRefresh} className="rounded-xl p-2.5 text-gray-400 hover:bg-primary/5 hover:text-primary"></ActionButton></div>
     </div>
 

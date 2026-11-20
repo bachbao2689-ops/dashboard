@@ -14,7 +14,7 @@ import {
   Paperclip,
   Underline,
   X,
-} from 'lucide-react';
+} from '../../common/icons';
 import toast from 'react-hot-toast';
 import { Avatar } from '../../common/Avatar';
 import { useAuthStore } from '../../../store/authStore';

@@ -10,8 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEV_SRC_ROOT = path.resolve(__dirname, '../src');
 
 test('appUpdateService tracks release label and update notification subscribers cleanly', () => {
-  assert.equal(SOFTWARE_RELEASE_LABEL, 'Ver 1.03');
-  assert.equal(appUpdateService.getReleaseLabel(), 'Ver 1.03');
+  assert.equal(SOFTWARE_RELEASE_LABEL, 'Ver 1.04');
+  assert.equal(appUpdateService.getReleaseLabel(), 'Ver 1.04');
 
   const events = [];
   const unsubscribe = appUpdateService.subscribe((info) => events.push(info));
@@ -128,6 +128,7 @@ test('Software Update tab uses checking default state, Sparkles-free badge, inli
   assert.equal(pageSrc.includes('Light/Dark'), true);
   // Ver 1.03 version history dropdown & Workflow Management / Tracking release notes
   assert.equal(pageSrc.includes('SOFTWARE_UPDATE_VERSIONS'), true);
+  assert.equal(pageSrc.includes("version: 'Ver 1.04'"), true);
   assert.equal(pageSrc.includes("version: 'Ver 1.03'"), true);
   assert.equal(pageSrc.includes("releaseDate: '18/11/2026'"), true);
   assert.equal(pageSrc.includes("titleVi: 'Workflow Management & Tracking'"), true);

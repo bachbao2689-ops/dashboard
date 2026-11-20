@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Check, Sparkles, Lock } from 'lucide-react';
+import { ChevronDown, Check, Sparkles, Lock } from '../../common/icons';
 import { useTranslation } from '../../../i18n/translations';
 import { useAuthStore } from '../../../store/authStore';
 import { canCloseOrCancelTask, isRestrictedClosingStatus } from '../../../lib/roleScope';

@@ -18,7 +18,7 @@ import {
   LayoutGrid,
   Bell,
   RefreshCw,
-} from 'lucide-react';
+} from '../common/icons';
 import { cn } from '../common/KpiCard';
 import { useTranslation } from '../../i18n/translations';
 import { useAuthStore } from '../../store/authStore';

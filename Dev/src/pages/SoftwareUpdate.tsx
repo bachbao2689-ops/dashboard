@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
-} from 'lucide-react';
+} from '../components/common/icons';
 import toast from 'react-hot-toast';
 import { useUiStore } from '../store/uiStore';
 import {
@@ -409,7 +409,125 @@ export const SOFTWARE_UPDATE_V103_SECTIONS_EN: readonly SoftwareUpdateSection[] 
   },
 ] as const;
 
+export const SOFTWARE_UPDATE_V104_SECTIONS_VI: readonly SoftwareUpdateSection[] = [
+  {
+    id: 'unified-brand-calendar',
+    title: 'Lịch Chuẩn Hóa & Đồng Bộ Màu Thương Hiệu',
+    tag: 'Lịch · Bộ lọc',
+    icon: 'sliders',
+    tone: 'blue',
+    summary: 'Đồng bộ một mẫu lịch chọn ngày duy nhất theo màu xanh thương hiệu trên toàn bộ các trang.',
+    highlights: [
+      'Thống nhất giao diện lịch chọn ngày và lọc khoảng thời gian tại Dự án / Chiến dịch, Tất cả Công việc, Quản lý tiến độ, Báo cáo, Năng suất Team và Lịch làm việc cá nhân.',
+      'Toàn bộ nhãn số ngày, thanh chỉ báo ngày bắt đầu / kết thúc, dải ngày đang chọn, nút chọn nhanh và nút Áp dụng sử dụng chung một tông màu xanh thương hiệu đồng nhất trên cả chế độ Sáng và Tối.',
+      'Giữ đầy đủ các nút chọn kỳ nhanh chuyên biệt ở trang Báo cáo (Tuần trước, 1 tuần, 1 tháng, 1 quý, 1 năm) và Lịch làm việc (Hôm nay, 3 ngày, 1 tuần, 1 tháng).',
+    ],
+  },
+  {
+    id: 'detailed-activity-notifications',
+    title: 'Thông Báo & Lịch Sử Hoạt Động Chi Tiết',
+    tag: 'Thông báo · Lịch sử',
+    icon: 'bell',
+    tone: 'emerald',
+    summary: 'Hiển thị rõ nội dung thay đổi trước – sau, tên công việc và Dự án / Chiến dịch liên quan.',
+    highlights: [
+      'Khối Lịch sử hoạt động tại Bảng điều khiển và chuông Thông báo hiển thị chi tiết tên mục vừa thao tác, loại cập nhật cụ thể và nội dung thay đổi từ trạng thái cũ sang trạng thái mới.',
+      'Gắn nhãn mã công việc cùng tên Dự án hoặc Chiến dịch cha ngay dưới từng dòng thông báo và cho phép bấm mở trực tiếp đến mục đó.',
+    ],
+  },
+  {
+    id: 'smooth-persistent-detail-drawer',
+    title: 'Bảng Chi Tiết Cố Định & Tinh Giản Chuyển Động',
+    tag: 'Điều hướng · Bảng chi tiết',
+    icon: 'navigation',
+    tone: 'violet',
+    summary: 'Chuyển đổi mượt tại chỗ giữa Công việc và Dự án / Chiến dịch mà không trượt lặp lại.',
+    highlights: [
+      'Khi đang mở bảng chi tiết bên phải và bấm chuyển giữa Công việc con với Dự án / Chiến dịch cha, nội dung chuyển đổi trực tiếp trong cùng một khung cố định, không chạy lại hiệu ứng trượt ngang.',
+      'Loại bỏ nút Quay lại dư thừa khi đang xem trực tiếp Dự án hoặc Chiến dịch chính trên Tất cả Công việc, Quản lý tiến độ và Lịch cá nhân; đồng bộ thẻ tóm tắt Người phụ trách, Thời gian, Người tạo và Phòng ban.',
+    ],
+  },
+  {
+    id: 'crisp-vector-icons-board',
+    title: 'Hệ Biểu Tượng Sắc Nét & Thẻ Bảng Kanban',
+    tag: 'Giao diện · Bảng',
+    icon: 'palette',
+    tone: 'sky',
+    summary: 'Đồng bộ bộ biểu tượng nét mảnh sắc nét và bố cục thẻ Kanban tự co giãn không cắt chữ.',
+    highlights: [
+      'Chuẩn hóa toàn bộ hệ biểu tượng giao diện sang bộ nét vẽ đồng nhất, hiển thị sắc nét trên mọi độ phân giải màn hình.',
+      'Thẻ Dự án / Chiến dịch và Công việc ở chế độ xem Bảng tự động sắp xếp cụm ảnh đại diện người phụ trách và nhãn hạn chót theo độ rộng cột, không bị cắt khuất.',
+    ],
+  },
+] as const;
+
+export const SOFTWARE_UPDATE_V104_SECTIONS_EN: readonly SoftwareUpdateSection[] = [
+  {
+    id: 'unified-brand-calendar',
+    title: 'Unified Calendar & Brand Color',
+    tag: 'Calendar · Filters',
+    icon: 'sliders',
+    tone: 'blue',
+    summary: 'A single, consistent date and range calendar styled in unified brand blue across every tab.',
+    highlights: [
+      'Unified the date picker and date-range filter experience across Projects / Campaigns, All Tasks, Workflow Management, Reports, Team Workload, and My Calendar.',
+      'All day-count badges, active Start / End underlines, selected range tracks, quick-select buttons, and Apply actions share one consistent brand palette in both Light and Dark Mode.',
+      'Preserves dedicated quick period buttons on Reports (Last Week, 1 Week, 1 Month, 1 Quarter, 1 Year) and My Calendar (Today, 3 Days, 1 Week, 1 Month).',
+    ],
+  },
+  {
+    id: 'detailed-activity-notifications',
+    title: 'Detailed Notifications & Activity History',
+    tag: 'Notifications · History',
+    icon: 'bell',
+    tone: 'emerald',
+    summary: 'Shows clear before-and-after value changes, item titles, and parent Project or Campaign names.',
+    highlights: [
+      'The Dashboard Activity History panel and Notification bell now display the exact item name, specific action badge, and before-to-after field changes.',
+      'Includes task reference codes and parent Project or Campaign context with direct one-click navigation.',
+    ],
+  },
+  {
+    id: 'smooth-persistent-detail-drawer',
+    title: 'Persistent Detail Drawer & Softer Motion',
+    tag: 'Navigation · Drawer',
+    icon: 'navigation',
+    tone: 'violet',
+    summary: 'Switches in-place between Tasks and parent Projects or Campaigns without replaying slide animations.',
+    highlights: [
+      'Navigating between a child Task and its parent Project or Campaign updates content inside one persistent right drawer shell without sliding in again.',
+      'Removed redundant Back buttons when viewing root Projects or Campaigns across All Tasks, Workflow Management, and My Calendar, and aligned the 3-column Owner, Timeline, Creator, and Department summary card.',
+    ],
+  },
+  {
+    id: 'crisp-vector-icons-board',
+    title: 'Unified Vector Icons & Board Cards',
+    tag: 'UI · Board',
+    icon: 'palette',
+    tone: 'sky',
+    summary: 'Crisp unified vector iconography and adaptive Kanban board cards that prevent avatar clipping.',
+    highlights: [
+      'Standardized all interface icons to a single consistent vector set with uniform stroke weight across every screen.',
+      'Kanban board cards automatically adapt owner avatar groups and deadline labels to column width without clipping.',
+    ],
+  },
+] as const;
+
 export const SOFTWARE_UPDATE_VERSIONS: readonly SoftwareUpdateVersionEntry[] = [
+  {
+    version: 'Ver 1.04',
+    releaseDate: '20/11/2026',
+    titleVi: 'Calendar Đồng Bộ, Thông Báo Chi Tiết & Drawer Mượt',
+    titleEn: 'Unified Calendar, Detailed Notifications & Persistent Drawer',
+    scopeVi: 'Lịch Màu Thương Hiệu, Thông Báo & Lịch Sử Chi Tiết, Drawer Cố Định, Biểu Tượng Mới',
+    scopeEn: 'Brand Calendar, Detailed Notifications & History, Persistent Drawer, Unified Icons',
+    detailsSubtitleVi:
+      'Tổng hợp các nâng cấp Ver 1.04: chuẩn hóa lịch chọn ngày đồng bộ một màu thương hiệu trên toàn Dashboard, làm giàu chi tiết Thông báo & Lịch sử hoạt động, gộp bảng chi tiết cố định không trượt lặp lại và đồng bộ bộ biểu tượng mới.',
+    detailsSubtitleEn:
+      'Summary of Ver 1.04 upgrades: unified brand-colored calendar across all tabs, context-enriched Notifications & Activity History, persistent in-place detail drawers with softer motion, and unified vector icons.',
+    sectionsVi: SOFTWARE_UPDATE_V104_SECTIONS_VI,
+    sectionsEn: SOFTWARE_UPDATE_V104_SECTIONS_EN,
+  },
   {
     version: 'Ver 1.03',
     releaseDate: '18/11/2026',

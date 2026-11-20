@@ -2,7 +2,7 @@ import {StatusFilterDropdown} from '../components/common/filters';
 import {ActionButton} from '../components/common/ActionButton';
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Calendar, Plus, User } from 'lucide-react';
+import { Calendar, Plus, User } from '../components/common/icons';
 import { useBorrowRequests } from '../hooks/useBorrowRequests';
 import type { BorrowAction } from '../services/borrowWorkflow';
 import { BorrowRequestDetailModal } from '../components/features/assets/BorrowRequestDetailModal';

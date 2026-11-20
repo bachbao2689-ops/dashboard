@@ -7,7 +7,7 @@ import {
   CheckSquare,
   ExternalLink,
   FolderKanban,
-} from 'lucide-react';
+} from '../common/icons';
 import { StylizedPinIcon } from '../common/StylizedPinIcon';
 import { cn } from '../common/KpiCard';
 import { useTranslation } from '../../i18n/translations';

@@ -11,7 +11,7 @@ import {
   FileText,
   Plus,
   Trash2,
-} from 'lucide-react';
+} from '../../common/icons';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../services/supabase';
 import {

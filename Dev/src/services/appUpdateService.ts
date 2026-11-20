@@ -2,7 +2,7 @@
  * App Update Detection & Notification Service
  */
 
-export const SOFTWARE_RELEASE_LABEL = 'Ver 1.03';
+export const SOFTWARE_RELEASE_LABEL = 'Ver 1.04';
 
 export interface UpdateInfo {
   version: string;

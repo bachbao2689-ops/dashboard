@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { X, QrCode, Camera, CameraOff, ChevronRight } from "lucide-react";
+import { X, QrCode, Camera, CameraOff, ChevronRight } from "../../common/icons";
 import type { Asset } from "../../../hooks/useAssets";
 import toast from "react-hot-toast";
 

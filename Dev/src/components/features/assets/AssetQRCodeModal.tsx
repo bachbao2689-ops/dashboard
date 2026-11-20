@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { X, Printer, Download, Copy, Check } from 'lucide-react';
+import { X, Printer, Download, Copy, Check } from '../../common/icons';
 import toast from 'react-hot-toast';
 
 interface AssetQRCodeModalProps {

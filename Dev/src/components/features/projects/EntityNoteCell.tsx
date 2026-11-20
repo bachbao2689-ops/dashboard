@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Bold, Italic, Underline, Link2, X } from 'lucide-react';
+import { Bold, Italic, Underline, Link2, X } from '../../common/icons';
 import { useTranslation } from '../../../i18n/translations';
 import { supabase } from '../../../services/supabase';
 import { useAuthStore } from '../../../store/authStore';

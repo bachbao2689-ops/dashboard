@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { X } from '../../common/icons';
 import type { BorrowRequest } from '../../../hooks/useBorrowRequests';
 import { useTranslation } from '../../../i18n/translations';
 import { displayDate } from '../../../lib/workflowHub';

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageSquare, X, ArrowRight, Loader2 } from 'lucide-react';
+import { MessageSquare, X, ArrowRight, Loader2 } from './icons';
 import { Avatar } from './Avatar';
 import { supabase } from '../../services/supabase';
 import { readTaskComments, type ThreadComment } from '../../services/taskComments';

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ConfirmDeleteModal } from '../../common/ConfirmDeleteModal';
 import { captureAnchorRect, type AnchorRectSnapshot } from '../../../lib/anchoredPopoverPosition';
-import { Edit3, Trash2, Reply, Loader2 } from 'lucide-react';
+import { Edit3, Trash2, Reply, Loader2 } from '../../common/icons';
 import toast from 'react-hot-toast';
 import { Avatar } from '../../common/Avatar';
 import { RichCommentBody } from './RichCommentBody';

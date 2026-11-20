@@ -29,7 +29,7 @@ import {
   Bot,
   Home,
   RefreshCw
-} from 'lucide-react';
+} from '../common/icons';
 import { Avatar } from '../common/Avatar';
 import { useTranslation } from '../../i18n/translations';
 import { useAuthStore } from '../../store/authStore';

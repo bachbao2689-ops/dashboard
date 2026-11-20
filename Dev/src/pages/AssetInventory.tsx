@@ -4,7 +4,7 @@ import {ActionButton} from '../components/common/ActionButton';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from '../i18n/translations';
-import { Plus, Check, Camera, Laptop, HardDrive, Box, ChevronRight, ChevronDown, Search, X } from 'lucide-react';
+import { Plus, Check, Camera, Laptop, HardDrive, Box, ChevronRight, ChevronDown, Search, X } from '../components/common/icons';
 import { useAssets } from '../hooks/useAssets';
 import type { Asset } from '../hooks/useAssets';
 import { AssetModal } from '../components/features/assets/AssetModal';

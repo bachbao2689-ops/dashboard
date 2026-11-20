@@ -1,6 +1,6 @@
 import {tasksForProfileWeek as tasksForWeeklyReport} from '../../../lib/profileTaskTracking';
 import React, { useEffect, useMemo, useState } from 'react';
-import { BarChart3, BriefcaseBusiness, ChevronDown, FileText, FolderKanban, Megaphone } from 'lucide-react';
+import { BarChart3, BriefcaseBusiness, ChevronDown, FileText, FolderKanban, Megaphone } from '../../common/icons';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../services/supabase';
 import { useAuthStore } from '../../../store/authStore';

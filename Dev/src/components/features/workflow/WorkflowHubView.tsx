@@ -16,10 +16,9 @@ import {
   RotateCcw,
   Info,
   Calendar as CalendarIcon,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+} from '../../common/icons';
 import { Avatar } from '../../common/Avatar';
+import { CalendarRangeSurface, groupPeopleByDepartment } from '../../common/filters';
 import { SlidingToolbarGroup } from '../../common/SlidingToolbarGroup';
 import { useWorkspaceDirectory } from '../../../hooks/useWorkspaceData';
 import { isAdmin, isGlobalManager, isDepartmentLeader } from '../../../lib/roleScope';
@@ -65,12 +64,6 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
   const [hubCalendar, setHubCalendar] = useState<string>('all');
   const [hubCustomStart, setHubCustomStart] = useState<string>('');
   const [hubCustomEnd, setHubCustomEnd] = useState<string>('');
-  const [calViewYear, setCalViewYear] = useState<number>(() => new Date().getFullYear());
-  const [calViewMonth, setCalViewMonth] = useState<number>(() => new Date().getMonth());
-  const [calTempStart, setCalTempStart] = useState<string>('');
-  const [calTempEnd, setCalTempEnd] = useState<string>('');
-  const [calIsPickingEnd, setCalIsPickingEnd] = useState<boolean>(false);
-  const [calHoverDate, setCalHoverDate] = useState<string | null>(null);
 
   const [unphasedSearchQuery, setUnphasedSearchQuery] = useState('');
   const [activePopup, setActivePopup] = useState<'dept' | 'pic' | 'calendar' | 'status' | 'unphased' | null>(null);
@@ -90,14 +83,6 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
   const [showProjectSamplePhases, setShowProjectSamplePhases] = useState(false);
   const [showCampaignSamplePhases, setShowCampaignSamplePhases] = useState(false);
 
-  const formatCalVN = (dateStr?: string | null) => {
-    if (!dateStr) return '';
-    const ymd = dateStr.split('T')[0];
-    const parts = ymd.split('-');
-    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    return dateStr;
-  };
-
   const hasActiveFilter =
     hubTab !== 'all' ||
     hubDept !== 'all' ||
@@ -115,99 +100,15 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
     setHubCalendar('all');
     setHubCustomStart('');
     setHubCustomEnd('');
-    setCalTempStart('');
-    setCalTempEnd('');
-    setCalIsPickingEnd(false);
-    setCalHoverDate(null);
     setActivePopup(null);
     setActiveInfoBox(null);
   };
 
-  const calDaysInMonth = useMemo(() => {
-    return new Date(calViewYear, calViewMonth + 1, 0).getDate();
-  }, [calViewYear, calViewMonth]);
-
-  const calFirstDayOfWeek = useMemo(() => {
-    const day = new Date(calViewYear, calViewMonth, 1).getDay();
-    return (day + 6) % 7; // Monday = 0
-  }, [calViewYear, calViewMonth]);
-
-  const calTodayStr = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }, []);
-
-  const calMonthNamesVi = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
-  const calMonthNamesEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const calWeekDaysVi = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-  const calWeekDaysEn = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-  const calMonthLabel = isEn ? `${calMonthNamesEn[calViewMonth]} ${calViewYear}` : `${calMonthNamesVi[calViewMonth]}, ${calViewYear}`;
-
-  const calPresets = [
-    { key: 'all', label: t('projects.allDates') },
-    { key: 'ongoing', label: t('projects.dateOngoing') },
-    { key: 'this_week', label: t('projects.dateThisWeek') },
-    { key: 'this_month', label: t('projects.dateThisMonth') },
-    { key: 'due_soon', label: t('projects.dateDueSoon') },
-    { key: 'overdue', label: t('projects.dateOverdue') }
-  ];
-
-  const handleCalDayClick = (day: number) => {
-    const formatted = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    if (!calTempStart || (calTempStart && calTempEnd) || !calIsPickingEnd) {
-      setCalTempStart(formatted);
-      setCalTempEnd('');
-      setCalIsPickingEnd(true);
-    } else {
-      if (formatted < calTempStart) {
-        setCalTempEnd(calTempStart);
-        setCalTempStart(formatted);
-      } else {
-        setCalTempEnd(formatted);
-      }
-      setCalIsPickingEnd(false);
-    }
-  };
-
-  const handleCalApply = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!calTempStart) return;
-    const end = calTempEnd || calTempStart;
-    setHubCustomStart(calTempStart);
-    setHubCustomEnd(end);
-    setHubCalendar('custom');
-    setActivePopup(null);
-  };
-
-  const handleCalClear = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setCalTempStart('');
-    setCalTempEnd('');
-    setCalIsPickingEnd(false);
+  const handleCalClear = () => {
     setHubCalendar('all');
     setHubCustomStart('');
     setHubCustomEnd('');
     setActivePopup(null);
-  };
-
-  const handleCalPrevMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (calViewMonth === 0) {
-      setCalViewMonth(11);
-      setCalViewYear((y) => y - 1);
-    } else {
-      setCalViewMonth((m) => m - 1);
-    }
-  };
-
-  const handleCalNextMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (calViewMonth === 11) {
-      setCalViewMonth(0);
-      setCalViewYear((y) => y + 1);
-    } else {
-      setCalViewMonth((m) => m + 1);
-    }
   };
 
 
@@ -250,19 +151,45 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
 
   // People list for PIC dropdown
   const peopleList = useMemo(() => {
+    const deptNameById = new Map<string, string>(
+      (directory.data?.departments || []).map((d) => [String(d.id), d.name])
+    );
+    const userDeptById = new Map<string, string>();
+    for (const u of directory.data?.users || []) {
+      const deptName =
+        (u as any).department?.name ||
+        (u as any).departments?.name ||
+        (u.department_id ? deptNameById.get(String(u.department_id)) : undefined) ||
+        '';
+      if (deptName) userDeptById.set(String(u.id), deptName);
+    }
+
     return (hub.people || []).map((p) => ({
       id: p.id,
       name: p.name,
       avatar_url: p.avatar_url || null,
+      department_name:
+        (p as any).department_name ||
+        (p as any).departments?.name ||
+        userDeptById.get(String(p.id)) ||
+        null,
     }));
-  }, [hub.people]);
+  }, [hub.people, directory.data?.users, directory.data?.departments]);
 
   const [picSearchQuery, setPicSearchQuery] = useState('');
   const filteredPeople = useMemo(() => {
     if (!picSearchQuery.trim()) return peopleList;
     const q = picSearchQuery.trim().toLowerCase();
-    return peopleList.filter((p) => p.name.toLowerCase().includes(q));
+    return peopleList.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.department_name || '').toLowerCase().includes(q)
+    );
   }, [peopleList, picSearchQuery]);
+  const groupedPeople = useMemo(
+    () => groupPeopleByDepartment(filteredPeople, isEn ? 'Other' : 'Khác'),
+    [filteredPeople, isEn]
+  );
 
   // Quy chuẩn màu cho cột Quyền khớp chuẩn tab MemberManagement
   const getMemberRoleBadgeStyle = (role?: string | null) => {
@@ -1711,25 +1638,33 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                     <span>{isEn ? 'All PICs' : 'Tất cả PIC'}</span>
                     {hubPic === 'all' && <Check size={13} />}
                   </button>
-                  <div className="max-h-60 overflow-y-auto space-y-0.5">
-                    {filteredPeople.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setHubPic(String(p.id));
-                          setActivePopup(null);
-                        }}
-                        className={`w-full text-left p-1.5 rounded-[6px] text-xs grid grid-cols-[auto_1fr_auto] items-center gap-2 cursor-pointer transition-colors ${
-                          String(hubPic) === String(p.id)
-                            ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold'
-                            : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <Avatar name={p.name} src={p.avatar_url || undefined} className="w-5 h-5 text-[9px]" />
-                        <span className="truncate">{p.name}</span>
-                        {String(hubPic) === String(p.id) && <Check size={13} />}
-                      </button>
+                  <div className="max-h-60 overflow-y-auto custom-scrollbar grid gap-0.5">
+                    {groupedPeople.map((group) => (
+                      <div key={group.isOther ? '__other__' : group.departmentName} className="grid gap-0.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2 pt-2 pb-1">
+                          <span className="truncate">{group.departmentName}</span>
+                          <span className="tabular-nums">{group.members.length}</span>
+                        </div>
+                        {group.members.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setHubPic(String(p.id));
+                              setActivePopup(null);
+                            }}
+                            className={`w-full text-left p-1.5 rounded-[6px] text-xs grid grid-cols-[auto_1fr_auto] items-center gap-2 cursor-pointer transition-colors ${
+                              String(hubPic) === String(p.id)
+                                ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold'
+                                : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <Avatar name={p.name} src={p.avatar_url || undefined} className="w-5 h-5 text-[9px]" />
+                            <span className="truncate">{p.name}</span>
+                            {String(hubPic) === String(p.id) && <Check size={13} />}
+                          </button>
+                        ))}
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -1744,22 +1679,7 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                 data-filtered={Boolean(hubCalendar !== 'all' || hubCustomStart || hubCustomEnd) ? 'true' : undefined}
                 onClick={() => {
                   setActiveInfoBox(null);
-                  setActivePopup((prev) => {
-                    const next = prev === 'calendar' ? null : 'calendar';
-                    if (next === 'calendar') {
-                      setCalTempStart(hubCustomStart);
-                      setCalTempEnd(hubCustomEnd);
-                      setCalIsPickingEnd(false);
-                      if (hubCustomStart) {
-                        const d = new Date(hubCustomStart);
-                        if (!isNaN(d.getTime())) {
-                          setCalViewYear(d.getFullYear());
-                          setCalViewMonth(d.getMonth());
-                        }
-                      }
-                    }
-                    return next;
-                  });
+                  setActivePopup((prev) => (prev === 'calendar' ? null : 'calendar'));
                 }}
                 title={isEn ? 'Filter by calendar' : 'Lọc theo lịch'}
                 className={`filter-dropdown-trigger w-[34px] h-[34px] rounded-[8px] grid place-items-center transition-colors cursor-pointer ${
@@ -1773,197 +1693,25 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
               {activePopup === 'calendar' && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-0 top-[calc(100%+8px)] z-50 max-w-[calc(100vw-24px)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:w-auto w-76 sm:w-80 p-3 rounded-[10px] bg-white/95 dark:bg-[#0b1324]/95 backdrop-blur-xl border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)] origin-top-left transition-all duration-200 ease-out animate-in fade-in zoom-in-95 space-y-2.5 max-h-[85vh] overflow-y-auto"
+                  className="dropdown-liquid-glass rounded-[12px] p-0 overflow-x-hidden absolute left-0 top-[calc(100%+8px)] z-50 max-w-[calc(100vw-24px)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-h-[85vh] overflow-y-auto custom-scrollbar origin-top-left animate-in fade-in zoom-in-95 duration-200"
                 >
-                  {/* Header */}
-                  <div className="px-1 grid grid-cols-[1fr_auto] items-center justify-between">
-                    <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                      {t('projects.filterCalendar')}
-                    </span>
-                    {(hubCalendar !== 'all' || hubCustomStart || hubCustomEnd) && (
-                      <button
-                        type="button"
-                        onClick={handleCalClear}
-                        className="text-[10px] font-semibold text-rose-500 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
-                      >
-                        {t('common.cancel')} / {t('projects.clearFilters')}
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Presets Grid */}
-                  <div className="grid grid-cols-2 gap-1">
-                    {calPresets.map((opt) => {
-                      const active = hubCalendar === opt.key && !hubCustomStart && !hubCustomEnd;
-                      return (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          onClick={() => {
-                            setHubCalendar(opt.key);
-                            setHubCustomStart('');
-                            setHubCustomEnd('');
-                            setActivePopup(null);
-                          }}
-                          className={`text-left px-2.5 py-1.5 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center justify-between transition-colors cursor-pointer ${
-                            active
-                              ? 'font-bold text-sky-600 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50'
-                              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800'
-                          }`}
-                        >
-                          <span className="truncate">{opt.label}</span>
-                          {active && <Check size={12} className="text-sky-600 dark:text-sky-300 shrink-0 ml-1" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="h-px bg-gray-100 dark:bg-slate-700/80 my-1" />
-
-                  {/* Custom Date Range Section */}
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-[1fr_auto] items-center justify-between px-1">
-                      <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
-                        {t('projects.dateCustom')}
-                      </span>
-                      <span className="text-[10px] text-gray-400">
-                        {calIsPickingEnd
-                          ? (isEn ? 'Select end date' : 'Chọn ngày kết thúc')
-                          : (isEn ? 'Select range' : 'Chọn khoảng ngày')}
-                      </span>
-                    </div>
-
-                    {/* Range display boxes */}
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <div
-                        className={`p-2 rounded-[6px] border text-xs text-center transition-all ${
-                          calTempStart && !calTempEnd && calIsPickingEnd
-                            ? 'border-sky-500 ring-1 ring-sky-500/30 bg-sky-50/50 dark:bg-sky-950/30'
-                            : 'border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900/60'
-                        }`}
-                      >
-                        <div className="text-[9px] uppercase font-bold text-gray-400 mb-0.5">{t('projects.startDate')}</div>
-                        <div className="font-semibold text-gray-800 dark:text-gray-100">
-                          {calTempStart ? formatCalVN(calTempStart) : '—/—/————'}
-                        </div>
-                      </div>
-                      <div
-                        className={`p-2 rounded-[6px] border text-xs text-center transition-all ${
-                          calIsPickingEnd
-                            ? 'border-sky-500 ring-1 ring-sky-500/30 bg-sky-50/50 dark:bg-sky-950/30'
-                            : 'border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900/60'
-                        }`}
-                      >
-                        <div className="text-[9px] uppercase font-bold text-gray-400 mb-0.5">{t('projects.endDate')}</div>
-                        <div className="font-semibold text-gray-800 dark:text-gray-100">
-                          {calTempEnd ? formatCalVN(calTempEnd) : '—/—/————'}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Mini Month Calendar */}
-                    <div className="bg-gray-50/80 dark:bg-slate-900/50 border border-gray-100 dark:border-slate-700/60 rounded-[8px] p-2.5">
-                      {/* Month Navigation */}
-                      <div className="grid grid-cols-[auto_1fr_auto] items-center justify-between mb-2">
-                        <button
-                          type="button"
-                          onClick={handleCalPrevMonth}
-                          className="w-6 h-6 rounded-[6px] grid place-items-center text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                          aria-label="Previous month"
-                        >
-                          <ChevronLeft size={14} />
-                        </button>
-                        <span className="text-xs font-bold text-gray-800 dark:text-white text-center">
-                          {calMonthLabel}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleCalNextMonth}
-                          className="w-6 h-6 rounded-[6px] grid place-items-center text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                          aria-label="Next month"
-                        >
-                          <ChevronRight size={14} />
-                        </button>
-                      </div>
-
-                      {/* Weekdays */}
-                      <div className="grid grid-cols-7 text-center mb-1">
-                        {(isEn ? calWeekDaysEn : calWeekDaysVi).map((d) => (
-                          <span key={d} className="text-[10px] font-bold text-gray-400 py-1">
-                            {d}
-                          </span>
-                        ))}
-                      </div>
-
-                      {/* Days Matrix */}
-                      <div className="grid grid-cols-7 gap-y-0.5 text-center text-xs">
-                        {Array.from({ length: calFirstDayOfWeek }).map((_, i) => (
-                          <span key={`cal-empty-${i}`} className="h-7 w-7" />
-                        ))}
-
-                        {Array.from({ length: calDaysInMonth }).map((_, i) => {
-                          const day = i + 1;
-                          const dateStr = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                          const isToday = dateStr === calTodayStr;
-
-                          const isStart = calTempStart === dateStr;
-                          const isEnd = calTempEnd === dateStr;
-
-                          const effectiveEnd = calTempEnd || (calIsPickingEnd && calHoverDate && calHoverDate >= calTempStart ? calHoverDate : '');
-                          const inRange = calTempStart && effectiveEnd && dateStr > calTempStart && dateStr < effectiveEnd;
-
-                          let cellClass = 'h-7 w-7 mx-auto grid place-items-center text-xs transition-colors cursor-pointer ';
-                          if (isStart && isEnd) {
-                            cellClass += 'bg-[#002e6d] dark:bg-sky-600 text-white font-bold rounded-[6px] shadow-xs';
-                          } else if (isStart) {
-                            cellClass += 'bg-[#002e6d] dark:bg-sky-600 text-white font-bold rounded-l-[6px] rounded-r-none shadow-xs';
-                          } else if (isEnd) {
-                            cellClass += 'bg-[#002e6d] dark:bg-sky-600 text-white font-bold rounded-r-[6px] rounded-l-none shadow-xs';
-                          } else if (inRange) {
-                            cellClass += 'bg-sky-500/15 dark:bg-sky-500/25 text-sky-700 dark:text-sky-300 font-medium rounded-none';
-                          } else {
-                            cellClass += 'text-gray-700 dark:text-gray-200 hover:bg-white dark:hover:bg-slate-800 rounded-[6px] ';
-                            if (isToday) cellClass += 'font-bold text-sky-600 dark:text-sky-400 ring-1 ring-sky-500/30';
-                          }
-
-                          return (
-                            <button
-                              key={day}
-                              type="button"
-                              onClick={() => handleCalDayClick(day)}
-                              onMouseEnter={() => calIsPickingEnd && setCalHoverDate(dateStr)}
-                              className={cellClass}
-                            >
-                              {day}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Custom Range Action Buttons */}
-                    <div className="grid grid-cols-[auto_auto] items-center justify-between gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleCalClear}
-                        className="px-3 py-1.5 text-xs font-semibold text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-[6px] transition-colors cursor-pointer"
-                      >
-                        {t('projects.clearFilters')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleCalApply}
-                        disabled={!calTempStart}
-                        className={`px-4 py-1.5 text-xs font-semibold rounded-[6px] text-white transition-all shadow-xs cursor-pointer ${
-                          calTempStart
-                            ? 'bg-[#002e6d] hover:bg-[#001f4d] dark:bg-blue-600 dark:hover:bg-blue-500'
-                            : 'bg-gray-300 dark:bg-slate-700 text-gray-400 dark:text-slate-500 cursor-not-allowed'
-                        }`}
-                      >
-                        {t('common.save')}
-                      </button>
-                    </div>
-                  </div>
+                  <CalendarRangeSurface
+                    calendarFilter={hubCalendar}
+                    customStartDate={hubCustomStart}
+                    customEndDate={hubCustomEnd}
+                    onSelectPreset={(preset) => {
+                      setHubCalendar(preset);
+                      setHubCustomStart('');
+                      setHubCustomEnd('');
+                    }}
+                    onSelectCustomRange={(start, end) => {
+                      setHubCalendar('custom');
+                      setHubCustomStart(start);
+                      setHubCustomEnd(end);
+                    }}
+                    onClear={handleCalClear}
+                    onClose={() => setActivePopup(null)}
+                  />
                 </div>
               )}
             </div>

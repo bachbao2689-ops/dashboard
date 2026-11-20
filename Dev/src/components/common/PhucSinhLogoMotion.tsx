@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw } from "./icons";
 import "../../styles/phucsinh-logo-motion.css";
 
 export interface PhucSinhLogoMotionProps {

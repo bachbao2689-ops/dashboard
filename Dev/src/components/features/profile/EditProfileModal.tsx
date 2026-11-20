@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Camera, Lock } from "lucide-react";
+import { X, Camera, Lock } from "../../common/icons";
 import { CropModal } from "../../common/CropModal";
 import { useAuthStore, assertOwnAuthAccount } from "../../../store/authStore";
 import toast from "react-hot-toast";

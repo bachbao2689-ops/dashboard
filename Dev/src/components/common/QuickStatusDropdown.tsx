@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Lock } from 'lucide-react';
+import { Check, ChevronDown, Lock } from './icons';
 import { StatusBadge } from './StatusBadge';
 import { useTranslation } from '../../i18n/translations';
 import { useAuthStore } from '../../store/authStore';

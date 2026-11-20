@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Activity, ChevronDown, Calendar, ListTodo, Clock3, CheckCircle2, Check, Trash2, User } from 'lucide-react';
+import { ArrowRight, Activity, ChevronDown, Calendar, ListTodo, Clock3, CheckCircle2, Check, Trash2, User } from '../../common/icons';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../services/supabase';
 import { useTranslation } from '../../../i18n/translations';

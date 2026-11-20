@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, CalendarDays, ChevronRight, FileText, FolderKanban, Megaphone, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronRight, FileText, FolderKanban, Megaphone, X } from '../../common/icons';
 import type { CalendarItem } from '../../../lib/profileCalendar';
 import { calendarKindLabel, formatCalendarDay, isCalendarDone } from '../../../lib/profileCalendar';
 import { useTranslation } from '../../../i18n/translations';

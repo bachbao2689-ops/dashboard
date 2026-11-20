@@ -1,5 +1,5 @@
 import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
-import {ArrowRight, ShieldCheck, Plus, Star, X} from 'lucide-react';
+import {ArrowRight, ShieldCheck, Plus, Star, X} from '../../common/icons';
 import {useAuthStore} from '../../../store/authStore';
 import {isAdmin, isGlobalManager} from '../../../lib/roleScope';
 

@@ -21,7 +21,7 @@ import {
   Users,
   Info,
   X,
-} from 'lucide-react';
+} from './icons';
 import { useNavigate } from 'react-router-dom';
 import { useTeamWorkload } from '../../hooks/useTeamWorkload';
 import { useTranslation } from '../../i18n/translations';

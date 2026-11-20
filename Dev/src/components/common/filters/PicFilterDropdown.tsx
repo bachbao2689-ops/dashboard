@@ -1,7 +1,7 @@
 import {FilterPopover} from './FilterPopover';
 import {ActionButton} from '../ActionButton';
 import React, { useState, useRef, useEffect } from 'react';
-import { Users, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { Users, ChevronDown, CheckCircle2 } from '../icons';
 import { Avatar } from '../Avatar';
 import { useTranslation } from '../../../i18n/translations';
 
@@ -10,7 +10,42 @@ export interface FilterPerson {
   name: string;
   avatar_url?: string | null;
   department_name?: string | null;
+  department?: { name?: string | null } | null;
   departments?: { name: string } | null;
+}
+
+const getPersonDepartmentName = (person: FilterPerson) =>
+  (person.departments?.name || person.department?.name || person.department_name || '').trim();
+
+export interface DepartmentPeopleGroup<T extends FilterPerson = FilterPerson> {
+  departmentName: string;
+  isOther: boolean;
+  members: T[];
+}
+
+export function groupPeopleByDepartment<T extends FilterPerson>(
+  people: T[],
+  otherLabel: string,
+): DepartmentPeopleGroup<T>[] {
+  const groups = new Map<string, T[]>();
+  for (const person of people) {
+    const deptName = getPersonDepartmentName(person);
+    const list = groups.get(deptName);
+    if (list) list.push(person);
+    else groups.set(deptName, [person]);
+  }
+
+  const sortedEntries = Array.from(groups.entries()).sort(([a], [b]) => {
+    if (!a && b) return 1;
+    if (a && !b) return -1;
+    return a.localeCompare(b, 'vi');
+  });
+
+  return sortedEntries.map(([dept, members]) => ({
+    departmentName: dept || otherLabel,
+    isOther: !dept,
+    members: [...members].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi')),
+  }));
 }
 
 interface PicFilterDropdownProps {
@@ -50,7 +85,7 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
   align = 'left',
   compact = false,
 }) => {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const defaultLabel = label || t('projects.filterPic');
   const [searchQuery, setSearchQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
@@ -79,8 +114,16 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
 
   const isFiltered = value !== allKey;
 
-  const filteredPeople = people.filter(p =>
-    p.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredPeople = !normalizedQuery
+    ? people
+    : people.filter(p => {
+        const deptName = getPersonDepartmentName(p).toLowerCase();
+        return p.name.toLowerCase().includes(normalizedQuery) || deptName.includes(normalizedQuery);
+      });
+  const groupedPeople = groupPeopleByDepartment(
+    filteredPeople,
+    lang === 'en' ? 'Other' : 'Khác',
   );
 
   return (
@@ -203,37 +246,43 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
               </button>
             )}
 
-            {filteredPeople.length > 0 && <div className="h-px bg-gray-100 dark:bg-slate-700 my-1" />}
+            {groupedPeople.length > 0 && <div className="h-px bg-gray-100 dark:bg-slate-700 my-1" />}
 
-            {/* People List */}
-            {filteredPeople.map(p => {
-              const active = value === String(p.id);
-              const deptName = p.departments?.name || p.department_name;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    onChange(String(p.id));
-                    onClose();
-                  }}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs flex items-center justify-between hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
-                    active
-                      ? 'font-bold text-primary dark:text-blue-400 bg-primary/5 dark:bg-primary/10'
-                      : 'text-gray-700 dark:text-gray-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Avatar name={p.name} src={p.avatar_url || undefined} className="w-5 h-5 text-[9px] shrink-0" />
-                    <span className="truncate">{p.name}</span>
-                    {deptName && (
-                      <span className="text-[10px] text-gray-400 truncate">({deptName})</span>
-                    )}
+            {/* People List Grouped by Department */}
+            <div className="grid gap-0.5">
+              {groupedPeople.map(group => (
+                <div key={group.isOther ? '__other__' : group.departmentName} className="grid gap-0.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-400 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2.5 pt-2 pb-1">
+                    <span className="truncate">{group.departmentName}</span>
+                    <span className="tabular-nums">{group.members.length}</span>
                   </div>
-                  {active && <CheckCircle2 size={12} className="text-primary dark:text-blue-400 shrink-0" />}
-                </button>
-              );
-            })}
+                  {group.members.map(p => {
+                    const active = value === String(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          onChange(String(p.id));
+                          onClose();
+                        }}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
+                          active
+                            ? 'font-bold text-primary dark:text-blue-400 bg-primary/5 dark:bg-primary/10'
+                            : 'text-gray-700 dark:text-gray-300'
+                        }`}
+                      >
+                        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-w-0">
+                          <Avatar name={p.name} src={p.avatar_url || undefined} className="w-5 h-5 text-[9px] shrink-0" />
+                          <span className="truncate">{p.name}</span>
+                        </div>
+                        {active && <CheckCircle2 size={12} className="text-primary dark:text-blue-400 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
         </FilterPopover>
       )}

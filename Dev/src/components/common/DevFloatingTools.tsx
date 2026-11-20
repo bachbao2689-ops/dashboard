@@ -16,7 +16,7 @@ import {
   Database,
   Globe,
   Loader2,
-} from 'lucide-react';
+} from './icons';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkspaceDirectory } from '../../hooks/useWorkspaceData';
 import { Avatar } from './Avatar';

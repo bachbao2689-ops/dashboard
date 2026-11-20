@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { Search, MoreHorizontal, ChevronDown, ChevronRight } from 'lucide-react';
+import { Search, MoreHorizontal, ChevronDown, ChevronRight } from '../../../common/icons';
 import { TableSkeleton } from '../../../common/Skeleton';
 import { StatusBadge } from '../../../common/StatusBadge';
 import { QuickStatusDropdown } from '../../../common/QuickStatusDropdown';

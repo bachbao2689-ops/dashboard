@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingUp, TrendingDown, CheckCircle2, AlertTriangle, Clock, Users } from 'lucide-react';
+import { TrendingUp, TrendingDown, CheckCircle2, AlertTriangle, Clock, Users } from '../../common/icons';
 import { useProfileWorkload } from '../../../hooks/useProfileWorkload';
 import {completionMetrics} from '../../../lib/taskTracking';
 import { NotificationLog } from './NotificationLog';

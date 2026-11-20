@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from './icons';
 import { AnchoredConfirmPopover } from './AnchoredConfirmPopover';
 import type { AnchorRectSnapshot } from '../../lib/anchoredPopoverPosition';
 

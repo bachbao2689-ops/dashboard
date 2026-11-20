@@ -2,7 +2,7 @@ import {ActionButton} from '../../../common/ActionButton';
 import { SlidingToolbarGroup } from '../../../common/SlidingToolbarGroup';
 import React from 'react';
 import {useMobileReadOnly} from '../../../../hooks/useMobileReadOnly';
-import { Plus, X, ListTodo } from 'lucide-react';
+import { Plus, X, ListTodo } from '../../../common/icons';
 import { useTranslation } from '../../../../i18n/translations';
 import {
   StatusFilterDropdown,

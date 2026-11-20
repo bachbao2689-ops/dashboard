@@ -10,7 +10,7 @@ import { workflowDateError } from '../../../lib/workflowCalendar';
 import { useProjectCampaignDetails } from '../../../hooks/useProjectCampaignDetails';
 import { useWorkflowHub } from '../../../hooks/useWorkflowHub';
 import { WorkflowTrackingSummary } from './WorkflowTrackingSummary';
-import { X, Trash2, Plus, Users, Calendar, Clock3, Check, CheckCircle2, ChevronDown, Edit3, ArrowLeft } from 'lucide-react';
+import { X, Trash2, Plus, Users, Calendar, Clock3, Check, CheckCircle2, ChevronDown, Edit3 } from '../../common/icons';
 import { TaskPinButton } from '../tasks/TaskPinButton';
 import { priorityClass } from './projectPresentation';
 import { Avatar } from '../../common/Avatar';
@@ -46,18 +46,17 @@ type PanelProps = {
   item: any;
   kind: 'project' | 'campaign';
   onClose: () => void;
-  onBack?: () => void;
-  backLabel?: string;
   onOpenSubtask?: (subtask: any, kind: 'project_subtask' | 'campaign_subtask') => void;
   onOpenTask?: (task: any) => void;
   onUpdated?: () => void;
+  embedded?: boolean;
 };
 export function ProjectCampaignDetailPanel(props:PanelProps) {
   useTaskDetailVisibility(Boolean(props.item));
   const profile = useAuthStore(s => s.profile);
   return <ProjectCampaignDetailContent key={`${profile?.id}:${profile?.role}:${profile?.employment_level}:${profile?.department_id}:${props.kind}:${props.item.id}`} {...props} />;
 }
-function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpenSubtask,onOpenTask,onUpdated}:PanelProps) {
+function ProjectCampaignDetailContent({item,kind,onClose,onOpenSubtask,onOpenTask,onUpdated,embedded = false}:PanelProps) {
   const { t, lang } = useTranslation();
   useReadEntityNotifications(kind,item.id);
   const navigate = useNavigate();
@@ -229,7 +228,7 @@ function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpen
 
   // Smart auto-close detail drawer: collapse only on empty space clicks; keep open when clicking interactive UI
   useSmartDrawerOutsideClose({
-    isOpen: Boolean(data),
+    isOpen: Boolean(data) && !embedded,
     disabled: resizing,
     drawerRef: panelRef,
     onClose,
@@ -239,30 +238,21 @@ function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpen
 
   return (
     <>
-      <div 
-        data-drawer-backdrop="true"
-        className="fixed inset-0 bg-slate-900/30 dark:bg-slate-900/60 z-[65] xl:hidden backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+      {!embedded && (
+        <div 
+          data-drawer-backdrop="true"
+          className="fixed inset-0 bg-slate-900/30 dark:bg-slate-900/60 z-[65] xl:hidden backdrop-blur-xs transition-opacity"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
       <aside 
         ref={panelRef}
-        style={{ '--panel-width': `${width}px` } as React.CSSProperties} 
-        className={`dashboard-detail-drawer opacity-100 bg-white dark:bg-[#0a192f] shrink-0 w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--panel-width)] xl:max-w-[min(var(--panel-width),50vw)] ${shadowClass} ${kind === 'project' ? 'border border-violet-500/20' : 'border border-amber-500/20'} z-[70] drawer-slide-in ${!resizing ? 'transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+        style={embedded ? undefined : ({ '--panel-width': `${width}px` } as React.CSSProperties)} 
+        className={embedded ? 'grid grid-rows-[auto_minmax(0,1fr)] h-full min-h-0 w-full bg-white dark:bg-[#0a192f]' : `dashboard-detail-drawer opacity-100 bg-white dark:bg-[#0a192f] shrink-0 w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--panel-width)] xl:max-w-[min(var(--panel-width),50vw)] ${shadowClass} ${kind === 'project' ? 'border border-violet-500/20' : 'border border-amber-500/20'} z-[70] drawer-slide-in ${!resizing ? 'transition-[width] duration-200 ease-out' : ''}`}
       >
-      <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />
-      <div className={`grid ${onBack ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'} items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0`}>
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="min-h-[44px] min-w-[44px] xl:min-h-[36px] xl:min-w-[36px] -ml-2 rounded-[8px] grid place-items-center cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white shrink-0"
-            title={backLabel || (lang === 'en' ? 'Back' : 'Quay lại')}
-            aria-label={backLabel || (lang === 'en' ? 'Back' : 'Quay lại')}
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-        )}
+      {!embedded && <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 min-w-0 self-center">
           <h3 className="font-bold text-xl text-gray-900 dark:text-white break-words leading-snug">{data.name}</h3>
           <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${kind==='project' ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800' : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'} border capitalize whitespace-nowrap shrink-0 self-center`}>{kind === 'project' ? t('projects.projects') : t('projects.campaigns')}</span>
@@ -289,7 +279,7 @@ function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpen
             </div>
             <EntityStatusField value={editStatus} onChange={setEditStatus} />
             <div><label className="text-xs font-semibold text-gray-500 uppercase">{t('common.description')}</label><textarea value={desc} onChange={e=>setDesc(e.target.value)} className="w-full p-2.5 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] outline-none min-h-24 mt-1 text-sm" /></div>
-            <div className="flex gap-3 justify-end mt-6 pt-4 border-t border-gray-100 dark:border-slate-700"><button onClick={() => setEditMode(false)} className="px-5 py-2.5 bg-gray-100 dark:bg-[#0a192f] rounded-[8px] text-sm font-semibold">{t('common.cancel')}</button><button disabled={busy} onClick={saveEdit} className="px-5 py-2.5 bg-[#002e6d] text-white rounded-[8px] text-sm font-semibold">{t('projects.saveChanges')}</button></div>
+            <div className="grid grid-flow-col auto-cols-max gap-3 justify-end mt-6 pt-4 border-t border-gray-100 dark:border-slate-700"><button onClick={() => setEditMode(false)} className="px-5 py-2.5 bg-gray-100 dark:bg-[#0a192f] rounded-[8px] text-sm font-semibold">{t('common.cancel')}</button><button disabled={busy} onClick={saveEdit} className="px-5 py-2.5 bg-[#002e6d] text-white rounded-[8px] text-sm font-semibold">{t('projects.saveChanges')}</button></div>
           </div>
         ) : (
           <div className="space-y-7">
@@ -327,10 +317,62 @@ function ProjectCampaignDetailContent({item,kind,onClose,onBack,backLabel,onOpen
                 </span>
               )}
             </EntityActionBadges>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-[8px] bg-slate-50 dark:bg-[#071325]/50 border border-blue-100 dark:border-slate-700 text-sm">
-              <div><p className="text-[10px] uppercase text-gray-400">{t('common.owner')}</p><div className="mt-1 font-semibold flex items-center gap-2"><Avatar name={data.lead?.name || data.creator?.name || '---'} src={data.lead?.avatar_url || data.creator?.avatar_url} className="w-5 h-5 text-[10px] shadow-sm" /> <span className="line-clamp-1">{data.lead?.name || data.creator?.name || '---'}</span></div></div>
-              <div><p className="text-[10px] uppercase text-gray-400 mb-1">{t('common.timeline')}</p><div className="mt-1 flex items-center gap-1.5 flex-wrap text-sm"><span className="font-normal text-gray-700 dark:text-gray-300">{dateValue(data.start_date)}</span><span className="text-gray-400">–</span><span className="font-bold text-red-600 dark:text-red-400">{dateValue(data.end_date || data.due_date)}</span></div></div>
-              <div><p className="text-[10px] uppercase text-gray-400 mb-1">{lang === 'en' ? 'Department' : 'Phòng ban'}</p><div className="mt-1 font-semibold text-xs text-gray-700 dark:text-gray-300 line-clamp-1">{(data as any).department_name || (data as any).department?.name || (lang === 'en' ? 'Unassigned' : 'Chưa phân')}</div></div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 p-3 sm:p-4 rounded-[8px] bg-slate-50 dark:bg-[#071325]/50 border border-blue-100 dark:border-slate-700 text-sm">
+              <div>
+                <p className="text-[10px] uppercase text-gray-400 mb-1">{t('common.owner')}</p>
+                <div className="mt-1 grid grid-cols-1 gap-1 justify-items-start">
+                  {(details.members || []).length > 0 ? (
+                    (details.members || []).map((m: any) => {
+                      const memberName = m.user?.name || '---';
+                      const isPrimary =
+                        m.workflow_role === 'primary' ||
+                        m.workflow_role === 'lead' ||
+                        (data.lead_id != null && Number(m.user_id) === Number(data.lead_id));
+                      return (
+                        <div
+                          key={m.user_id}
+                          className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 bg-gray-100 dark:bg-slate-800 rounded-full pr-2.5 pl-1 py-0.5 max-w-full"
+                        >
+                          <Avatar name={memberName} src={m.user?.avatar_url || undefined} className="w-5 h-5 text-[10px]" />
+                          <span className="text-xs font-semibold truncate">
+                            {memberName}
+                            {isPrimary && <span className="ml-1 text-primary">· {t('common.primary')}</span>}
+                          </span>
+                        </div>
+                      );
+                    })
+                  ) : data.lead?.name || data.creator?.name ? (
+                    <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 bg-gray-100 dark:bg-slate-800 rounded-full pr-2.5 pl-1 py-0.5 max-w-full">
+                      <Avatar
+                        name={data.lead?.name || data.creator?.name || '---'}
+                        src={data.lead?.avatar_url || data.creator?.avatar_url || undefined}
+                        className="w-5 h-5 text-[10px]"
+                      />
+                      <span className="text-xs font-semibold truncate">
+                        {data.lead?.name || data.creator?.name}
+                        {data.lead?.name && <span className="ml-1 text-primary">· {t('common.primary')}</span>}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-semibold text-gray-500 dark:text-slate-400">{t('common.unassigned')}</span>
+                  )}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase text-gray-400 mb-1">{t('common.timeline')}</p>
+                <div className="mt-1 text-sm leading-snug">
+                  <span className="font-normal text-gray-700 dark:text-gray-300 whitespace-nowrap">{dateValue(data.start_date)}</span>{' '}
+                  <span className="text-gray-400">–</span>{' '}
+                  <span className="font-bold text-red-600 dark:text-red-400 whitespace-nowrap">{dateValue(data.end_date || data.due_date)}</span>
+                </div>
+              </div>
+              <div className="col-span-2 sm:col-span-1 min-w-0">
+                <p className="text-[10px] uppercase text-gray-400">{t('common.creator')}</p>
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 mt-1">
+                  <Avatar name={data.creator?.name || '---'} src={data.creator?.avatar_url} className="w-5 h-5 text-[10px] shadow-sm" />
+                  <span className="line-clamp-1 font-semibold">{data.creator?.name || '---'}</span>
+                </div>
+              </div>
             </div>
             <WorkflowTrackingSummary
               kind={kind}

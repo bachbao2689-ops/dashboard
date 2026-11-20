@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers3, X, Edit3 } from 'lucide-react';
+import { Layers3, X, Edit3 } from '../../common/icons';
 import type { WeeklyReportTask } from './WeeklyReportDrawer';
 
 interface WeeklyReportPreviewProps {
@@ -55,7 +55,7 @@ export const WeeklyReportPreview: React.FC<WeeklyReportPreviewProps> = ({
           )}
           {onClose && (
             <button onClick={onClose} aria-label="Đóng báo cáo" className="p-2 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-gray-500 dark:text-gray-300 transition-colors">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              <X size={18} />
             </button>
           )}
         </div>

@@ -1,7 +1,7 @@
 import {FilterPopover} from './FilterPopover';
 import {ActionButton} from '../ActionButton';
 import React, { useRef, useEffect } from 'react';
-import { CheckCircle2, ChevronDown } from 'lucide-react';
+import { CheckCircle2, ChevronDown } from '../icons';
 import { useTranslation } from '../../../i18n/translations';
 
 export interface StatusFilterOption {

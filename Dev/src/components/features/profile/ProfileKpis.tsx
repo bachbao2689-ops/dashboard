@@ -1,6 +1,6 @@
 import {completionMetrics,taskOpen} from '../../../lib/taskTracking';
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, CheckCircle2, Clock3, PlayCircle, UsersRound, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, PlayCircle, UsersRound, Info } from '../../common/icons';
 import { useProfileWorkload } from '../../../hooks/useProfileWorkload';
 import { useTranslation } from '../../../i18n/translations';
 

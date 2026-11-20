@@ -4,8 +4,11 @@ import { useAuthStore } from '../../../store/authStore';
 import { useTranslation } from '../../../i18n/translations';
 import { isAdmin, isGlobalManager, isDepartmentLeader } from '../../../lib/roleScope';
 import { Avatar } from '../../common/Avatar';
-import { formatNotificationTimestamp } from '../notifications/notificationVisual';
-import { FileText, CheckCircle2, PlusCircle, MessageSquare, Edit3, ArrowRight } from 'lucide-react';
+import { formatNotificationTimestamp, NotificationDetailMeta } from '../notifications/notificationVisual';
+import { useActivityContextLookup } from '../../../hooks/useActivityContextLookup';
+import { formatActivityDetail, type FormattedActivityDetail } from '../../../lib/activityDetailFormatter';
+import { entityLink } from '../../../lib/taskTracking';
+import { FileText, CheckCircle2, PlusCircle, MessageSquare, Edit3, ArrowRight, Clock } from '../../common/icons';
 import { useNavigate } from 'react-router-dom';
 
 interface ActivityItem {
@@ -159,71 +162,93 @@ export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> =
     });
   }, [logs, userMap, profile]);
 
-  const getActionBadge = (action: string) => {
-    const act = (action || '').toLowerCase();
-    if (act.includes('done') || act.includes('complete')) {
-      return {
-        icon: <CheckCircle2 size={10} className="text-emerald-500" />,
-        text: lang === 'en' ? 'Done' : 'Xong',
-        color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-200/90 dark:border-emerald-800/60',
-      };
+  const lookupTargets = useMemo(
+    () =>
+      filteredActivities.slice(0, 20).map(item => ({
+        entity_type: item.entity_type,
+        entity_id: item.entity_id,
+        parent_kind: item.metadata?.parent_kind,
+        parent_id: item.metadata?.parent_id,
+      })),
+    [filteredActivities]
+  );
+
+  const lookups = useActivityContextLookup(lookupTargets, {
+    enabled: filteredActivities.length > 0,
+    extraUsers: users,
+  });
+
+  const visibleActivities = useMemo(() => {
+    const list: Array<{ item: ActivityItem; detail: FormattedActivityDetail }> = [];
+    for (const item of filteredActivities) {
+      const detail = formatActivityDetail(item, lookups, lang);
+      if (detail.isNoise) continue;
+      list.push({ item, detail });
+      if (list.length >= 15) break;
     }
-    if (act.includes('create') || act.includes('add')) {
-      return {
-        icon: <PlusCircle size={10} className="text-blue-500" />,
-        text: lang === 'en' ? 'New' : 'Tạo mới',
-        color: 'text-blue-600 dark:text-sky-400 bg-blue-50/90 dark:bg-blue-950/40 border-blue-200/90 dark:border-blue-800/60',
-      };
+    return list;
+  }, [filteredActivities, lookups, lang]);
+
+  const getActionBadge = (detail: FormattedActivityDetail) => {
+    switch (detail.actionKey) {
+      case 'done':
+        return {
+          icon: <CheckCircle2 size={10} className="text-emerald-500" />,
+          text: detail.actionLabel,
+          color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-200/90 dark:border-emerald-800/60',
+        };
+      case 'create':
+        return {
+          icon: <PlusCircle size={10} className="text-blue-500" />,
+          text: detail.actionLabel,
+          color: 'text-blue-600 dark:text-sky-400 bg-blue-50/90 dark:bg-blue-950/40 border-blue-200/90 dark:border-blue-800/60',
+        };
+      case 'deadline':
+        return {
+          icon: <Clock size={10} className="text-amber-500" />,
+          text: detail.actionLabel,
+          color: 'text-amber-600 dark:text-amber-400 bg-amber-50/90 dark:bg-amber-950/40 border-amber-200/90 dark:border-amber-800/60',
+        };
+      case 'comment':
+      case 'note':
+        return {
+          icon: <MessageSquare size={10} className="text-amber-500" />,
+          text: detail.actionLabel,
+          color: 'text-amber-600 dark:text-amber-400 bg-amber-50/90 dark:bg-amber-950/40 border-amber-200/90 dark:border-amber-800/60',
+        };
+      case 'status':
+        return {
+          icon: <Edit3 size={10} className="text-sky-500" />,
+          text: detail.actionLabel,
+          color: 'text-sky-600 dark:text-sky-400 bg-sky-50/90 dark:bg-sky-950/40 border-sky-200/90 dark:border-sky-800/60',
+        };
+      default:
+        return {
+          icon: <Edit3 size={10} className="text-violet-500" />,
+          text: detail.actionLabel,
+          color: 'text-violet-600 dark:text-violet-400 bg-violet-50/90 dark:bg-violet-950/40 border-violet-200/90 dark:border-violet-800/60',
+        };
     }
-    if (act.includes('comment')) {
-      return {
-        icon: <MessageSquare size={10} className="text-amber-500" />,
-        text: lang === 'en' ? 'Chat' : 'Trao đổi',
-        color: 'text-amber-600 dark:text-amber-400 bg-amber-50/90 dark:bg-amber-950/40 border-amber-200/90 dark:border-amber-800/60',
-      };
-    }
-    return {
-      icon: <Edit3 size={10} className="text-violet-500" />,
-      text: lang === 'en' ? 'Edit' : 'Sửa',
-      color: 'text-violet-600 dark:text-violet-400 bg-violet-50/90 dark:bg-violet-950/40 border-violet-200/90 dark:border-violet-800/60',
-    };
   };
 
-  const getActionSummary = (item: ActivityItem) => {
-    const meta = item.metadata || {};
-    const rawTitle = meta.title || meta.task_title || meta.name;
-    const fallbackTitle =
-      item.entity_type === 'project'
-        ? (lang === 'en' ? 'Project' : 'Dự án')
-        : item.entity_type === 'campaign'
-        ? (lang === 'en' ? 'Campaign' : 'Chiến dịch')
-        : (lang === 'en' ? 'Task' : 'Công việc');
-
-    // Filter out raw UUIDs
-    const isUuid = typeof rawTitle === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}/i.test(rawTitle);
-    const displayTitle = !rawTitle || isUuid
-      ? fallbackTitle
-      : rawTitle.length > 34
-      ? `${rawTitle.slice(0, 33)}…`
-      : rawTitle;
-
-    const body = meta.body ? `: "${meta.body.slice(0, 24)}${meta.body.length > 24 ? '…' : ''}"` : '';
-
-    const act = (item.action || '').toLowerCase();
-    if (act.includes('comment')) {
-      return `${lang === 'en' ? 'Note' : 'Ý kiến'}: ${displayTitle}${body}`;
+  const getEntityToneClass = (tone: FormattedActivityDetail['entityTone']) => {
+    switch (tone) {
+      case 'project':
+        return 'bg-violet-50/90 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-800/60';
+      case 'campaign':
+        return 'bg-amber-50/90 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60';
+      case 'task':
+        return 'bg-blue-50/90 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200/80 dark:border-blue-800/60';
+      default:
+        return 'bg-slate-100/90 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700/70';
     }
-    if (act.includes('complete') || act.includes('done')) {
-      return `${lang === 'en' ? 'Done' : 'Đã xong'}: ${displayTitle}`;
-    }
-    if (act.includes('create') || act.includes('add')) {
-      return `${lang === 'en' ? 'Created' : 'Mở mới'}: ${displayTitle}`;
-    }
-    return `${lang === 'en' ? 'Updated' : 'Cập nhật'}: ${displayTitle}`;
   };
 
   const handleItemClick = (item: ActivityItem) => {
-    if (item.entity_type === 'project' || item.entity_type === 'campaign') {
+    const link = entityLink(item.entity_type, item.entity_id, item.metadata);
+    if (link) {
+      navigate(link);
+    } else if (item.entity_type === 'project' || item.entity_type === 'campaign') {
       navigate('/projects');
     } else {
       navigate(`/tasks?task=${encodeURIComponent(item.entity_id)}`);
@@ -258,7 +283,7 @@ export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> =
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-r-transparent mb-1" />
           <span>{t('common.loading')}</span>
         </div>
-      ) : filteredActivities.length === 0 ? (
+      ) : visibleActivities.length === 0 ? (
         <div className="grid grid-cols-1 place-items-center text-center py-5">
           <FileText size={22} className="text-[#b9c6d8] dark:text-slate-500 mb-1.5" />
           <h3 className="text-sm font-bold text-gray-900 dark:text-white">{t('dashboard.noHistory')}</h3>
@@ -271,11 +296,10 @@ export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> =
           </p>
         </div>
       ) : (
-        <div className="max-h-[185px] [@media(min-height:980px)]:max-h-[320px] overflow-y-auto space-y-1.5 pr-0.5 custom-scrollbar">
-          {filteredActivities.slice(0, 15).map(item => {
+        <div className="max-h-[260px] [@media(min-height:980px)]:max-h-[380px] overflow-y-auto grid grid-cols-1 gap-1.5 pr-0.5 custom-scrollbar">
+          {visibleActivities.map(({ item, detail }) => {
             const author = userMap.get(String(item.user_id));
-            const badge = getActionBadge(item.action);
-            const summary = getActionSummary(item);
+            const badge = getActionBadge(detail);
 
             return (
               <div
@@ -291,18 +315,24 @@ export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> =
                   />
                 </div>
                 <div className="min-w-0 grid grid-cols-1 gap-0.5">
-                  <div className="grid grid-flow-col auto-cols-max justify-between items-center gap-1">
-                    <span className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[130px]">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+                    <span className="text-xs font-bold text-gray-900 dark:text-white truncate min-w-0">
                       {author?.name || 'Thành viên'}
                     </span>
-                    <span className={`px-1.5 py-0.2 rounded-[4px] text-[9px] font-semibold border grid grid-flow-col auto-cols-max items-center gap-1 ${badge.color}`}>
-                      {badge.icon}
-                      <span>{badge.text}</span>
-                    </span>
+                    <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1 shrink-0">
+                      <span className={`px-1.5 py-px rounded-[4px] text-[9px] font-bold border ${getEntityToneClass(detail.entityTone)}`}>
+                        {detail.entityKindLabel}
+                      </span>
+                      <span className={`px-1.5 py-px rounded-[4px] text-[9px] font-semibold border grid grid-flow-col auto-cols-max items-center gap-1 ${badge.color}`}>
+                        {badge.icon}
+                        <span>{badge.text}</span>
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-gray-600 dark:text-slate-300 font-medium line-clamp-2 leading-tight">
-                    {summary}
+                  <p className="text-[11.5px] text-gray-800 dark:text-slate-100 font-semibold line-clamp-2 leading-snug">
+                    {detail.entityTitle}
                   </p>
+                  <NotificationDetailMeta detail={detail} />
                   <div className="grid grid-flow-col auto-cols-max justify-between items-center text-[10px] text-gray-400 dark:text-slate-500 mt-0.5">
                     <time>{formatNotificationTimestamp(item.created_at, lang)}</time>
                     <span className="opacity-0 group-hover:opacity-100 transition-opacity text-primary dark:text-sky-400 font-semibold grid grid-flow-col auto-cols-max items-center gap-0.5">

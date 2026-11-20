@@ -25,6 +25,7 @@ import type { FilterPerson } from '../components/common/filters';
 import { useAuthStore } from '../store/authStore';
 import { isGlobalManager, isAdmin, isDepartmentLeader, canCloseOrCancelTask, isRestrictedClosingStatus } from '../lib/roleScope';
 import { useRememberedState } from '../hooks/useRememberedState';
+import { useSmartDrawerOutsideClose } from '../hooks/useSmartDrawerOutsideClose';
 import { useTranslation } from '../i18n/translations';
 import { updateTrackedTask } from '../services/workspaceTasks';
 import { supabase } from '../services/supabase';
@@ -93,6 +94,7 @@ export const TaskList: React.FC = () => {
         id: String(profile.id),
         name: profile.name || 'Me',
         avatar_url: profile.avatar_url,
+        department_name: profile.department_name,
       }];
     }
 
@@ -107,7 +109,7 @@ export const TaskList: React.FC = () => {
         return (targetDeptId && pDept === String(targetDeptId)) || (targetDeptName && pDeptName === targetDeptName) || tasks.some(t=>String(t.assignee_id)===String(p.id));
       });
       if (profile && !list.some(p => String(p.id) === String(profileId))) {
-        list.push({ id: String(profile.id), name: profile.name || 'Leader', avatar_url: profile.avatar_url });
+        list.push({ id: String(profile.id), name: profile.name || 'Leader', avatar_url: profile.avatar_url, department_name: profile.department_name });
       }
       return list;
     }
@@ -166,6 +168,45 @@ export const TaskList: React.FC = () => {
     nextParams.set('task', nextTaskId);
     setSearchParams(nextParams, { replace: true });
   };
+
+  const detailDrawerOpen = Boolean(parentDrawer || selectedTask);
+  const detailDrawerRef = useRef<HTMLDivElement>(null);
+  const [drawerResizing, setDrawerResizing] = useState(false);
+  const [drawerWidth, setDrawerWidth] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('task_detail_panel_width') || localStorage.getItem('project_detail_panel_width'));
+      return saved >= 420 && saved <= 960 ? saved : 540;
+    } catch {
+      return 540;
+    }
+  });
+
+  useEffect(() => {
+    if (!drawerResizing) return;
+    const handleMove = (e: MouseEvent) => {
+      const next = Math.max(420, Math.min(window.innerWidth - 64, window.innerWidth - e.clientX));
+      setDrawerWidth(next);
+      try { localStorage.setItem('task_detail_panel_width', String(Math.round(next))); } catch {}
+    };
+    const handleUp = () => setDrawerResizing(false);
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleUp);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    return () => {
+      window.removeEventListener('mousemove', handleMove);
+      window.removeEventListener('mouseup', handleUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, [drawerResizing]);
+
+  useSmartDrawerOutsideClose({
+    isOpen: detailDrawerOpen,
+    disabled: drawerResizing,
+    drawerRef: detailDrawerRef,
+    onClose: closeTaskAndClearParam,
+  });
 
   useEffect(() => {
     if (searchParams.get("action") === "new") {
@@ -431,7 +472,7 @@ export const TaskList: React.FC = () => {
   }, [filteredTasks, groupBy]);
 
   return (
-    <TaskListLayout panelKey={isModalOpen ? 'create' : parentDrawer ? `${parentDrawer.kind}:${parentDrawer.id}` : selectedTask?.id || null}>
+    <TaskListLayout panelKey={isModalOpen ? 'create' : detailDrawerOpen ? 'detail' : null}>
       <div className="task-list-main" data-detail-open={Boolean(selectedTask || parentDrawer)}>
         {error && <p role="alert">{error}</p>}
         <div ref={toolbarContainerRef} className="w-full">
@@ -533,77 +574,111 @@ export const TaskList: React.FC = () => {
         />
       </div>
 
-      {!parentDrawer && selectedTask && (selectedTask.id.startsWith('ps-') || selectedTask.id.startsWith('cs-')) ? (
-        <SubtaskDetailPanel
-          subtask={{ ...selectedTask, id: selectedTask.id.slice(3) }}
-          entityType={selectedTask.id.startsWith('ps-') ? 'project_subtask' : 'campaign_subtask'}
-          parentName={selectedTask.project?.name || selectedTask.campaign?.name}
-          profile={profile}
-          people={allPeople as any}
-          onClose={closeTaskAndClearParam}
-          onOpenParent={({ kind, id, name }) => setParentDrawer({ kind, id, name })}
-          onUpdated={updated => {
-            if (updated) setSelectedTask((current: any) => ({ ...current, ...updated, id: current.id }));
-            void refetch();
-          }}
-        />
-      ) : (
-        <TaskDetailPanel
-          task={selectedTask}
-          isOpen={Boolean(selectedTask && !parentDrawer)}
-          onClose={closeTaskAndClearParam}
-          onOpenParent={({ kind, id, name }) => setParentDrawer({ kind, id, name })}
-          onTaskUpdated={(updated) => {
-            if (updated) setSelectedTask((current: any) => ({ ...current, ...updated }));
-            refetch();
-          }}
+      {detailDrawerOpen && (
+        <div
+          data-drawer-backdrop="true"
+          className="fixed inset-0 bg-slate-900/30 dark:bg-slate-900/60 z-[65] xl:hidden backdrop-blur-xs transition-opacity"
+          onClick={closeTaskAndClearParam}
+          aria-hidden="true"
         />
       )}
 
-      {parentDrawer && (
-        <ProjectCampaignDetailPanel
-          item={{
-            id: parentDrawer.id,
-            name: parentDrawer.name || (parentDrawer.kind === 'campaign' ? t('projects.campaigns') : t('projects.projects')),
-          }}
-          kind={parentDrawer.kind}
-          onBack={() => setParentDrawer(null)}
-          backLabel={
-            selectedTask
-              ? (lang === 'en' ? `Back to task: ${selectedTask.title}` : `Quay lại công việc: ${selectedTask.title}`)
-              : (lang === 'en' ? 'Back' : 'Quay lại')
-          }
-          onClose={closeTaskAndClearParam}
-          onOpenSubtask={(subtask, subKind) => {
-            const rawId = String(subtask.id).replace(/^(ps|cs)-/, '');
-            const prefixedId = taskKey(subKind, rawId);
-            const matched = tasks.find(item => String(item.id) === prefixedId || String(item.id) === rawId);
-            openTaskInPlaceFromParent(
-              matched || {
-                ...subtask,
-                id: prefixedId,
-                ...(subKind === 'project_subtask'
-                  ? { project_id: parentDrawer.id, project: { id: parentDrawer.id, name: parentDrawer.name } }
-                  : { campaign_id: parentDrawer.id, campaign: { id: parentDrawer.id, name: parentDrawer.name } }),
-              }
-            );
-          }}
-          onOpenTask={(task) => {
-            const taskId = String(task.id);
-            const matched = tasks.find(item => String(item.id) === taskId);
-            openTaskInPlaceFromParent(
-              matched || {
-                ...task,
-                id: taskId,
-                ...(parentDrawer.kind === 'project'
-                  ? { project_id: parentDrawer.id, project: task.project || { id: parentDrawer.id, name: parentDrawer.name } }
-                  : { campaign_id: parentDrawer.id, campaign: task.campaign || { id: parentDrawer.id, name: parentDrawer.name } }),
-              }
-            );
-          }}
-          onUpdated={() => void refetch()}
-        />
-      )}
+      {/* Persistent Right Detail Panel — synced with Projects/Campaigns (zero slide replay on Back or view switch) */}
+      <div
+        ref={detailDrawerRef}
+        inert={!detailDrawerOpen}
+        aria-hidden={!detailDrawerOpen}
+        style={{ '--panel-width': `${drawerWidth}px` } as React.CSSProperties}
+        className={`dashboard-detail-drawer bg-white dark:bg-[#0a192f] shrink-0 ${
+          detailDrawerOpen
+            ? 'w-full max-w-full xl:max-w-[min(var(--panel-width),50vw)] xl:w-[var(--panel-width)] opacity-100 pointer-events-auto border ' +
+              (parentDrawer?.kind === 'campaign'
+                ? 'shadow-drawer-campaign border-amber-500/20'
+                : parentDrawer?.kind === 'project'
+                  ? 'shadow-drawer-project border-violet-500/20'
+                  : 'shadow-drawer-task border-blue-500/20')
+            : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'
+        } z-[70] ${!drawerResizing ? 'transition-[width,opacity] duration-200 ease-out' : ''}`}
+      >
+        {detailDrawerOpen && (
+          <div
+            onMouseDown={(e) => { e.preventDefault(); setDrawerResizing(true); }}
+            title={lang === 'en' ? 'Drag to resize panel' : 'Kéo để thay đổi độ rộng bảng'}
+            className="hidden xl:grid place-items-center absolute left-0 inset-y-0 w-3.5 cursor-col-resize z-30 group/resize select-none"
+          >
+            <div className={`w-1 rounded-full transition-all duration-200 ${drawerResizing ? 'bg-blue-500 h-16 w-1.5 shadow-xs' : 'h-12 bg-slate-300/80 dark:bg-slate-600/80 group-hover/resize:bg-blue-500 group-hover/resize:h-16 group-hover/resize:w-1.5 shadow-xs'}`} />
+          </div>
+        )}
+
+        {parentDrawer ? (
+          <ProjectCampaignDetailPanel
+            embedded
+            item={{
+              id: parentDrawer.id,
+              name: parentDrawer.name || (parentDrawer.kind === 'campaign' ? t('projects.campaigns') : t('projects.projects')),
+            }}
+            kind={parentDrawer.kind}
+            onClose={closeTaskAndClearParam}
+            onOpenSubtask={(subtask, subKind) => {
+              const rawId = String(subtask.id).replace(/^(ps|cs)-/, '');
+              const prefixedId = taskKey(subKind, rawId);
+              const matched = tasks.find(item => String(item.id) === prefixedId || String(item.id) === rawId);
+              openTaskInPlaceFromParent(
+                matched || {
+                  ...subtask,
+                  id: prefixedId,
+                  ...(subKind === 'project_subtask'
+                    ? { project_id: parentDrawer.id, project: { id: parentDrawer.id, name: parentDrawer.name } }
+                    : { campaign_id: parentDrawer.id, campaign: { id: parentDrawer.id, name: parentDrawer.name } }),
+                }
+              );
+            }}
+            onOpenTask={(task) => {
+              const taskId = String(task.id);
+              const matched = tasks.find(item => String(item.id) === taskId);
+              openTaskInPlaceFromParent(
+                matched || {
+                  ...task,
+                  id: taskId,
+                  ...(parentDrawer.kind === 'project'
+                    ? { project_id: parentDrawer.id, project: task.project || { id: parentDrawer.id, name: parentDrawer.name } }
+                    : { campaign_id: parentDrawer.id, campaign: task.campaign || { id: parentDrawer.id, name: parentDrawer.name } }),
+                }
+              );
+            }}
+            onUpdated={() => void refetch()}
+          />
+        ) : selectedTask ? (
+          (selectedTask.id.startsWith('ps-') || selectedTask.id.startsWith('cs-')) ? (
+            <SubtaskDetailPanel
+              embedded
+              subtask={{ ...selectedTask, id: selectedTask.id.slice(3) }}
+              entityType={selectedTask.id.startsWith('ps-') ? 'project_subtask' : 'campaign_subtask'}
+              parentName={selectedTask.project?.name || selectedTask.campaign?.name}
+              profile={profile}
+              people={allPeople as any}
+              onClose={closeTaskAndClearParam}
+              onOpenParent={({ kind, id, name }) => setParentDrawer({ kind, id, name })}
+              onUpdated={updated => {
+                if (updated) setSelectedTask((current: any) => ({ ...current, ...updated, id: current.id }));
+                void refetch();
+              }}
+            />
+          ) : (
+            <TaskDetailPanel
+              embedded
+              task={selectedTask}
+              isOpen
+              onClose={closeTaskAndClearParam}
+              onOpenParent={({ kind, id, name }) => setParentDrawer({ kind, id, name })}
+              onTaskUpdated={(updated) => {
+                if (updated) setSelectedTask((current: any) => ({ ...current, ...updated }));
+                refetch();
+              }}
+            />
+          )
+        ) : null}
+      </div>
 
       <TaskModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSuccess={refetch} />
       <ConfirmDeleteModal

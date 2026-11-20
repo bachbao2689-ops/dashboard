@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X, RefreshCcw, FolderKanban, Megaphone, CheckSquare, Trash2, ChevronDown, ChevronRight, Archive } from "lucide-react";
+import { X, RefreshCcw, FolderKanban, Megaphone, CheckSquare, Trash2, ChevronDown, ChevronRight, Archive } from "../../common/icons";
 import { supabase } from "../../../services/supabase";
 import toast from "react-hot-toast";
 

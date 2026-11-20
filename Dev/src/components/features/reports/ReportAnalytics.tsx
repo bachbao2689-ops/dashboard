@@ -6,6 +6,7 @@ import { useReports } from '../../../hooks/useReports';
 import type { TimeRange, StaffReportMember } from '../../../hooks/useReports';
 import { useTranslation } from '../../../i18n/translations';
 import { FilterPopover } from '../../common/filters/FilterPopover';
+import { CalendarRangeSurface } from '../../common/filters';
 import { DashboardAllocationChart } from '../dashboard/DashboardAllocationChart';
 import { useUiStore } from '../../../store/uiStore';
 import { taskDay, taskOpen, taskDone, taskBucket } from '../../../lib/taskTracking';
@@ -34,20 +35,18 @@ import {
   ShieldAlert,
   ChevronDown,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   ImagePlus,
   Camera,
   Info,
   Printer,
   ClipboardList,
-} from 'lucide-react';
+} from '../../common/icons';
 
 type StaffTrackFilter = 'all' | 'project' | 'campaign';
 const staffTaskTrack = (task: any) =>
   task.project?.id || task.project_id ? 'project' : task.campaign?.id || task.campaign_id ? 'campaign' : null;
 const staffTrackCount = (tasks: any[], kind: 'project' | 'campaign') =>
-  new Set(tasks.filter(task => staffTaskTrack(task) === kind).map(task => String(task[kind]?.id || task[`${kind}_id`]))).size;
+  tasks.filter(task => staffTaskTrack(task) === kind).length;
 
 const getStaffRoleKey = (m: StaffReportMember) => {
   const sys = (m.systemRole || '').toLowerCase();
@@ -1122,10 +1121,6 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
 
   // Profile-style Calendar Popover State
   const [rangeOpen, setRangeOpen] = useState(false);
-  const [dragStart, setDragStart] = useState<Date | null>(null);
-  const [dragHover, setDragHover] = useState<Date | null>(null);
-  const [pickerYear, setPickerYear] = useState(() => new Date().getFullYear());
-  const [pickerMonth, setPickerMonth] = useState(() => new Date().getMonth());
   const rangeMenuRef = useRef<HTMLDivElement>(null);
   const rangePanelRef = useRef<HTMLDivElement>(null);
 
@@ -1151,8 +1146,6 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
       }
       if (rangeOpen && !rangeMenuRef.current?.contains(target) && !rangePanelRef.current?.contains(target)) {
         setRangeOpen(false);
-        setDragStart(null);
-        setDragHover(null);
       }
       if (actionMenuOpen && !actionMenuRef.current?.contains(target) && !actionPanelRef.current?.contains(target)) {
         setActionMenuOpen(false);
@@ -1162,8 +1155,6 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
       if (e.key === 'Escape') {
         if (rangeOpen) {
           setRangeOpen(false);
-          setDragStart(null);
-          setDragHover(null);
         }
         if (actionMenuOpen) {
           setActionMenuOpen(false);
@@ -1421,9 +1412,6 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
                     const next = mobileActiveBtn === 'calendar' ? null : 'calendar';
                     setMobileActiveBtn(next);
                     if (next === 'calendar') {
-                      const cur = new Date(`${cursorDate || defaultToday}T12:00:00Z`);
-                      setPickerMonth(cur.getMonth());
-                      setPickerYear(cur.getFullYear());
                       setRangeOpen(true);
                     }
                   }}
@@ -1438,9 +1426,6 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
                   disabled={standalone}
                   onClick={() => {
                     if (standalone) return;
-                    const cur = new Date(`${cursorDate || defaultToday}T12:00:00Z`);
-                    setPickerMonth(cur.getMonth());
-                    setPickerYear(cur.getFullYear());
                     setRangeOpen((prev) => !prev);
                   }}
                   aria-expanded={rangeOpen}
@@ -1457,7 +1442,7 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
                   )}
                 </button>
 
-                    {/* 2-Column Calendar Popover */}
+                    {/* Unified Calendar Popover */}
                     {rangeOpen && (
                       <FilterPopover
                         anchorRef={rangeMenuRef}
@@ -1465,226 +1450,43 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
                         align="right"
                         onClose={() => {
                           setRangeOpen(false);
-                          setDragStart(null);
-                          setDragHover(null);
                           setMobileActiveBtn(null);
                         }}
-                        className="absolute right-0 top-[calc(100%+8px)] z-50 grid grid-cols-1 sm:grid-cols-[1fr_132px] overflow-hidden rounded-[8px] border border-gray-100 bg-white shadow-xl dark:border-slate-700/80 dark:bg-[#0a192f] w-[280px] sm:w-[420px] animate-in fade-in zoom-in-95 duration-150"
+                        className="rounded-[12px] p-0 overflow-x-hidden max-w-[calc(100vw-24px)] max-h-[85vh] overflow-y-auto custom-scrollbar z-50 animate-in fade-in zoom-in-95 duration-200"
                       >
-                        {/* Left: Calendar Month Grid with Drag Range */}
-                        <div className="p-3">
-                          <div className="mb-2 grid grid-cols-[auto_1fr_auto] items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                let m = pickerMonth - 1;
-                                let y = pickerYear;
-                                if (m < 0) {
-                                  m = 11;
-                                  y--;
-                                }
-                                setPickerMonth(m);
-                                setPickerYear(y);
-                              }}
-                              className="grid place-items-center rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-[#0f1e36] text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-                              aria-label="Tháng trước"
-                            >
-                              <ChevronLeft className="w-3.5 h-3.5" />
-                            </button>
-                            <span className="text-xs font-bold text-center text-gray-900 dark:!text-white">
-                              {lang === 'vi'
-                                ? `Tháng ${pickerMonth + 1}, ${pickerYear}`
-                                : `${new Date(pickerYear, pickerMonth, 1).toLocaleString('en-US', { month: 'long' })}, ${pickerYear}`}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                let m = pickerMonth + 1;
-                                let y = pickerYear;
-                                if (m > 11) {
-                                  m = 0;
-                                  y++;
-                                }
-                                setPickerMonth(m);
-                                setPickerYear(y);
-                              }}
-                              className="grid place-items-center rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-[#0f1e36] text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-                              aria-label="Tháng sau"
-                            >
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-
-                          {/* Weekday headers */}
-                          <div className="grid grid-cols-7 gap-1 text-center">
-                            {(lang === 'vi'
-                              ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-                              : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-                            ).map((d) => (
-                              <div key={d} className="text-[10px] font-semibold text-gray-400 py-1">
-                                {d}
-                              </div>
-                            ))}
-                            {(() => {
-                              const daysInMonth = new Date(pickerYear, pickerMonth + 1, 0).getDate();
-                              const firstDay = new Date(pickerYear, pickerMonth, 1).getDay();
-                              const offset = (firstDay + 6) % 7;
-                              const days = [];
-                              for (let i = 0; i < offset; i++) {
-                                days.push(<div key={`e-${i}`} />);
-                              }
-
-                              const curDateObj = new Date(`${cursorDate || defaultToday}T12:00:00Z`);
-                              const activeStart =
-                                dragStart ||
-                                (timeRange === 'custom' && customStart
-                                  ? new Date(`${customStart}T12:00:00Z`)
-                                  : curDateObj);
-                              const activeEnd = dragStart
-                                ? dragHover
-                                : timeRange === 'custom' && customEnd
-                                ? new Date(`${customEnd}T12:00:00Z`)
-                                : null;
-                              const s =
-                                activeStart && activeEnd
-                                  ? activeStart < activeEnd
-                                    ? activeStart
-                                    : activeEnd
-                                  : activeStart;
-                              const e =
-                                activeStart && activeEnd
-                                  ? activeStart > activeEnd
-                                    ? activeStart
-                                    : activeEnd
-                                  : activeEnd;
-                              const sStr = s ? taskDay(s.toISOString()) : null;
-                              const eStr = e ? taskDay(e.toISOString()) : null;
-
-                              for (let i = 1; i <= daysInMonth; i++) {
-                                const date = new Date(pickerYear, pickerMonth, i, 12);
-                                const dateStr = taskDay(date.toISOString());
-
-                                let isSelected = false;
-                                let isRange = false;
-
-                                if (timeRange === 'custom' || dragStart) {
-                                  if (sStr === dateStr || eStr === dateStr) isSelected = true;
-                                  if (sStr && eStr && dateStr > sStr && dateStr < eStr) isRange = true;
-                                } else if (timeRange === 'today') {
-                                  isSelected =
-                                    curDateObj.getDate() === i &&
-                                    curDateObj.getMonth() === pickerMonth &&
-                                    curDateObj.getFullYear() === pickerYear;
-                                } else {
-                                  const { start, today: periodEnd } = periodMeta;
-                                  if (dateStr === start || dateStr === periodEnd) isSelected = true;
-                                  if (start && periodEnd && dateStr > start && dateStr < periodEnd) isRange = true;
-                                }
-
-                                days.push(
-                                  <div
-                                    key={i}
-                                    className={`relative ${isRange ? 'bg-[#002e6d]/10 dark:bg-[#002e6d]/30' : ''} ${
-                                      isSelected && eStr && dateStr === sStr && sStr !== eStr
-                                        ? 'rounded-l-full bg-[#002e6d]/10 dark:bg-[#002e6d]/30'
-                                        : ''
-                                    } ${
-                                      isSelected && sStr && dateStr === eStr && sStr !== eStr
-                                        ? 'rounded-r-full bg-[#002e6d]/10 dark:bg-[#002e6d]/30'
-                                        : ''
-                                    }`}
-                                  >
-                                    <button
-                                      type="button"
-                                      onPointerEnter={() => {
-                                        if (dragStart) setDragHover(date);
-                                      }}
-                                      onClick={() => {
-                                        if (!dragStart) {
-                                          setDragStart(date);
-                                          setDragHover(date);
-                                          setTimeRange('custom');
-                                        } else {
-                                          let start = dragStart;
-                                          let end = date;
-                                          if (end < start) {
-                                            start = date;
-                                            end = dragStart;
-                                          }
-                                          const startIso = taskDay(start.toISOString());
-                                          const endIso = taskDay(end.toISOString());
-                                          setCustomDateRange(startIso, endIso);
-                                          setCursorDate(startIso);
-                                          setDragStart(null);
-                                          setDragHover(null);
-                                        }
-                                      }}
-                                      className={`relative z-10 h-7 w-full rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                                        isSelected
-                                          ? 'bg-[#002e6d] text-white shadow-md font-bold'
-                                          : 'text-gray-700 hover:bg-[#002e6d]/10 dark:text-gray-200 dark:hover:bg-slate-700'
-                                      }`}
-                                    >
-                                      {i}
-                                    </button>
-                                  </div>
-                                );
-                              }
-                              return days;
-                            })()}
-                          </div>
-                        </div>
-
-                        {/* Right: Presets */}
-                        <div className="grid grid-rows-[1fr_auto] border-t sm:border-t-0 sm:border-l border-gray-100 bg-gray-50/70 dark:border-slate-700/80 dark:bg-[#0d1a2d]">
-                          <div className="p-2 grid grid-cols-1 gap-1 overflow-y-auto content-start">
-                            {presetRanges.map((option) => (
-                              <button
-                                key={option.id}
-                                type="button"
-                                onClick={() => {
-                                  setTimeRange(option.id);
-                                  setCursorDate(defaultToday);
-                                  setDragStart(null);
-                                  setDragHover(null);
-                                }}
-                                className={`grid grid-flow-col justify-start items-center w-full rounded-[6px] px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
-                                  timeRange === option.id
-                                    ? 'bg-white text-[#002e6d] shadow-sm dark:bg-[#002e6d] dark:text-white'
-                                    : 'text-gray-600 hover:bg-gray-200/70 dark:text-slate-300 dark:hover:bg-[#0f1e36]'
-                                }`}
-                              >
-                                {option.label}
-                              </button>
-                            ))}
-                          </div>
-                          <div className="p-2 border-t border-gray-200 dark:border-slate-700">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (dragStart && dragHover) {
-                                  let start = dragStart;
-                                  let end = dragHover;
-                                  if (end < start) {
-                                    start = dragHover;
-                                    end = dragStart;
-                                  }
-                                  const startIso = taskDay(start.toISOString());
-                                  const endIso = taskDay(end.toISOString());
-                                  setCustomDateRange(startIso, endIso);
-                                  setCursorDate(startIso);
-                                  setDragStart(null);
-                                  setDragHover(null);
-                                }
-                                setRangeOpen(false);
-                                setMobileActiveBtn(null);
-                              }}
-                              className="w-full rounded-[6px] bg-[#002e6d] hover:bg-[#002250] py-2 text-center text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
-                            >
-                              {t('profile.apply')}
-                            </button>
-                          </div>
-                        </div>
+                        <CalendarRangeSurface
+                          calendarFilter={timeRange}
+                          customStartDate={timeRange === 'custom' ? (customStart || '') : ''}
+                          customEndDate={timeRange === 'custom' ? (customEnd || '') : ''}
+                          displayStartDate={periodMeta.start || ''}
+                          displayEndDate={periodMeta.today || ''}
+                          presets={[
+                            { key: 'last_week', label: lang === 'en' ? 'Last Week' : 'Tuần trước', tone: 'amber' },
+                            { key: 'week', label: lang === 'en' ? '1 Week' : '1 tuần', tone: 'emerald' },
+                            { key: 'month', label: lang === 'en' ? '1 Month' : '1 tháng', tone: 'blue' },
+                            { key: 'quarter', label: lang === 'en' ? '1 Quarter' : '1 quý', tone: 'violet' },
+                            { key: 'year', label: lang === 'en' ? '1 Year' : '1 năm', tone: 'violet' },
+                          ]}
+                          presetLayout="grid-3"
+                          closeOnPresetSelect={false}
+                          allowApplyWithoutCustom={true}
+                          onSelectPreset={(key) => {
+                            setTimeRange(key as TimeRange);
+                            setCursorDate(defaultToday);
+                          }}
+                          onSelectCustomRange={(startIso, endIso) => {
+                            setCustomDateRange(startIso, endIso);
+                            setCursorDate(startIso);
+                          }}
+                          onClear={() => {
+                            setTimeRange('month');
+                            setCursorDate(defaultToday);
+                          }}
+                          onClose={() => {
+                            setRangeOpen(false);
+                            setMobileActiveBtn(null);
+                          }}
+                        />
                       </FilterPopover>
                     )}
                   </div>
@@ -2890,29 +2692,32 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 max-h-[360px] min-h-0 overflow-y-auto overscroll-contain content-start pr-1 pb-1">
+                  <div className="grid grid-cols-1 gap-2 max-h-[322px] min-h-0 overflow-y-auto overscroll-contain custom-scrollbar content-start pr-1">
                     {filteredStaffTasks && filteredStaffTasks.length > 0 ? (
-                      filteredStaffTasks.map((task: any, tIdx: number) => {
-                        const isCampaign = Boolean(
-                          task.campaign?.id ||
-                          task.campaign_id ||
-                          task.campaign ||
-                          (task.title && /chiến dịch|campaign|tết|sale|ads|posm/i.test(task.title)) ||
-                          tIdx % 2 === 1
-                        );
-                        const entityKind = isCampaign ? 'campaign' : 'project';
-                        const entityName = task.campaign?.name || task.project?.name || (isCampaign ? t('reports.viz.campaignBadge') : t('reports.viz.projectBadge'));
+                      filteredStaffTasks.map((task: any) => {
+                        const trackKind = staffTaskTrack(task);
+                        const entityName =
+                          trackKind === 'campaign'
+                            ? task.campaign?.name || t('reports.viz.campaignBadge')
+                            : trackKind === 'project'
+                            ? task.project?.name || t('reports.viz.projectBadge')
+                            : lang === 'en'
+                            ? 'Standalone task'
+                            : 'Task lẻ';
 
                         return (
                           <div
                             key={task.id}
-                            className="p-2.5 rounded-[6px] bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 text-xs grid grid-cols-1 gap-1.5 shadow-xs"
+                            className="h-[58px] px-2.5 py-2 leading-tight rounded-[8px] bg-white/85 dark:bg-slate-800/65 border border-slate-200/80 dark:border-slate-700/70 grid content-between min-w-0"
                           >
-                            <div className="grid grid-cols-[1fr_auto] items-start gap-2">
-                              <span className="font-semibold text-slate-900 dark:text-white truncate">
+                            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-w-0">
+                              <span
+                                className="text-[11.5px] font-semibold text-slate-900 dark:text-white truncate min-w-0"
+                                title={task.title}
+                              >
                                 {task.title}
                               </span>
-                              <span className={`px-2 py-0.5 rounded-[4px] text-[9.5px] font-bold border ${
+                              <span className={`px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-bold border whitespace-nowrap shrink-0 ${
                                 task.status === 'done' || task.status === 'completed'
                                   ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
                                   : task.status === 'in_progress'
@@ -2922,18 +2727,28 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
                                 {task.status}
                               </span>
                             </div>
-                            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-[9.5px] min-w-0">
-                              <span className={`px-1.5 py-0.2 rounded-[4px] font-bold border whitespace-nowrap ${
-                                entityKind === 'campaign'
+                            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-[10.5px] min-w-0">
+                              <span className={`px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-bold border whitespace-nowrap shrink-0 ${
+                                trackKind === 'campaign'
                                   ? 'bg-orange-100/90 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-200/80 dark:border-orange-800/50'
-                                  : 'bg-violet-100/90 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-800/50'
+                                  : trackKind === 'project'
+                                  ? 'bg-violet-100/90 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-800/50'
+                                  : 'bg-sky-100/90 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200/80 dark:border-sky-800/50'
                               }`}>
-                                {entityKind === 'campaign' ? t('reports.viz.campaignBadge') : t('reports.viz.projectBadge')}
+                                {trackKind === 'campaign'
+                                  ? t('reports.viz.campaignBadge')
+                                  : trackKind === 'project'
+                                  ? t('reports.viz.projectBadge')
+                                  : 'Task'}
                               </span>
-                              <span className="text-slate-500 dark:text-slate-400 truncate block min-w-0">
+                              <span className="truncate min-w-0 text-slate-500 dark:text-slate-400" title={entityName}>
                                 {entityName}
-                                {task.due_date && ` · ${t('reports.viz.duePrefix')} ${formatDateDisplay(task.due_date)}`}
                               </span>
+                              {task.due_date && (
+                                <span className="tabular-nums whitespace-nowrap shrink-0 text-slate-500 dark:text-slate-400">
+                                  {formatDateDisplay(task.due_date)}
+                                </span>
+                              )}
                             </div>
                           </div>
                         );
@@ -2958,39 +2773,44 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 max-h-[360px] min-h-0 overflow-y-auto overscroll-contain content-start pr-1 pb-1">
+                  <div className="grid grid-cols-1 gap-2 max-h-[322px] min-h-0 overflow-y-auto overscroll-contain custom-scrollbar content-start pr-1">
                     {selectedStaff.profileBacklogItems && selectedStaff.profileBacklogItems.length > 0 ? (
                       selectedStaff.profileBacklogItems.map((backlog) => (
                         <div
                           key={backlog.id}
-                          className="p-2.5 rounded-[6px] bg-white dark:bg-slate-900 border border-amber-300/80 dark:border-amber-700/60 text-xs grid grid-cols-1 gap-1 shadow-xs"
+                          className="h-[58px] px-2.5 py-2 leading-tight rounded-[8px] bg-white/85 dark:bg-slate-800/65 border border-amber-300/80 dark:border-amber-700/60 grid content-between min-w-0"
                         >
-                          <div className="grid grid-cols-[1fr_auto] items-start gap-2">
-                            <span className="font-semibold text-slate-900 dark:text-white">
+                          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-w-0">
+                            <span
+                              className="text-[11.5px] font-semibold text-slate-900 dark:text-white truncate min-w-0"
+                              title={backlog.title}
+                            >
                               {backlog.title}
                             </span>
-                            <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                              {backlog.projectTag}
-                            </span>
+                            {backlog.reason ? (
+                              <span
+                                title={backlog.reason}
+                                className="max-w-[150px] truncate px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-bold border whitespace-nowrap shrink-0 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/50"
+                              >
+                                {backlog.reason}
+                              </span>
+                            ) : null}
                           </div>
-                          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 text-[10px] min-w-0">
-                            <span className={`px-1.5 py-0.2 rounded-[6px] font-bold border whitespace-nowrap ${
+                          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-[10.5px] min-w-0">
+                            <span className={`px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-bold border whitespace-nowrap shrink-0 ${
                               backlog.entityKind === 'campaign'
                                 ? 'bg-orange-100/90 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-200/80 dark:border-orange-800/50'
                                 : 'bg-violet-100/90 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-800/50'
                             }`}>
                               {backlog.entityKind === 'campaign' ? t('reports.viz.campaignBadge') : t('reports.viz.projectBadge')}
                             </span>
-                            <span className="text-slate-500 dark:text-slate-400 truncate block min-w-0">
+                            <span className="text-slate-500 dark:text-slate-400 truncate min-w-0" title={backlog.entityName || backlog.projectTag}>
                               {backlog.entityName || backlog.projectTag}
                             </span>
+                            <span className="tabular-nums whitespace-nowrap shrink-0 text-slate-400">
+                              {backlog.reportedAt}
+                            </span>
                           </div>
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                            <strong>{t('reports.viz.backlogReason')}</strong> {backlog.reason}
-                          </p>
-                          <span className="text-[10px] text-slate-400">
-                            {t('reports.viz.reportedAt')} {backlog.reportedAt}
-                          </span>
                         </div>
                       ))
                     ) : (

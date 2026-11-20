@@ -10,7 +10,7 @@ import { useResizableColumns } from '../hooks/useResizableColumns';
 import { InviteMemberModal } from '../components/features/members/InviteMemberModal';
 import { useTranslation } from '../i18n/translations';
 import {isGlobalManager,isAdmin} from '../lib/roleScope';
-import { Plus, User, ChevronDown, ChevronRight, Trash2, RotateCcw, Shield } from 'lucide-react';
+import { Plus, User, ChevronDown, ChevronRight, Trash2, RotateCcw, Shield } from '../components/common/icons';
 import { StatusFilterDropdown } from '../components/common/filters';
 import { displayDate } from '../lib/workflowHub';
 

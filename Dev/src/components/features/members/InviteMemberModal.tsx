@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { X } from '../../common/icons';
 import type { DepartmentOption, Member, NewMember, UserRole } from '../../../hooks/useMembers';
 import type {MemberAccess} from '../../../services/memberAccounts';
 

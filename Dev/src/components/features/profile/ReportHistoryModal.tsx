@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, Edit3, FileText, FolderKanban, History, ImagePlus, RefreshCcw, Save, X } from 'lucide-react';
+import { CalendarDays, Edit3, FileText, FolderKanban, History, ImagePlus, RefreshCcw, Save, X } from '../../common/icons';
 import toast from 'react-hot-toast';
 import {readAll,readWorkspaceTasks} from '../../../services/workspaceTasks';
 import {taskKey} from '../../../lib/taskTracking';

@@ -9,7 +9,7 @@ import { Avatar } from "../components/common/Avatar";
 
 import {
   Users, ChevronDown, Clock, Info, Check, Calendar, BarChart2, ArrowRight, Search
-} from 'lucide-react';
+} from '../components/common/icons';
 import { useUiStore } from '../store/uiStore';
 import { useWorkspaceData } from '../hooks/useWorkspaceData';
 import { useRememberedState } from '../hooks/useRememberedState';

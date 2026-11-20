@@ -2,7 +2,7 @@ import { useState } from "react";
 import { WorkflowScopeHeader } from "./WorkflowScopeHeader";
 import { WorkflowKpis } from "./WorkflowKpis";
 import type { WorkflowModel } from "../../../hooks/useWorkflowManagement";
-import { ChevronRight, ChevronLeft, BarChart2 } from "lucide-react";
+import { ChevronRight, ChevronLeft, BarChart2 } from "../../common/icons";
 
 export function WorkflowHeader({ model }: { model: WorkflowModel }) {
   const [showKpis, setShowKpis] = useState(true);

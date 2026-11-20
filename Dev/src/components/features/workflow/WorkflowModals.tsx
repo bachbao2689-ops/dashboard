@@ -1,6 +1,6 @@
 import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
 import { createPortal } from 'react-dom';
-import {Plus, X, Trash2, AlertTriangle} from 'lucide-react';
+import {Plus, X, Trash2, AlertTriangle} from '../../common/icons';
 import {MultiSelect} from '../../common/MultiSelect';
 import {WorkflowDateField} from '../../features/projects/WorkflowDateField';
 

@@ -4,7 +4,7 @@ import { useAuthStore } from '../../../store/authStore';
 import { localToday, submitBorrowRequests } from '../../../services/borrowWorkflow';
 import type { Asset } from '../../../hooks/useAssets';
 import toast from 'react-hot-toast';
-import { CalendarDays, Grip, X, Search, Trash2 } from 'lucide-react';
+import { CalendarDays, Grip, X, Search, Trash2 } from '../../common/icons';
 import { Avatar } from '../../common/Avatar';
 import { useTranslation } from '../../../i18n/translations';
 
@@ -187,7 +187,7 @@ export const BorrowDrawer: React.FC<BorrowDrawerProps> = ({ isOpen, onClose, car
                 </div>
               )}
             </div>
-            <p className="flex items-center justify-end gap-1 mt-1 text-[11px] text-gray-500 dark:text-slate-400"><Grip className="w-3 h-3" /> {t('borrow.dragToExpand')}</p>
+            <p className="grid grid-flow-col auto-cols-max items-center justify-end gap-1 mt-1 text-[11px] text-gray-500 dark:text-slate-400"><Grip className="w-3 h-3 shrink-0" /> {t('borrow.dragToExpand')}</p>
           </section>
 
           <form id="borrow-form" onSubmit={handleSubmit} className="space-y-4">

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { History, X, Clock, Calendar, CheckCircle2, User, Plus, Edit3, MessageSquare, AlertCircle, Sparkles } from 'lucide-react';
+import { History, X, Clock, Calendar, CheckCircle2, User, Plus, Edit3, MessageSquare, AlertCircle, Sparkles } from '../../common/icons';
 import { supabase } from '../../../services/supabase';
 import { formatNotificationTimestamp } from '../notifications/notificationVisual';
 import { displayDate } from '../../../lib/workflowHub';

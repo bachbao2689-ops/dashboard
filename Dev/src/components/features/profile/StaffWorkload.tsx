@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Clock, AlertTriangle, PlayCircle } from 'lucide-react';
+import { CheckCircle2, Clock, AlertTriangle, PlayCircle } from '../../common/icons';
 import { useProfileWorkload } from '../../../hooks/useProfileWorkload';
 
 export const StaffWorkload: React.FC = () => {

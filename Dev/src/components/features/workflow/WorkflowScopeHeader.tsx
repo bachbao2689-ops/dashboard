@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
-import {FolderKanban, Megaphone, ChevronDown, ChevronUp, Search, User, Clock, ArrowLeft, X, Info} from 'lucide-react';
+import {FolderKanban, Megaphone, ChevronDown, ChevronUp, Search, User, Clock, ArrowLeft, X, Info} from '../../common/icons';
 import {Avatar} from '../../common/Avatar';
 import {FilterPopover} from '../../common/filters/FilterPopover';
 import {getEntityScheduleMeta} from '../../../lib/workflowHub';

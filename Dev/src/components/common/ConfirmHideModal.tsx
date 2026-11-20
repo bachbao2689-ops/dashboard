@@ -1,5 +1,5 @@
 import React from 'react';
-import { EyeOff } from 'lucide-react';
+import { EyeOff } from './icons';
 import { AnchoredConfirmPopover } from './AnchoredConfirmPopover';
 import type { AnchorRectSnapshot } from '../../lib/anchoredPopoverPosition';
 

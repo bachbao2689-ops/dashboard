@@ -19,16 +19,19 @@ import {
   KeyRound,
   LogOut,
   Globe,
-} from "lucide-react";
+} from "../common/icons";
 import { useUiStore } from "../../store/uiStore";
 import { useAuthStore, assertOwnAuthAccount } from "../../store/authStore";
 import { supabase } from "../../services/supabase";
 import { CropModal } from "../common/CropModal";
 import { useNotificationCenter } from "../../hooks/useNotificationCenter";
+import { useActivityContextLookup } from "../../hooks/useActivityContextLookup";
+import { formatNotificationDetail } from "../../lib/activityDetailFormatter";
 import { markNotificationsRead } from "../../store/notificationStore";
 import { PushNotificationSettings } from "../features/notifications/PushNotificationSettings";
 import {
   NotificationIcon,
+  NotificationDetailMeta,
   TONES,
   toneOf,
   toneStyle,
@@ -68,7 +71,7 @@ import {
   Layers,
   Megaphone,
   MessageSquare,
-} from 'lucide-react';
+} from '../common/icons';
 import { StylizedPinIcon } from '../common/StylizedPinIcon';
 import { useSidebarPinStore, type PinnedEntity } from '../../store/sidebarPinStore';
 import { useVisibleSidebarPins } from '../../hooks/useVisibleSidebarPins';
@@ -874,6 +877,20 @@ export const Sidebar: React.FC = () => {
   const { items: notifications, unread } = useNotificationCenter();
   const [markingRead, setMarkingRead] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
+  const notifLookupTargets = useMemo(
+    () =>
+      notifications.slice(0, 20).map((n: NotificationItem) => ({
+        entity_type: n.entity_type,
+        entity_id: n.entity_id,
+        parent_kind: typeof n.metadata?.parent_kind === 'string' ? n.metadata.parent_kind : undefined,
+        parent_id: typeof n.metadata?.parent_id === 'string' ? n.metadata.parent_id : undefined,
+      })),
+    [notifications]
+  );
+  const notifLookups = useActivityContextLookup(notifLookupTargets, {
+    enabled: showNotifs && notifications.length > 0,
+    includeActivityLogs: true,
+  });
   const [showSettings, setShowSettings] = useState(false);
   const [sidebarSearchQuery, setSidebarSearchQuery] = useState("");
   const [isExpandedSearchOpen, setIsExpandedSearchOpen] = useState(false);
@@ -2621,7 +2638,7 @@ export const Sidebar: React.FC = () => {
                     }
                   : { top: 60, left: 12 };
               })()}
-              className="dropdown-liquid-glass fixed w-[min(360px,calc(100vw-24px))] bg-white dark:bg-[#0a192f] rounded-[8px] shadow-2xl border border-gray-200 dark:border-slate-700 z-[9999] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+              className="dropdown-liquid-glass fixed w-[min(360px,calc(100vw-24px))] rounded-[12px] z-[9999] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
             >
               <div className="px-4 py-3 border-b border-gray-100 dark:border-slate-700/80 font-semibold text-gray-800 dark:text-gray-100 flex justify-between items-center">
                 <span className="text-xs font-semibold">
@@ -2700,46 +2717,50 @@ export const Sidebar: React.FC = () => {
                 {notifications.length === 0 ? (
                   <p className="p-4 text-sm text-gray-500">{lang === 'en' ? 'No notifications yet.' : 'Chưa có thông báo.'}</p>
                 ) : (
-                  notifications.map((notification: NotificationItem) => (
-                    <div
-                      key={notification.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => void openNotification(notification)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') void openNotification(notification);
-                      }}
-                      style={toneStyle(notification)}
-                      className="notif-row group flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/50"
-                    >
-                      <NotificationIcon dim={notification.is_read} message={notification.message} metadata={notification.metadata} />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <b className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100">{notification.title}</b>
-                          <span className="notif-chip rounded-full px-1.5 py-px text-[10px] font-semibold">{TONES[toneOf(notification)].label}</span>
+                  notifications.map((notification: NotificationItem) => {
+                    const detail = formatNotificationDetail(notification, notifLookups, lang);
+                    return (
+                      <div
+                        key={notification.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => void openNotification(notification)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') void openNotification(notification);
+                        }}
+                        style={toneStyle(notification)}
+                        className="notif-row group grid grid-cols-[auto_minmax(0,1fr)_auto] w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/50"
+                      >
+                        <NotificationIcon dim={notification.is_read} message={notification.message} metadata={notification.metadata} />
+                        <span className="min-w-0">
+                          <span className="grid grid-flow-col auto-cols-max items-center justify-start gap-2">
+                            <b className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100">{detail.smartTitle}</b>
+                            <span className="notif-chip rounded-full px-1.5 py-px text-[10px] font-semibold">{TONES[toneOf(notification)].label}</span>
+                          </span>
+                          <span className="notif-msg mt-0.5 block text-xs leading-4">
+                            <PicText message={notification.message} metadata={notification.metadata} />
+                          </span>
+                          <NotificationDetailMeta detail={detail} />
+                          <time className="mt-1 block text-[10px] text-gray-400 dark:text-slate-500" dateTime={notification.created_at}>
+                            {formatNotificationTimestamp(notification.created_at, lang)}
+                          </time>
                         </span>
-                        <span className="notif-msg mt-0.5 block text-xs leading-4">
-                          <PicText message={notification.message} metadata={notification.metadata} />
-                        </span>
-                        <time className="mt-1 block text-[10px] text-gray-400 dark:text-slate-500" dateTime={notification.created_at}>
-                          {formatNotificationTimestamp(notification.created_at, lang)}
-                        </time>
-                      </span>
-                      {!notification.is_read && (
-                        <button
-                          type="button"
-                          aria-label={lang === 'en' ? 'Mark as read' : 'Đánh dấu đã đọc'}
-                          onClick={e => {
-                            e.stopPropagation();
-                            void markNotificationsRead([notification.id]).catch(() => toast.error('Chưa đồng bộ trạng thái đã đọc.'));
-                          }}
-                          className="notif-x notif-x-static"
-                        >
-                          <X size={13} />
-                        </button>
-                      )}
-                    </div>
-                  ))
+                        {!notification.is_read && (
+                          <button
+                            type="button"
+                            aria-label={lang === 'en' ? 'Mark as read' : 'Đánh dấu đã đọc'}
+                            onClick={e => {
+                              e.stopPropagation();
+                              void markNotificationsRead([notification.id]).catch(() => toast.error('Chưa đồng bộ trạng thái đã đọc.'));
+                            }}
+                            className="notif-x notif-x-static"
+                          >
+                            <X size={13} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>,

@@ -10,7 +10,7 @@ import {
   Layers,
   ChevronDown,
   ChevronUp,
-} from 'lucide-react';
+} from '../common/icons';
 import {
   WORKFLOW_STATUS_CONFIG,
   WORKFLOW_STATUS_LABELS_VI,

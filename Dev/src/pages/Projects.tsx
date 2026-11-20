@@ -11,7 +11,7 @@ import {TaskDescriptionViewer} from '../components/features/tasks/TaskDescriptio
 import {Avatar} from '../components/common/Avatar';
 import {SmartCommentInput} from '../components/features/comments/SmartCommentInput';
 import {CommentMessage} from '../components/features/comments/CommentMessage';
-import {ChevronDown,ChevronRight,FolderKanban,MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,Eye,EyeOff,ListTodo,Check,CheckCircle2,Pencil,FileText,Edit3,Layers,Megaphone} from 'lucide-react';
+import {ChevronDown,ChevronRight,FolderKanban,MessageSquare,Plus,Users,X,Trash2,Calendar,Clock3,Eye,EyeOff,ListTodo,Check,CheckCircle2,Pencil,FileText,Edit3,Layers,Megaphone} from '../components/common/icons';
 import {ConfirmDeleteModal} from '../components/common/ConfirmDeleteModal';
 import {ConfirmHideModal} from '../components/common/ConfirmHideModal';
 import {CampaignPanel} from '../components/features/projects/CampaignPanel';
@@ -1879,7 +1879,7 @@ export const Projects:React.FC=()=>{
   
     </div>)}</div>
 
-    {sourceTask && (
+    {sourceTask && !panelOpen && (
       <TaskDetailPanel
         task={sourceTaskResource.tasks.find(task => task.id === sourceTask.id) || sourceTask}
         isOpen
@@ -1900,19 +1900,20 @@ export const Projects:React.FC=()=>{
       />
     )}
 
-    {/* Right Side: Detail Panel */}
+    {/* Right Side: Persistent Detail Panel (zero slide replay when switching views or pressing Back) */}
     <div
       ref={detailDrawerRef}
-      key={selected?.id || selectedCampaign?.id || 'empty'}
       style={{ '--panel-width': `${width}px` } as React.CSSProperties}
       className={`dashboard-detail-drawer bg-white dark:bg-[#0a192f] shrink-0 ${
         panelOpen
-          ? 'w-full max-w-full md:max-w-[calc(100vw-32px)] md:w-[var(--panel-width)] opacity-100 pointer-events-auto drawer-slide-in border ' +
-            (selectedCampaign
-              ? 'shadow-drawer-campaign border-amber-500/20'
-              : 'shadow-drawer-project border-violet-500/20')
+          ? 'w-full max-w-full md:max-w-[calc(100vw-32px)] md:w-[var(--panel-width)] opacity-100 pointer-events-auto border ' +
+            (sourceTask
+              ? 'shadow-drawer-task border-blue-500/20'
+              : selectedCampaign
+                ? 'shadow-drawer-campaign border-amber-500/20'
+                : 'shadow-drawer-project border-violet-500/20')
           : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'
-      } z-[70] ${!resizing ? 'transition-[width,opacity] duration-300 ease-out' : ''}`}
+      } z-[70] ${!resizing ? 'transition-[width,opacity] duration-200 ease-out' : ''}`}
     >
       {panelOpen && (
         <div
@@ -1923,7 +1924,17 @@ export const Projects:React.FC=()=>{
           <div className={`w-1 rounded-full transition-all duration-200 ${resizing ? 'bg-blue-500 h-16 w-1.5 shadow-xs' : 'h-12 bg-slate-300/80 dark:bg-slate-600/80 group-hover/resize:bg-blue-500 group-hover/resize:h-16 group-hover/resize:w-1.5 shadow-xs'}`} />
         </div>
       )}
-      {selectedSubtask ? (
+      {sourceTask && panelOpen ? (
+        <TaskDetailPanel
+          embedded
+          task={sourceTaskResource.tasks.find(task => task.id === sourceTask.id) || sourceTask}
+          isOpen
+          onClose={() => { setSourceTask(null); setSelected(null); setSelectedCampaign(null); setParams({}, { replace: true }); }}
+          onBack={() => setSourceTask(null)}
+          onOpenParent={() => setSourceTask(null)}
+          onTaskUpdated={() => void workflow.refresh()}
+        />
+      ) : selectedSubtask ? (
         <SubtaskDetailPanel
           embedded
           subtask={selectedSubtask}

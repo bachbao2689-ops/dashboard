@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle } from '../../common/icons';
 
 const bottlenecks = [
   { id: 1, task: 'Q4 Campaign Assets', department: 'Design', delay: '14 days', status: 'Blocked by Legal' },

@@ -1,6 +1,6 @@
 import toast from "react-hot-toast";
 import React, { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { X } from '../../common/icons';
 import { supabase } from '../../../services/supabase';
 import { useAuthStore } from '../../../store/authStore';
 import { useTranslation } from '../../../i18n/translations';

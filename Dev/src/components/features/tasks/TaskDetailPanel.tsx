@@ -3,7 +3,7 @@ import {useTaskDetailVisibility} from '../../../hooks/useTaskDetailVisibility';
 import {useSmartDrawerOutsideClose} from '../../../hooks/useSmartDrawerOutsideClose';
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Clock, User, Calendar, AlignLeft, Edit3, Save, ListTodo, Plus, Trash2, Check, ChevronDown, ArrowLeft, ChevronRight } from 'lucide-react';
+import { X, Clock, User, Calendar, AlignLeft, Edit3, Save, ListTodo, Plus, Trash2, Check, ChevronDown, ArrowLeft, ChevronRight } from '../../common/icons';
 import { TaskComments } from '../comments/TaskComments';
 import { supabase } from '../../../services/supabase';
 import { useAuthStore } from '../../../store/authStore';
@@ -156,8 +156,9 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
   const canAddChecklistItem = canEdit || isLeaderOrHigher;
 
   const taskId = task?.id;
+  const isCanonicalTaskId = Boolean(taskId && !String(taskId).startsWith('ps-') && !String(taskId).startsWith('cs-') && !String(taskId).includes('::item:'));
   const reload = React.useCallback(async () => {
-    if (!taskId) return;
+    if (!isOpen || !isCanonicalTaskId || !taskId) return;
     const meta = await fetchTaskDeliverableMeta('task', taskId, true);
     const details = meta || {};
     const loadedChecklist = meta?.checklist_items || [];
@@ -176,17 +177,17 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
     setTargetDepartmentId(meta?.target_department_id || details.target_department_id || (task as any)?.target_department_id || null);
     setTargetDepartmentName(meta?.target_department_name || details.target_department_name || (task as any)?.target_department_name || null);
     setChecklistItems(loadedChecklist);
-  }, [taskId, (task as any)?.quantity]);
+  }, [isOpen, isCanonicalTaskId, taskId, (task as any)?.quantity]);
 
   useEffect(() => {
-    if (!taskId) return;
+    if (!isOpen || !isCanonicalTaskId || !taskId) return;
     const channel = supabase.channel(`realtime-activity_log-task-${taskId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_log', filter: `entity_id=eq.${taskId}` }, () => {
         void reload().catch(() => toast.error('Không thể đồng bộ thông tin công việc.'));
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [taskId, reload]);
+  }, [isOpen, isCanonicalTaskId, taskId, reload]);
 
   useEffect(() => {
     setDescription(task?.description || '');
@@ -227,7 +228,9 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
     setEditItemDueDate('');
     setNewItemQuantity('');
     setCurrentUpdatedAt(task?.updated_at);
-    void reload().catch(() => toast.error('Không thể đồng bộ thông tin công việc.'));
+    if (isOpen && isCanonicalTaskId) {
+      void reload().catch(() => toast.error('Không thể đồng bộ thông tin công việc.'));
+    }
   }, [task?.id, task?.title, task?.assignee_id, task?.priority, task?.start_date, task?.due_date, task?.description, isOpen, profileId, reload]);
 
   useEffect(() => {
@@ -924,7 +927,7 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
         inert={!isOpen} 
         aria-hidden={!isOpen} 
         style={{ '--task-panel-width': `${width}px` } as React.CSSProperties}
-        className={embedded ? 'flex flex-col h-full min-h-0 w-full bg-white dark:bg-[#0a192f]' : `dashboard-detail-drawer bg-white dark:bg-[#0a192f] shrink-0 ${isOpen ? 'w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--task-panel-width)] xl:max-w-[min(var(--task-panel-width),50vw)] shadow-drawer-task border border-blue-500/20 opacity-100 pointer-events-auto drawer-slide-in' : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'} ${floating ? 'z-[110]' : 'z-[70]'} ${!resizing ? 'transition-[width,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
+        className={embedded ? 'grid grid-rows-[auto_minmax(0,1fr)] h-full min-h-0 w-full bg-white dark:bg-[#0a192f]' : `dashboard-detail-drawer bg-white dark:bg-[#0a192f] shrink-0 ${isOpen ? 'w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--task-panel-width)] xl:max-w-[min(var(--task-panel-width),50vw)] shadow-drawer-task border border-blue-500/20 opacity-100 pointer-events-auto drawer-slide-in' : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'} ${floating ? 'z-[110]' : 'z-[70]'} ${!resizing ? 'transition-[width,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
       >
         {isOpen && !embedded && <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />}
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
@@ -933,7 +936,11 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
               <button
                 type="button"
                 onClick={handleBack}
-                className="min-h-[44px] xl:min-h-[34px] px-2.5 rounded-[8px] border border-gray-200/80 dark:border-slate-700/80 bg-slate-50/90 hover:bg-blue-50/80 dark:bg-slate-800/70 dark:hover:bg-slate-700 text-gray-700 hover:text-[#002e6d] dark:text-slate-200 dark:hover:text-white text-xs font-semibold inline-grid grid-flow-col auto-cols-max items-center gap-1.5 transition-colors cursor-pointer"
+                className={`min-h-[44px] xl:min-h-[34px] -ml-2 px-2.5 rounded-[8px] text-xs font-semibold inline-grid grid-flow-col auto-cols-max items-center gap-1.5 transition-colors cursor-pointer ${
+                  parentKind === 'campaign'
+                    ? 'text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/50'
+                    : 'text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-violet-950/50'
+                }`}
                 title={resolvedBackLabel}
                 aria-label={resolvedBackLabel}
               >
@@ -955,7 +962,13 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
                 <ArrowLeft className="w-5 h-5" />
               </button>
             ) : null}
-            <span className="text-xs font-semibold px-3 py-1.5 rounded-[6px] uppercase tracking-wider border border-gray-200 dark:border-slate-700 truncate">{task?.task_ref || 'TASK'}</span>
+            <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold tracking-wide border truncate ${
+              parentKind === 'campaign'
+                ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                : parentKind === 'project'
+                ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800'
+                : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'
+            }`}>{task?.task_ref || 'TASK'}</span>
           </div>
           <div className="grid grid-flow-col auto-cols-max items-center gap-1 shrink-0">
             <button

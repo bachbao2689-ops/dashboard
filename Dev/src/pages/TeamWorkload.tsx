@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTeamWorkload } from '../hooks/useTeamWorkload';
 import { useTranslation } from '../i18n/translations';
-import { Users, AlertTriangle, Activity } from 'lucide-react';
+import { Users, AlertTriangle, Activity } from '../components/common/icons';
 import { TeamWorkloadVisuals } from '../components/common/TeamWorkloadVisuals';
 import { useRememberedState } from '../hooks/useRememberedState';
 import { DepartmentFilterDropdown } from '../components/common/filters/DepartmentFilterDropdown';

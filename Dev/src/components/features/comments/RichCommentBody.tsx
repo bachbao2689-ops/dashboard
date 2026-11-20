@@ -11,7 +11,7 @@ import {
   Layers,
   Link2,
   X,
-} from 'lucide-react';
+} from '../../common/icons';
 import { useTranslation } from '../../../i18n/translations';
 
 export const COMMENT_COLOR_MAP: Record<string, { light: string; dark: string; hex: string }> = {

@@ -1,5 +1,5 @@
 import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
-import {BarChart2, Activity} from 'lucide-react';
+import {BarChart2, Activity} from '../../common/icons';
 import {AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell} from 'recharts';
 
 export function WorkflowCharts({model}: {model: WorkflowModel}) {

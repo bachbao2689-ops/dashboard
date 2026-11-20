@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import type { WorkflowModel } from '../../../hooks/useWorkflowManagement';
-import { X, Info, Check, ClipboardList, CheckCircle2, Clock } from 'lucide-react';
+import { X, Info, Check, ClipboardList, CheckCircle2, Clock } from '../../common/icons';
 import { Avatar } from '../../common/Avatar';
 import { FilterPopover } from '../../common/filters/FilterPopover';
 import { displayDate, daysUntil, isDone, computeWorkflowCardTimeline } from '../../../lib/workflowHub';

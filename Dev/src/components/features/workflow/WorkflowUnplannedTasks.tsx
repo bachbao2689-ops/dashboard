@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ChevronDown, Calendar, Layers } from 'lucide-react';
+import { ChevronDown, Calendar, Layers } from '../../common/icons';
 import { Avatar } from '../../common/Avatar';
 import { daysUntil, displayDate } from '../../../lib/workflowHub';
 import { isGlobalManager, isDepartmentLeader } from '../../../lib/roleScope';

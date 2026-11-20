@@ -1,5 +1,5 @@
 import React from 'react';
-import { List, LayoutGrid } from 'lucide-react';
+import { List, LayoutGrid } from '../../common/icons';
 import { useTranslation } from '../../../i18n/translations';
 import { ActionButton } from '../../common/ActionButton';
 

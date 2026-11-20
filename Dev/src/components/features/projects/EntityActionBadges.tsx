@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Edit3, Settings, History, Lock } from 'lucide-react';
+import { ChevronDown, Edit3, Settings, History, Lock } from '../../common/icons';
 import { useTranslation } from '../../../i18n/translations';
 import { getStatusLabel, getStatusBadgeVisual } from '../../../utils/statusTheme';
 import { priorityClass } from './projectPresentation';

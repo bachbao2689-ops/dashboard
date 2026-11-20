@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, X } from '../../common/icons';
 import { useAuthStore } from '../../../store/authStore';
 import { isGlobalManager, isDepartmentLeader, isAssetApprover } from '../../../lib/roleScope';
 

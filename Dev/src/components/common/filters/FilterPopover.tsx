@@ -89,7 +89,7 @@ export function FilterPopover({anchorRef, panelRef, align = 'left', onClose, chi
   return createPortal(
     <div
       {...restProps}
-      className={`dropdown-liquid-glass ${className}`}
+      className={`dropdown-liquid-glass ${/\brounded(?:-|\b)/.test(className) ? '' : 'rounded-[12px] '}${className}`}
       data-filter-popover="true"
       ref={panelRef}
       style={{

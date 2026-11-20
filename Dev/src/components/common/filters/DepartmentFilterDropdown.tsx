@@ -1,7 +1,7 @@
 import {FilterPopover} from './FilterPopover';
 import {ActionButton} from '../ActionButton';
 import React, { useRef, useEffect, useState, useMemo } from 'react';
-import { Building2, ChevronDown, CheckCircle2, Search, X } from 'lucide-react';
+import { Building2, ChevronDown, CheckCircle2, Search, X } from '../icons';
 import { useTranslation } from '../../../i18n/translations';
 
 interface DepartmentFilterDropdownProps {

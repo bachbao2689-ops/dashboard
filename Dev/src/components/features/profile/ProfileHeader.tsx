@@ -2,7 +2,7 @@ import { ActionButton } from '../../common/ActionButton';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
-import { Bell, BellOff, Camera, Edit3, LogOut, Mail, Settings, Shield, Sparkles, X } from 'lucide-react';
+import { Bell, BellOff, Camera, Edit3, LogOut, Mail, Settings, Shield, Sparkles, X } from '../../common/icons';
 import { useAuthStore, assertOwnAuthAccount } from '../../../store/authStore';
 import { useUiStore } from '../../../store/uiStore';
 import { supabase } from '../../../services/supabase';

@@ -1,7 +1,7 @@
 import {FilterPopover} from './FilterPopover';
 import {ActionButton} from '../ActionButton';
 import React, { useRef, useEffect } from 'react';
-import { Layers, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { Layers, ChevronDown, CheckCircle2 } from '../icons';
 import { useTranslation } from '../../../i18n/translations';
 
 interface GroupByDropdownProps {

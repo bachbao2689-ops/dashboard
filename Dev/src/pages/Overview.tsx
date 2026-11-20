@@ -6,7 +6,7 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, BarChart, Bar,
 } from 'recharts';
-import { Calendar, Bot, Download, CheckCircle, Clock, AlertCircle, XCircle, ChevronRight } from 'lucide-react';
+import { Calendar, Bot, Download, CheckCircle, Clock, AlertCircle, XCircle, ChevronRight } from '../components/common/icons';
 import { useTranslation } from '../i18n/translations';
 import { useDashboard } from '../hooks/useDashboard';
 import { useUiStore } from '../store/uiStore';
