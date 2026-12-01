@@ -54,6 +54,7 @@ test('Leader scope: real local RLS, workflow RPC, all task sources, invite and r
     await db.query('begin');
     await db.query(fs.readFileSync(migration,'utf8'));
     await db.query(fs.readFileSync(subtaskCreateMigration,'utf8'));
+    await db.query(fs.readFileSync(new URL('../supabase/migrations/20261201123205_leader_scoped_parent_management.sql',import.meta.url),'utf8'));
     const {rows:[workspace]}=await db.query('select id from public.workspaces limit 1');
     assert.ok(workspace,'local schema/data must be restored before running this test');
     const deptA=randomUUID(),deptB=randomUUID();
@@ -127,11 +128,14 @@ test('Leader scope: real local RLS, workflow RPC, all task sources, invite and r
       for(const table of ['tasks','project_subtasks','campaign_subtasks'])eq(snap[table],expected(bParents,table),'Foreign task source isolation: '+table);
     }
     const aRead=await snapshot(actors.a1);
-    eq(aRead.tracks.find(t=>t.entity_id===aPeer.id).root,false,'Peer visibility is not parent root');
-    eq(aRead.tracks.find(t=>t.entity_id===aPeer.id).phases[0].can_edit_tasks,false,'Peer visibility does not gain phase editing');
+    eq(aRead.tracks.find(t=>t.entity_id===aPeer.id).root,true,'Leader manages a project owned by their team');
+    eq(aRead.tracks.find(t=>t.entity_id===aPeer.id).phases[0].can_edit_tasks,true,'Leader manages phases in team projects');
     const peerTask=taskRows.find(row=>row.table==='tasks'&&row.parent===aPeer.id);
     await asActor(actors.a1,async()=>{
-      eq((await db.query("update public.tasks set title='Unauthorized edit' where id=$1",[peerTask.id])).rowCount,0,'Read-only peer Leader cannot edit phase task');
+      eq((await db.query("update public.tasks set title='Leader edit' where id=$1",[peerTask.id])).rowCount,1,'Leader edits a task in a team phase');
+      eq((await db.query("update public.projects set name='Leader edit' where id=$1",[aPeer.id])).rowCount,1,'Leader edits the team project');
+      eq((await db.query("update public.campaigns set name='Leader edit' where id=$1",[aCampaign.id])).rowCount,1,'Leader edits the team campaign');
+      eq((await db.query("update public.projects set name='Unexpected edit' where id=$1",[bPeer.id])).rowCount,0,'Requesting department does not grant edit access');
     });
     for(const role of ['sub_pic','pic']){
       await db.query('insert into public.project_members(project_id,user_id,workflow_role) values($1,$2,$3) on conflict(project_id,user_id) do update set workflow_role=excluded.workflow_role',[aPeer.id,actors.b1.id,role]);
@@ -141,7 +145,9 @@ test('Leader scope: real local RLS, workflow RPC, all task sources, invite and r
       eq(invited.tracks.map(t=>t.entity_id).sort(),allowed.map(p=>p.id).sort(),'Invited '+role+' reads full invited Workflow');
       for(const table of ['tasks','project_subtasks','campaign_subtasks'])eq(invited[table],expected(allowed,table),'Invited '+role+' sees all child work: '+table);
       eq(peer.tracks.map(t=>t.entity_id).sort(),bParents.map(p=>p.id).sort(),'A personal '+role+' invitation does not spread to peer Leader');
-      eq(invited.tracks.find(t=>t.entity_id===aPeer.id).root,role==='pic','Only a PIC invitation grants root; Sub-PIC is read scope');
+      const invitedProject=invited.tracks.find(t=>t.entity_id===aPeer.id);
+      eq(invitedProject.root,role==='pic','Only a PIC invitation grants root; Sub-PIC is read scope');
+      eq(invitedProject.phases[0].can_edit_tasks,role==='pic','A foreign parent Sub-PIC does not manage phases');
     }
     await db.query('delete from public.project_members where project_id=$1 and user_id=$2',[aPeer.id,actors.b1.id]);
     await db.query('delete from public.campaign_members where campaign_id=$1 and user_id=$2',[aCampaign.id,actors.b1.id]);

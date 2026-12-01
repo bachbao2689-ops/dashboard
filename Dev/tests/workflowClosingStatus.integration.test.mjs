@@ -181,11 +181,11 @@ test('Ver 1.03 closed statuses and phase advance enforce database actor scope', 
       const [saved] = await dbRows('select workflow_status from public.project_subtasks where id=$1',[ids.project_subtask]);
       eq(saved.workflow_status,'backlog','Batch failure leaves its earlier in-scope item open');
     });
-    for (const role of ['staff','sub','leader','foreign']) await isolated(async () => {
+    for (const role of ['staff','sub','foreign']) await isolated(async () => {
       await as(role);
       await denied(() => advance(phases.project,1),'42501',`${role} cannot advance a phase they do not own`);
     });
-    for (const role of ['root','admin','manager']) await isolated(async () => {
+    for (const role of ['root','leader','admin','manager']) await isolated(async () => {
       await as('pic');
       for (const x of tables.slice(0,2)) await oneUpdate(x,ids[x.kind],'status','done','Set gate fixture done');
       await oneUpdate(tables[0],creatorTask,'status','done','Set additional task done');

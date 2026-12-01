@@ -220,8 +220,7 @@ export function useWorkflowManagement() {
   }, [entityTargetId, isCampaign, phasePermTick]);
   const canManagePhases = Boolean(
     isManagerOrAdmin ||
-    isLeader ||
-    (isEntityPic && isPhaseCreationAllowed)
+    (isEntityPic && (isLeader || isPhaseCreationAllowed))
   );
 
   const isAssignedToTask = (t: Task) => {
@@ -283,7 +282,7 @@ export function useWorkflowManagement() {
 
   // Phân quyền lộ trình giai đoạn (Phases):
   // - Manager/Admin & Root: Thấy hết tất cả các phase và full quyền
-  // - PIC/Sub được gắn vào phase nào thì thấy và toàn quyền ở phase đó (can_edit_tasks = true)
+  // - Phase visibility does not grant editing. The server supplies can_edit_tasks.
   // - Leader reads every phase returned by the server, without gaining edit rights.
   // - Staff không phải Root chỉ thấy những phase mà mình được gắn
   const phases: Phase[] = useMemo(() => {
@@ -297,8 +296,7 @@ export function useWorkflowManagement() {
 
     return visiblePhases.map(p => {
       const isPhasePic = Boolean(actorId && (p.members || []).some(m => String(m.id) === actorId && m.role === 'pic'));
-      const isMemberOfPhase = Boolean(actorId && (p.members || []).some(m => String(m.id) === actorId));
-      const canEditPhaseTasks = isFullAccess || isLeader || isMemberOfPhase || p.can_edit_tasks;
+      const canEditPhaseTasks = isFullAccess || p.can_edit_tasks;
       const rows = allTasks.filter(t => t.workflow_phase_id === p.id);
       const progress = taskProgress(rows).percent;
       const score = gateScore(p.gate_criteria || []);
@@ -510,7 +508,6 @@ export function useWorkflowManagement() {
     return Boolean(
       canCloseOrCancelTask(hub.profile, { isPhasePic }) && (
         isFullAccess
-        || isLeader
         || currentEntity?.root
         || isParentCreator
         || isParentPic

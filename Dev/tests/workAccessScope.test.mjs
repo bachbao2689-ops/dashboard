@@ -10,7 +10,7 @@ test('Leader picker contains own staff, own peer leaders and foreign departmenta
 });
 test('Inactive actors get no picker; inactive and foreign staff cannot be selected by a Leader',()=>{
  assert.deepEqual(workAssignmentPeople({...leader,is_active:false},people),[]);
- assert.equal(workAssignmentPeople(leader,people).some(person=>person.id===foreignStaff.id||person.id===9),false);
+ assert.equal(workAssignmentPeople(leader,people,foreignStaff.department_id).some(person=>person.id===foreignStaff.id||person.id===9),false);
  assert.equal(workAssignmentPeople(legacy,people).some(person=>person.id===staff.id),false);
 });
 test('Global Manager picker can use every active account',()=>{

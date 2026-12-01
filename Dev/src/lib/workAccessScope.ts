@@ -28,7 +28,6 @@ export function workAssignmentPeople<T extends Person>(
         p.is_active !== false &&
         (String(p.id) === String(actor.id) ||
           sameWorkDepartment(actor, p.department_id) ||
-          (parentDepartmentId && String(p.department_id) === String(parentDepartmentId)) ||
           isDepartmentLeader(p))
     );
   }
