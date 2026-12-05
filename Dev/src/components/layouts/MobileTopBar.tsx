@@ -23,6 +23,7 @@ import {
 import { Avatar } from '../common/Avatar';
 import { PhucSinhLogoMotion } from '../common/PhucSinhLogoMotion';
 import { SidebarUniversalSearch } from './SidebarUniversalSearch';
+import { PushNotificationSettings } from '../features/notifications/PushNotificationSettings';
 import { cn } from '../common/KpiCard';
 import { useTranslation } from '../../i18n/translations';
 import { useAuthStore } from '../../store/authStore';
@@ -397,6 +398,10 @@ export const MobileTopBar: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidde
                       />
                     </span>
                   </button>
+
+                  <div className="mt-1 rounded-[10px] border border-slate-200/80 dark:border-slate-700/70 bg-slate-50/80 dark:bg-slate-900/60 overflow-hidden [&>.push-settings]:border-b-0 [&>.push-settings]:p-2.5">
+                    <PushNotificationSettings />
+                  </div>
                 </>
               ) : activeSettingsGroup === 'liquid' ? (
                 <>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
-import { X, Smartphone, Trash2, Sparkles, Bell, Lock, Sun, Moon, ChevronDown, Edit3, RotateCcw } from '../../common/icons';
+import { X, Smartphone, Trash2, Sparkles, Bell, Lock, Sun, Moon, ChevronDown, Edit3, RotateCcw, MessageSquare } from '../../common/icons';
 import { useTranslation } from '../../../i18n/translations';
 
 interface PhoneLockScreenNotifTesterProps {
@@ -18,6 +18,8 @@ type PushEventKey =
   | 'campaign_assigned'
   | 'weekly_report'
   | 'borrow_request'
+  | 'chat_dm'
+  | 'chat_channel'
   | 'push_test';
 
 interface PushPreset {
@@ -137,6 +139,24 @@ const PUSH_PRESETS: PushPreset[] = [
     url: '/borrow-requests',
   },
   {
+    key: 'chat_dm',
+    labelVi: 'Tin nhắn riêng (Chat DM)',
+    labelEn: 'Direct Message (Chat DM)',
+    title: '[Chat] Thái Đặng',
+    body: 'Check giúp anh bản mockup POSM Noel nhé, khách chốt chiều nay rồi.',
+    tag: 'kcoffee-chat-dm-demo-1',
+    url: '/chat?dm=demo-user-1',
+  },
+  {
+    key: 'chat_channel',
+    labelVi: 'Nhắc tên / Bài đăng kênh Chat',
+    labelEn: 'Chat Channel @mention / Post',
+    title: '[Chat] #design-team',
+    body: 'Nga Phạm: @BáchBảo duyệt giúp em bộ banner Cold Brew lon 250ml nhé!',
+    tag: 'kcoffee-chat-channel-demo-1',
+    url: '/chat?channel=design-team',
+  },
+  {
     key: 'push_test',
     labelVi: 'Test kết nối Push thiết bị',
     labelEn: 'Push Connection Test',
@@ -213,7 +233,8 @@ export const PhoneLockScreenNotifTester: React.FC<PhoneLockScreenNotifTesterProp
 
   const triggerBurst4 = () => {
     clearTimers();
-    const batch = [PUSH_PRESETS[0], PUSH_PRESETS[1], PUSH_PRESETS[4], PUSH_PRESETS[7]];
+    const chatPreset = PUSH_PRESETS.find((p) => p.key === 'chat_channel') ?? PUSH_PRESETS[0];
+    const batch = [PUSH_PRESETS[0], PUSH_PRESETS[1], chatPreset, PUSH_PRESETS[7]];
     batch.forEach((preset, idx) => {
       const id = window.setTimeout(() => {
         pushNotification(preset);
@@ -413,10 +434,12 @@ export const PhoneLockScreenNotifTester: React.FC<PhoneLockScreenNotifTesterProp
                 </button>
               </div>
 
-              {/* 9 Real Push Notification Triggers */}
+              {/* Real Push Notification Triggers */}
               <div className="grid gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {isEn ? '9 Real Dashboard Push Types' : '9 loại thông báo Push thật của Dashboard'}
+                  {isEn
+                    ? `${PUSH_PRESETS.length} Real Dashboard Push Types`
+                    : `${PUSH_PRESETS.length} loại thông báo Push thật của Dashboard`}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {PUSH_PRESETS.map((preset, index) => (
@@ -668,6 +691,8 @@ export const PhoneLockScreenNotifTester: React.FC<PhoneLockScreenNotifTesterProp
                       (platform === 'ios' && !iosExpanded ? items.slice(0, 1) : items).map((item) => {
                         const isSelected = selectedItem?.uid === item.uid;
                         const summaryText = item.preset.body.replace(/\n+/g, ' ');
+                        const isChatNotif = item.preset.key === 'chat_dm' || item.preset.key === 'chat_channel';
+                        const chatDisplayTitle = item.preset.title.replace(/^\[Chat\]\s*/i, '');
 
                         if (platform === 'ios') {
                           return (
@@ -693,16 +718,43 @@ export const PhoneLockScreenNotifTester: React.FC<PhoneLockScreenNotifTesterProp
                                 }`}
                               >
                                 <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
-                                  <img
-                                    src={PUSH_ICON}
-                                    alt={PUSH_TITLE}
-                                    className="w-7 h-7 rounded-[7px] object-cover bg-white shrink-0 shadow-2xs mt-0.5"
-                                  />
+                                  <div className="relative shrink-0 mt-0.5">
+                                    <img
+                                      src={PUSH_ICON}
+                                      alt={PUSH_TITLE}
+                                      className="w-7 h-7 rounded-[7px] object-cover bg-white shadow-2xs"
+                                    />
+                                    {isChatNotif && (
+                                      <span
+                                        aria-hidden="true"
+                                        className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-white grid place-items-center ring-[1.5px] ring-white dark:ring-slate-900 shadow-2xs"
+                                      >
+                                        <MessageSquare size={8} strokeWidth={2.5} />
+                                      </span>
+                                    )}
+                                  </div>
                                   <div className="min-w-0 grid gap-0.5">
                                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-1.5">
-                                      <span className="text-[10px] leading-[1.35] line-clamp-2">
-                                        {renderTaggedTitle(item.preset.title)}
-                                      </span>
+                                      {isChatNotif ? (
+                                        <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1 min-w-0">
+                                          <span
+                                            className={`px-1.5 py-px rounded-full text-[8.5px] font-bold leading-tight whitespace-nowrap ${
+                                              isDarkWall
+                                                ? 'bg-sky-400/25 text-sky-200 border border-sky-300/40'
+                                                : 'bg-sky-500/15 text-sky-700 border border-sky-400/40'
+                                            }`}
+                                          >
+                                            {isEn ? 'Chat' : 'Tin nhắn'}
+                                          </span>
+                                          <span className="text-[10.5px] font-extrabold leading-[1.35] truncate">
+                                            {chatDisplayTitle}
+                                          </span>
+                                        </span>
+                                      ) : (
+                                        <span className="text-[10px] leading-[1.35] line-clamp-2">
+                                          {renderTaggedTitle(item.preset.title)}
+                                        </span>
+                                      )}
                                       <span className={`text-[9px] leading-[1.35] whitespace-nowrap shrink-0 ${isDarkWall ? 'text-white/65' : 'text-slate-500'}`}>
                                         {item.arrivedLabel}
                                       </span>
@@ -751,14 +803,35 @@ export const PhoneLockScreenNotifTester: React.FC<PhoneLockScreenNotifTesterProp
                           >
                             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 mb-0.5">
                               <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
-                                <img
-                                  src={PUSH_ICON}
-                                  alt={PUSH_TITLE}
-                                  className="w-3.5 h-3.5 rounded-full object-cover bg-white shrink-0"
-                                />
+                                <span className="relative inline-grid place-items-center shrink-0">
+                                  <img
+                                    src={PUSH_ICON}
+                                    alt={PUSH_TITLE}
+                                    className="w-3.5 h-3.5 rounded-full object-cover bg-white"
+                                  />
+                                  {isChatNotif && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-white grid place-items-center ring-1 ring-white dark:ring-slate-800"
+                                    >
+                                      <MessageSquare size={6} strokeWidth={2.5} />
+                                    </span>
+                                  )}
+                                </span>
                                 <span className="text-[9.5px] font-semibold opacity-80 truncate">
                                   {PUSH_TITLE} · {item.arrivedLabel}
                                 </span>
+                                {isChatNotif && (
+                                  <span
+                                    className={`px-1.5 py-px rounded-full text-[8px] font-bold leading-tight whitespace-nowrap ${
+                                      isDarkWall
+                                        ? 'bg-sky-500/25 text-sky-300 border border-sky-400/35'
+                                        : 'bg-sky-500/15 text-sky-700 border border-sky-400/40'
+                                    }`}
+                                  >
+                                    {isEn ? 'Chat' : 'Tin nhắn'}
+                                  </span>
+                                )}
                               </div>
                               <button
                                 type="button"
@@ -772,7 +845,11 @@ export const PhoneLockScreenNotifTester: React.FC<PhoneLockScreenNotifTesterProp
                                 <X size={10} />
                               </button>
                             </div>
-                            <p className="text-[10px] leading-[1.35] line-clamp-2">{renderTaggedTitle(item.preset.title)}</p>
+                            {isChatNotif ? (
+                              <p className="text-[10.5px] font-extrabold leading-[1.35] truncate">{chatDisplayTitle}</p>
+                            ) : (
+                              <p className="text-[10px] leading-[1.35] line-clamp-2">{renderTaggedTitle(item.preset.title)}</p>
+                            )}
                             {summaryText && (
                               <p className="text-[9.5px] opacity-80 leading-[1.35] line-clamp-2 mt-0.5">{summaryText}</p>
                             )}
