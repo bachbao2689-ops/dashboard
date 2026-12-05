@@ -2,7 +2,8 @@ import React from 'react';
 import {
   BarChart2, Layers, CheckSquare, FolderKanban, Megaphone, User, Users,
   Box, History, MessageSquare, AtSign, AlertTriangle,
-  Clock, CheckCircle2, ExternalLink
+  Clock, CheckCircle2, ExternalLink, Plus, TrendingUp, SlidersHorizontal, Network,
+  Home, Bell, Mail
 } from '../common/icons';
 import type { EnrichedSidebarTask, EnrichedProjectTrack } from '../../hooks/useSidebarTrackingData';
 import { displayDate } from '../../lib/workflowHub';
@@ -74,14 +75,14 @@ function SignalBadges({
 }) {
   if (!isPinned && !isMentioned && !isCommented) return null;
   return (
-    <span className="inline-flex items-center gap-1 ml-1 shrink-0">
+    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1 ml-1">
       {isPinned && (
-        <span title="Đã được ghim" className="inline-flex items-center text-slate-500 dark:text-slate-300">
+        <span title="Đã được ghim" className="inline-grid place-items-center text-slate-500 dark:text-slate-300">
           <StylizedPinIcon size={11.5} pinned />
         </span>
       )}
       {isMentioned && (
-        <span title="Được nhắc tên (@)" className="relative inline-flex items-center">
+        <span title="Được nhắc tên (@)" className="relative inline-grid place-items-center">
           <AtSign size={11.5} className="text-rose-500" />
           {hasUnreadMention && (
             <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-red-500 rounded-full" />
@@ -120,9 +121,9 @@ function NavSignalBadge({
 }) {
   if (unreadCount <= 0) return null;
   return (
-    <span className="inline-flex items-center gap-1 ml-1 shrink-0">
+    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1 ml-1">
       {unreadCount > 0 && (
-        <span title="Có bình luận / nhắc đến mới" className="relative inline-flex items-center">
+        <span title="Có bình luận / nhắc đến mới" className="relative inline-grid place-items-center">
           <MessageSquare size={13} className="text-blue-500" />
           <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-red-500 rounded-full shadow-xs" />
         </span>
@@ -154,7 +155,7 @@ function CountPill({
   return (
     <span
       title={title}
-      className={`shrink-0 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full font-bold text-[10.5px] leading-none ${toneCls}`}
+      className={`inline-grid place-items-center min-w-[20px] h-5 px-1.5 rounded-full font-bold text-[10.5px] leading-none ${toneCls}`}
     >
       {typeof count === 'number' && count > 99 ? '99+' : count}
     </span>
@@ -288,12 +289,15 @@ function buildTaskMenuItem(
     <CheckSquare size={15} className="text-slate-500 shrink-0" />
   );
 
+  const focusHref = hasPrioritySignal
+    ? `${t.href}${t.href.includes('?') ? '&' : '?'}focus=comments`
+    : t.href;
   return {
     id: `${prefix}:row:${t.id}`,
     label: t.title,
     sublabel: subParts.join(' · '),
     icon,
-    path: t.href,
+    path: focusHref,
     targetNodeId: detailNodeId,
     pinTaskId: t.id,
     entityKind: 'task',
@@ -319,18 +323,24 @@ function buildTaskMenuItem(
   };
 }
 
+export type SidebarSectionKey = 'work' | 'chat' | 'assets' | 'borrow' | 'members' | 'reports';
+
 export function buildSidebarGroups({
   t,
   role: _role,
-  isLeader,
+  isLeader: _isLeader,
   canManageBorrow,
   canBorrow,
   enrichedTasks,
   enrichedTracks,
   summary,
   togglePin,
-  includeProfileInTree = true,
+  includeProfileInTree: _includeProfileInTree = true,
+  workOnly = false,
+  activeSection,
+  inboxUnread = 0,
   isDismissed,
+  canAddAsset = false,
 }: {
   t: (key: any) => string;
   role: string;
@@ -342,9 +352,12 @@ export function buildSidebarGroups({
   summary: ReturnType<typeof import('../../hooks/useSidebarTrackingData').useSidebarTrackingData>['summary'];
   togglePin: (taskId: string) => void;
   includeProfileInTree?: boolean;
+  workOnly?: boolean;
+  activeSection?: SidebarSectionKey;
+  inboxUnread?: number;
   isDismissed?: (key: string) => boolean;
+  canAddAsset?: boolean;
 }): SidebarGroupModel[] {
-  const canViewDashboard = isLeader;
   const canViewReports = true;
 
   // ==========================================
@@ -352,15 +365,6 @@ export function buildSidebarGroups({
   // ==========================================
   const mainNodes: Record<string, DrillNode> = {};
   const mainRootItems: DrillMenuItem[] = [];
-
-  if (canViewDashboard) {
-    mainRootItems.push({
-      id: 'main:root:dashboard',
-      label: t('nav.dashboard'),
-      icon: <BarChart2 size={18} />,
-      path: '/ui-dashboard',
-    });
-  }
 
   // Workflow Management Drill-down (Level 2 & Level 3)
   // Only tasks with active unread notifications
@@ -417,6 +421,10 @@ export function buildSidebarGroups({
       ],
     };
 
+    const firstUnreadTask = trackUnreadTasks[0];
+    const trackJumpHref = firstUnreadTask
+      ? `${tr.workflowHref}${tr.workflowHref.includes('?') ? '&' : '?'}task=${encodeURIComponent(firstUnreadTask.id)}&focus=comments`
+      : `${tr.projectsHref}${tr.projectsHref.includes('?') ? '&' : '?'}focus=comments`;
     return {
       id: `main:wf:item:${tr.key}`,
       label: tr.name,
@@ -427,7 +435,7 @@ export function buildSidebarGroups({
           className={tr.kind === 'campaign' ? 'text-amber-500' : 'text-violet-500'}
         />
       ),
-      path: tr.workflowHref,
+      path: trackJumpHref,
       targetNodeId: trackNodeId,
       entityKind: tr.kind,
       entityId: String(tr.track.entity_id),
@@ -559,6 +567,7 @@ export function buildSidebarGroups({
       ],
     };
 
+    const projJumpHref = `${tr.projectsHref}${tr.projectsHref.includes('?') ? '&' : '?'}focus=comments`;
     return {
       id: `tp:proj:item:${tr.key}`,
       label: tr.name,
@@ -568,7 +577,7 @@ export function buildSidebarGroups({
       ) : (
         <FolderKanban size={15} className="text-violet-500" />
       ),
-      path: tr.projectsHref,
+      path: projJumpHref,
       targetNodeId: pNodeId,
       entityKind: tr.kind,
       entityId: String(tr.track.entity_id),
@@ -624,15 +633,6 @@ export function buildSidebarGroups({
     ),
   });
 
-  // 2.3 My Profile (Included in tree only when requested, e.g., collapsed top navbar; Left Sidebar renders Profile card at bottom)
-  if (includeProfileInTree) {
-    tpRootItems.push({
-      id: 'tp:root:profile',
-      label: t('nav.profile'),
-      icon: <User size={18} />,
-      path: '/my-tasks',
-    });
-  }
 
   tpNodes['tp:root'] = {
     id: 'tp:root',
@@ -680,12 +680,6 @@ export function buildSidebarGroups({
   const trNodes: Record<string, DrillNode> = {};
   const trRootItems: DrillMenuItem[] = [
     {
-      id: 'tr:root:team',
-      label: t('nav.team'),
-      icon: <Users size={18} />,
-      path: '/team',
-    },
-    {
       id: 'tr:root:members',
       label: t('nav.members'),
       icon: <Users size={18} />,
@@ -710,6 +704,284 @@ export function buildSidebarGroups({
 
   const unifiedAccent = '#2563EB';
   const unifiedAccentSoft = 'rgba(37, 99, 235, 0.14)';
+
+  const resolvedSection: SidebarSectionKey | undefined =
+    activeSection ?? (workOnly ? 'work' : undefined);
+
+  if (resolvedSection === 'work') {
+    const workQuickItems: DrillMenuItem[] = [
+      {
+        id: 'work:root:home',
+        label: t('nav.overview'),
+        icon: <Home size={18} />,
+        path: '/home',
+      },
+      {
+        id: 'work:root:updates',
+        label: t('nav.overview') === 'Overview' ? 'Notification' : 'Thông báo',
+        icon: <Bell size={18} />,
+        path: '/updates',
+      },
+      {
+        id: 'work:root:inbox',
+        label: 'Inbox',
+        icon: <Mail size={18} />,
+        path: '/inbox',
+        rightBadge:
+          inboxUnread > 0 ? (
+            <CountPill
+              count={inboxUnread}
+              tone="danger"
+              title="Mục cần xử lý"
+            />
+          ) : undefined,
+      },
+    ];
+    const workSubItems = [...mainRootItems, ...tpRootItems].filter(
+      (item) => item.id !== 'main:root:dashboard'
+    );
+    const workNodes: Record<string, DrillNode> = {
+      ...mainNodes,
+      ...tpNodes,
+      'work:root': {
+        id: 'work:root',
+        title: 'WORK',
+        items: [...workQuickItems, ...workSubItems],
+      },
+    };
+    return [
+      {
+        id: 'work',
+        title: 'WORK',
+        accentColor: unifiedAccent,
+        accentSoft: unifiedAccentSoft,
+        badgeCount: summary.counts.workflowCount + summary.counts.projectCount,
+        hasUnreadSignal: summary.counts.workflowCount > 0 || summary.counts.projectCount > 0,
+        pinnedCount: wfPinnedCount,
+        rootNodeId: 'work:root',
+        nodes: workNodes,
+      },
+    ];
+  }
+
+  if (resolvedSection === 'assets') {
+    const isEn = t('nav.overview') === 'Overview';
+    const assetsSectionItems: DrillMenuItem[] = [
+      {
+        id: 'assets:root:inventory',
+        label: isEn ? 'Asset List' : 'List thiết bị',
+        icon: <Box size={18} />,
+        path: '/assets',
+      },
+      ...(canManageBorrow
+        ? [
+            {
+              id: 'assets:root:borrow-approve',
+              label: isEn ? 'Borrow Approvals' : 'Duyệt mượn trả',
+              icon: <History size={18} />,
+              path: '/borrow-requests',
+              rightBadge:
+                summary.counts.borrowCount > 0 ? (
+                  <CountPill
+                    count={summary.counts.borrowCount}
+                    tone="danger"
+                    title={isEn ? 'Pending approvals' : 'Đơn cần duyệt'}
+                  />
+                ) : undefined,
+            },
+          ]
+        : canBorrow
+        ? [
+            {
+              id: 'assets:root:my-borrow',
+              label: isEn ? 'My Borrow / Return' : 'Mượn / Trả của tôi',
+              icon: <History size={18} />,
+              path: '/borrow-requests?scope=mine',
+            },
+          ]
+        : []),
+      ...(canAddAsset
+        ? [
+            {
+              id: 'assets:root:add',
+              label: isEn ? 'Add Asset' : 'Thêm thiết bị',
+              icon: <Plus size={18} />,
+              path: '/assets?action=new',
+            },
+          ]
+        : []),
+    ];
+    return [
+      {
+        id: 'assets',
+        title: isEn ? 'ASSETS' : 'THIẾT BỊ',
+        accentColor: unifiedAccent,
+        accentSoft: unifiedAccentSoft,
+        badgeCount: summary.counts.borrowCount,
+        hasUnreadSignal: summary.counts.borrowCount > 0,
+        pinnedCount: 0,
+        rootNodeId: 'assets:root',
+        nodes: {
+          'assets:root': {
+            id: 'assets:root',
+            title: isEn ? 'ASSETS' : 'THIẾT BỊ',
+            items: assetsSectionItems,
+          },
+        },
+      },
+    ];
+  }
+
+  if (resolvedSection === 'borrow') {
+    const borrowSectionItems: DrillMenuItem[] = [
+      ...(canManageBorrow
+        ? [
+            {
+              id: 'borrow:root:approve',
+              label: 'Duyệt Mượn / Trả',
+              icon: <History size={18} />,
+              path: '/borrow-requests',
+              rightBadge:
+                summary.counts.borrowCount > 0 ? (
+                  <CountPill
+                    count={summary.counts.borrowCount}
+                    tone="danger"
+                    title="Đơn cần duyệt / mượn"
+                  />
+                ) : undefined,
+            },
+          ]
+        : []),
+      ...(canBorrow
+        ? [
+            {
+              id: 'borrow:root:my-borrow',
+              label: 'Phiếu mượn của tôi',
+              icon: <History size={18} />,
+              path: '/borrow-requests?scope=mine',
+            },
+          ]
+        : []),
+      {
+        id: 'borrow:root:inventory',
+        label: 'Xem Kho Thiết bị',
+        icon: <Box size={18} />,
+        path: '/assets',
+      },
+    ];
+    return [
+      {
+        id: 'borrow',
+        title: 'MƯỢN / TRẢ',
+        accentColor: unifiedAccent,
+        accentSoft: unifiedAccentSoft,
+        badgeCount: summary.counts.borrowCount,
+        hasUnreadSignal: summary.counts.borrowCount > 0,
+        pinnedCount: 0,
+        rootNodeId: 'borrow:root',
+        nodes: {
+          'borrow:root': {
+            id: 'borrow:root',
+            title: 'MƯỢN / TRẢ',
+            items: borrowSectionItems,
+          },
+        },
+      },
+    ];
+  }
+
+  const isAdminRole = String(_role || '').trim().toLowerCase() === 'admin';
+
+  if (resolvedSection === 'members') {
+    const isEn = t('nav.overview') === 'Overview';
+    const membersItems: DrillMenuItem[] = [
+      {
+        id: 'members:root:list',
+        label: 'All People',
+        icon: <Users size={18} />,
+        path: '/members',
+      },
+      ...(isAdminRole
+        ? [
+            {
+              id: 'members:root:org-chart',
+              label: 'Org Chart',
+              icon: <Network size={18} />,
+              path: '/org-chart',
+            },
+          ]
+        : []),
+    ];
+    return [
+      {
+        id: 'members',
+        title: isEn ? 'MEMBERS' : 'THÀNH VIÊN',
+        accentColor: unifiedAccent,
+        accentSoft: unifiedAccentSoft,
+        badgeCount: 0,
+        hasUnreadSignal: false,
+        pinnedCount: 0,
+        rootNodeId: 'members:root',
+        nodes: {
+          'members:root': {
+            id: 'members:root',
+            title: isEn ? 'MEMBERS' : 'THÀNH VIÊN',
+            items: membersItems,
+          },
+        },
+      },
+    ];
+  }
+
+  if (resolvedSection === 'chat') {
+    return [];
+  }
+
+  if (resolvedSection === 'reports') {
+    const isEn = t('nav.overview') === 'Overview';
+    return [
+      {
+        id: 'reports',
+        title: isEn ? 'REPORTS' : 'BÁO CÁO',
+        accentColor: unifiedAccent,
+        accentSoft: unifiedAccentSoft,
+        badgeCount: 0,
+        hasUnreadSignal: false,
+        pinnedCount: 0,
+        rootNodeId: 'reports:root',
+        nodes: {
+          'reports:root': {
+            id: 'reports:root',
+            title: isEn ? 'REPORTS' : 'BÁO CÁO',
+            items: [
+              {
+                id: 'reports:root:overview',
+                label: isEn ? 'Report Overview' : 'Tổng quan Báo cáo',
+                icon: <BarChart2 size={18} />,
+                path: '/reports',
+              },
+              ...(isAdminRole
+                ? [
+                    {
+                      id: 'reports:root:comparison',
+                      label: isEn ? 'Period Comparison' : 'So sánh kỳ',
+                      icon: <TrendingUp size={18} />,
+                      path: '/reports?view=comparison',
+                    },
+                    {
+                      id: 'reports:root:builder',
+                      label: isEn ? 'Chart Builder' : 'Tạo biểu đồ (Builder)',
+                      icon: <SlidersHorizontal size={18} />,
+                      path: '/reports?view=builder',
+                    },
+                  ]
+                : []),
+            ],
+          },
+        },
+      },
+    ];
+  }
 
   return [
     {

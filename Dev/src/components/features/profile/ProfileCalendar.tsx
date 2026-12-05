@@ -193,7 +193,9 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
   );
 
   const handleBoardMoveItem = async (item: CalendarItem, targetCol: ProfileBoardColumnKey) => {
-    const canApprove = Boolean(profile && (isGlobalManager(profile) || isDepartmentLeader(profile)));
+    const isItemCreator = Boolean(profile?.id && (item.record as any)?.created_by != null && String((item.record as any).created_by) === String(profile.id));
+    const isItemRoot = Boolean((item.record as any)?.root);
+    const canApprove = Boolean(profile && (isGlobalManager(profile) || isDepartmentLeader(profile) || isItemCreator || isItemRoot));
     const target = resolveBoardDropStatus(item, targetCol, canApprove);
 
     // Optimistic update so card immediately moves into target column
@@ -336,12 +338,12 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
 
   return <section className="profile-calendar card-hub overflow-hidden rounded-xl shadow-sm" aria-label={t('profile.calendarTitle')} aria-busy={loading}>
     <div className="space-y-4 border-b border-gray-100 p-4 dark:border-slate-700 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="flex items-center gap-2 text-xl font-bold text-gray-900 dark:!text-white"><CalendarDays size={21} className="text-primary" />{t('profile.calendarTitle')}</h2><p className="mt-1 text-xs text-gray-500">{t('profile.calendarSubtitle')}</p></div>
-        <div className="mobile-actions-row flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div><h2 className="inline-grid grid-flow-col auto-cols-max items-center gap-2 text-xl font-bold text-gray-900 dark:!text-white"><CalendarDays size={21} className="text-primary" />{t('profile.calendarTitle')}</h2><p className="mt-1 text-xs text-gray-500">{t('profile.calendarSubtitle')}</p></div>
+        <div className="mobile-actions-row inline-grid grid-flow-col auto-cols-max items-center gap-2">
           <div className="relative" ref={notifRef}>
-            <ActionButton badge={unread.length || undefined} label={t('profile.notifications')} icon={notificationsMuted ? <BellOff size={15} /> : <Bell size={15} />} type="button" onClick={() => setShowNotifications(value => !value)} aria-expanded={showNotifications} className={`hover-magnetic-btn magnetic-blue inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-gray-200 px-3 text-xs font-semibold transition-all dark:border-slate-700 ${showNotifications ? 'bg-primary/10 text-primary dark:bg-slate-700 dark:text-blue-300' : 'text-primary hover:bg-primary/5 dark:text-blue-300'}`}>{t('profile.notifications')}</ActionButton>
-            {showNotifications && <FilterPopover anchorRef={notifRef} panelRef={notifPanelRef} align="right" onClose={() => setShowNotifications(false)} style={{ overflow: 'hidden' }} className="z-[120] w-[min(360px,calc(100vw-24px))] sm:w-[380px] rounded-[12px] overflow-hidden animate-in fade-in zoom-in-95 duration-150"><NotificationLog
+            <ActionButton badge={unread.length || undefined} label={t('profile.notifications')} icon={notificationsMuted ? <BellOff size={15} /> : <Bell size={15} />} type="button" onClick={() => setShowNotifications(value => !value)} aria-expanded={showNotifications} className={`hover-magnetic-btn magnetic-blue inline-grid grid-flow-col auto-cols-max min-h-10 items-center justify-center gap-2 rounded-xl border border-gray-200 px-3 text-xs font-semibold transition-all dark:border-slate-700 ${showNotifications ? 'bg-primary/10 text-primary dark:bg-slate-700 dark:text-blue-300' : 'text-primary hover:bg-primary/5 dark:text-blue-300'}`}>{t('profile.notifications')}</ActionButton>
+            {showNotifications && <FilterPopover anchorRef={notifRef} panelRef={notifPanelRef} align="right" onClose={() => setShowNotifications(false)} className="z-[120] w-[min(360px,calc(100vw-24px))] sm:w-[380px] rounded-[12px] overflow-hidden animate-in fade-in zoom-in-95 duration-150"><NotificationLog
               includeTeam={includeTeamNotifications} 
               inline 
               onClose={() => setShowNotifications(false)} 
@@ -363,11 +365,11 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
               }}
             /></FilterPopover>}
           </div>
-          <ActionButton icon={<FileText size={15} />} type="button" onClick={onReport} aria-expanded={reportOpen} className="hover-magnetic-btn magnetic-primary inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-white shadow-sm hover:bg-primary/90">{t('profile.myReport')}</ActionButton>
+          <ActionButton icon={<FileText size={15} />} type="button" onClick={onReport} aria-expanded={reportOpen} className="hover-magnetic-btn magnetic-primary inline-grid grid-flow-col auto-cols-max min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-white shadow-sm hover:bg-primary/90">{t('profile.myReport')}</ActionButton>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="mobile-actions-row inline-flex gap-1 rounded-xl bg-slate-100/80 p-1 dark:bg-slate-900/60" aria-label="Loại công việc">
+      <div className="grid grid-cols-1 md:grid-cols-[auto_minmax(0,1fr)] items-center justify-between gap-3">
+        <div className="mobile-actions-row inline-grid grid-flow-col auto-cols-max gap-1 rounded-xl bg-slate-100/80 p-1 dark:bg-slate-900/60" aria-label="Loại công việc">
           {dynamicTabs.map(option => {
             let activeClass = 'bg-white text-primary shadow-sm dark:bg-slate-700 dark:!text-white';
             if (option.id === 'task') activeClass = 'bg-blue-50 text-blue-700 shadow-sm dark:bg-blue-900/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50';
@@ -387,7 +389,7 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
             );
           })}
         </div>
-        <div className="mobile-actions-row flex min-w-0 flex-wrap items-center gap-2">
+        <div className="mobile-actions-row grid grid-flow-col auto-cols-max justify-end min-w-0 items-center gap-2">
           <SearchInput
             value={query}
             onChange={setQuery}
@@ -430,11 +432,11 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
       </div>
     </div>
 
-    {error && <div role="alert" className="flex items-center justify-between gap-3 bg-red-50 px-5 py-3 text-xs text-red-700 dark:bg-red-950/30"><span className="flex items-center gap-2"><AlertCircle size={16} />{error}</span><button type="button" onClick={onRefresh} className="shrink-0 font-semibold underline">Thử lại</button></div>}
+    {error && <div role="alert" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 bg-red-50 px-5 py-3 text-xs text-red-700 dark:bg-red-950/30"><span className="inline-grid grid-flow-col auto-cols-max items-center gap-2"><AlertCircle size={16} />{error}</span><button type="button" onClick={onRefresh} className="font-semibold underline">Thử lại</button></div>}
 
 
-    <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-      <div className="flex items-center gap-3">
+    <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:p-5">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
         <button
           type="button"
           onClick={() => {
@@ -450,7 +452,7 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
           </div>
         </button>
         <div className="relative" ref={monthMenuRef}>
-          <button type="button" onClick={() => { setPickerYear(cursor.getFullYear()); setMonthPickerOpen(!monthPickerOpen); setRangeOpen(false); }} className="group flex items-center gap-1.5 text-left">
+          <button type="button" onClick={() => { setPickerYear(cursor.getFullYear()); setMonthPickerOpen(!monthPickerOpen); setRangeOpen(false); }} className="group inline-grid grid-flow-col auto-cols-max items-center gap-1.5 text-left">
             <p className="text-base font-bold text-gray-900 dark:!text-white transition-colors group-hover:text-primary">{periodTitle}</p>
             <ChevronDown size={14} className="text-gray-400 opacity-0 transition-opacity group-hover:opacity-100" />
           </button>
@@ -472,7 +474,7 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
           </FilterPopover>}
         </div>
       </div>
-      <div className="mobile-actions-row flex flex-wrap items-center gap-2">
+      <div className="mobile-actions-row inline-grid grid-flow-col auto-cols-max items-center gap-2">
         <div className="inline-grid grid-flow-col auto-cols-max items-center rounded-xl bg-gray-100 p-1 dark:bg-slate-800 gap-0.5">
           <button
             type="button"
@@ -597,7 +599,7 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
           {isSelectedRange && (
             <div className={`absolute inset-0 pointer-events-none z-0 border-y border-primary/40 bg-blue-50/60 dark:border-primary/40 dark:bg-blue-900/20 ${isRangeStart ? 'border-l' : 'border-l-0'} ${isRangeEnd ? 'border-r' : 'border-r-0 -mr-[1px]'}`} />
           )}
-          <div className="relative z-10 mb-2 flex items-center gap-2"><span className={`grid h-7 w-7 place-items-center rounded-lg text-xs font-semibold ${day === today ? 'bg-primary text-white' : muted ? 'text-gray-400' : 'text-gray-700 dark:text-gray-200'}`}>{date.getDate()}</span></div>
+          <div className="relative z-10 mb-2 grid grid-flow-col auto-cols-max items-center gap-2"><span className={`grid h-7 w-7 place-items-center rounded-lg text-xs font-semibold ${day === today ? 'bg-primary text-white' : muted ? 'text-gray-400' : 'text-gray-700 dark:text-gray-200'}`}>{date.getDate()}</span></div>
           <div className="relative z-10 calendar-event-list space-y-1">{visibleRows.map((item, index) => {
             if (!item) return <div key={`empty-${index}`} className="h-[26px]" />;
             
@@ -605,8 +607,8 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
             const isMultiDay = item.start && item.end && item.start !== item.end;
             
             if (!isMultiDay) {
-              return <button key={item.key} type="button" onMouseEnter={event => showHover(item, event.currentTarget)} onMouseLeave={() => setHovered(null)} onFocus={event => showHover(item, event.currentTarget)} onBlur={() => setHovered(null)} onClick={() => onOpen(item)} className={`flex h-[26px] w-full min-w-0 items-center gap-1 rounded-[6px] border px-1.5 text-left text-[11px] font-medium transition-[filter] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${hovered?.item.key === item.key ? 'brightness-[0.85] shadow-sm ring-1 ring-primary/30 dark:ring-white/20 z-20 relative' : 'hover:brightness-[0.90] dark:hover:brightness-110'} ${eventColor(item, today)}`}>
-                {isCalendarDone(item.status) ? <CheckCircle2 size={11} className="shrink-0" /> : <Icon size={11} className="shrink-0" />}<span className="truncate">{item.title}</span>{unreadKeys.has(item.key) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />}{item.due === day && <span className="ml-auto shrink-0 text-[9px] font-bold">{t('common.due')}</span>}
+              return <button key={item.key} type="button" onMouseEnter={event => showHover(item, event.currentTarget)} onMouseLeave={() => setHovered(null)} onFocus={event => showHover(item, event.currentTarget)} onBlur={() => setHovered(null)} onClick={() => onOpen(item)} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] h-[26px] w-full min-w-0 items-center gap-1 rounded-[6px] border px-1.5 text-left text-[11px] font-medium transition-[filter] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${hovered?.item.key === item.key ? 'brightness-[0.85] shadow-sm ring-1 ring-primary/30 dark:ring-white/20 z-20 relative' : 'hover:brightness-[0.90] dark:hover:brightness-110'} ${eventColor(item, today)}`}>
+                {isCalendarDone(item.status) ? <CheckCircle2 size={11} /> : <Icon size={11} />}<span className="truncate">{item.title}</span>{unreadKeys.has(item.key) && <span className="justify-self-end h-1.5 w-1.5 rounded-full bg-blue-500" />}{item.due === day && <span className="justify-self-end text-[9px] font-bold">{t('common.due')}</span>}
               </button>;
             }
 
@@ -617,7 +619,7 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
 
             const wClass = (connectsLeft && connectsRight) ? "w-[calc(100%+18px)]" : (connectsLeft || connectsRight) ? "w-[calc(100%+9px)]" : "w-full";
             const isHovered = hovered?.item.key === item.key;
-            const baseMargin = `relative flex h-[26px] min-w-0 items-center gap-1 border-y text-left text-[11px] font-medium transition-[filter] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${isHovered ? 'z-[30] brightness-[0.85] shadow-sm shadow-black/5 ring-1 ring-primary/30 dark:ring-white/20' : 'z-[20] hover:brightness-[0.90] dark:hover:brightness-110'} ${eventColor(item, today)}`;
+            const baseMargin = `relative grid grid-cols-[auto_minmax(0,1fr)_auto] h-[26px] min-w-0 items-center gap-1 border-y text-left text-[11px] font-medium transition-[filter] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${isHovered ? 'z-[30] brightness-[0.85] shadow-sm shadow-black/5 ring-1 ring-primary/30 dark:ring-white/20' : 'z-[20] hover:brightness-[0.90] dark:hover:brightness-110'} ${eventColor(item, today)}`;
             const ml = connectsLeft ? "-ml-[9px] pl-[9px] rounded-l-none !border-l-transparent" : "rounded-l-[6px] border-l pl-1.5";
             const mr = connectsRight ? "pr-[9px] rounded-r-none !border-r-transparent" : "rounded-r-[6px] border-r pr-1.5";
             const isStartDay = localDay(date) === item.start;
@@ -635,7 +637,7 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
         </div>;
       })}</div>
     </>) : (
-      <div className="flex flex-col border-y border-gray-100 bg-slate-50/30 dark:border-slate-800 dark:bg-slate-900/20">
+      <div className="grid grid-cols-1 border-y border-gray-100 bg-slate-50/30 dark:border-slate-800 dark:bg-slate-900/20">
         {days.filter(d => {
           const dayStr = localDay(d);
           return dayStr >= visibleStart && dayStr <= visibleEnd;
@@ -650,12 +652,12 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
           const wDay = date.getDay() === 0 ? 6 : date.getDay() - 1;
           
           return (
-            <div key={day} className={`flex flex-col sm:flex-row gap-4 border-b border-gray-100 dark:border-slate-800 p-4 sm:p-5 ${day === today ? 'bg-blue-50/40 dark:bg-slate-800/40' : ''}`}>
-              <div className="w-28 shrink-0">
+            <div key={day} className={`grid grid-cols-1 sm:grid-cols-[auto_minmax(0,1fr)] gap-4 border-b border-gray-100 dark:border-slate-800 p-4 sm:p-5 ${day === today ? 'bg-blue-50/40 dark:bg-slate-800/40' : ''}`}>
+              <div className="w-28">
                 <div className="text-sm font-bold text-gray-900 dark:!text-white">{date.getDate()} {lang === 'vi' ? `Th${date.getMonth() + 1}` : date.toLocaleString('en-US', { month: 'short' })}</div>
                 <div className="text-xs font-semibold text-gray-500">{weekdayLabels[wDay]}</div>
               </div>
-              <div className="flex-1 flex flex-wrap gap-4 p-1">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4 p-1">
                 {dayItems.map(item => {
                   let daysLeftLabel = null;
                   let daysLeftColor = '';
@@ -702,10 +704,10 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
                     <button 
                       key={`${day}-${item.key}`} 
                       onClick={() => onOpen(item)} 
-                      className={`group relative flex w-full sm:w-[260px] flex-col justify-between gap-3 p-3.5 text-left rounded-2xl hover-magnetic-card cursor-pointer transition-all ${magneticColor} ${cardBg}`}
+                      className={`group relative grid grid-rows-[minmax(0,1fr)_auto] w-full gap-3 p-3.5 text-left rounded-2xl hover-magnetic-card cursor-pointer transition-all ${magneticColor} ${cardBg}`}
                     >
                       <div>
-                        <div className="mb-2.5 grid grid-cols-[1fr_auto] items-center gap-2">
+                        <div className="mb-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                           <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">{calendarKindLabel[item.kind]}</span>
                             <span className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold border ${stVisual.badgeClass}`}>
@@ -716,9 +718,9 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
                         </div>
                         <h4 className="font-bold text-gray-900 dark:!text-white line-clamp-2 text-sm leading-snug">{item.title}</h4>
                       </div>
-                      <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mt-2 border-t border-black/5 dark:border-white/5 pt-2.5">
-                        <span className="font-medium flex items-center gap-1">⏱ {item.due ? formatCalendarDay(item.due) : '—'}</span>
-                        <div className="flex items-center gap-1.5" title={ownerLabel(item)}>
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center text-xs text-gray-500 dark:text-gray-400 mt-2 border-t border-black/5 dark:border-white/5 pt-2.5">
+                        <span className="font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1">⏱ {item.due ? formatCalendarDay(item.due) : '—'}</span>
+                        <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5" title={ownerLabel(item)}>
                           <Avatar name={ownerLabel(item)} src={item.record.assignee?.avatar_url || item.record.lead?.avatar_url || item.record.creator?.avatar_url} className="h-4 w-4 text-[9px] shadow-sm ring-1 ring-white dark:ring-slate-800" />
                           <span className="font-semibold truncate max-w-[90px]">{ownerLabel(item)}</span>
                         </div>
@@ -743,7 +745,7 @@ export function ProfileCalendar({ items, notifications, loading, error, updatedA
       </div>
     )}
 
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 px-4 py-3 text-[11px] text-gray-500 dark:border-slate-800 sm:px-5"><div className="flex flex-wrap items-center gap-3"><span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-400 dark:!bg-[#61baff]" />Task</span><span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-violet-400 dark:!bg-[#6c2bff]" />Project</span><span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-400 dark:!bg-[#ffb500]" />Campaign</span><span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-400 dark:!bg-[#63f858]" />{t('common.completed')}</span><span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-400 dark:!bg-[#ff324b]" />{t('profile.overdue')}</span></div><span role="status">{loading ? t('profile.syncing') : updatedAt ? t('profile.updatedAt', { time: updatedAt.toLocaleTimeString(lang === 'vi' ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit' }) }) : t('profile.notSynced')}</span></div>
-    {hovered && createPortal(<div role="tooltip" style={{ left: hovered.left, top: hovered.top }} className="pointer-events-none fixed z-[180] w-72 rounded-xl border border-blue-100 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-800"><p className="line-clamp-2 text-sm font-bold text-gray-900 dark:!text-white">{hovered.item.title}</p><dl className="mt-2 space-y-1.5 text-xs"><div className="flex gap-2"><dt className="w-20 shrink-0 text-gray-400">{lang === 'en' ? 'Status' : 'Trạng thái'}</dt><dd className="font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5">{(() => { const effSt = hovered.item.record?.workflow_status || hovered.item.status; const vis = getStatusBadgeVisual(effSt); return (<span className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold border ${vis.badgeClass}`}><span>{getStatusLabel(effSt, lang)}</span></span>); })()}</dd></div><div className="flex gap-2"><dt className="w-20 shrink-0 text-gray-400">{t('profile.belongsTo')}</dt><dd className="font-medium text-gray-700 dark:text-gray-200">{hovered.item.parentName ? `${calendarKindLabel[hovered.item.kind]} · ${hovered.item.parentName}` : calendarKindLabel[hovered.item.kind]}</dd></div><div className="flex gap-2"><dt className="w-20 shrink-0 text-gray-400">Deadline</dt><dd className="font-medium text-gray-700 dark:text-gray-200">{hovered.item.due ? formatCalendarDay(hovered.item.due) : t('profile.noDeadline')}</dd></div><div className="flex gap-2"><dt className="w-20 shrink-0 text-gray-400">PIC</dt><dd className="line-clamp-2 font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5"><Avatar name={ownerLabel(hovered.item)} src={hovered.item.record.assignee?.avatar_url || hovered.item.record.lead?.avatar_url || hovered.item.record.creator?.avatar_url} className="h-4 w-4 text-[9px]" />{ownerLabel(hovered.item)}</dd></div></dl></div>, document.body)}
+    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center justify-between gap-2 border-t border-gray-100 px-4 py-3 text-[11px] text-gray-500 dark:border-slate-800 sm:px-5"><div className="inline-grid grid-flow-col auto-cols-max items-center gap-3 overflow-x-auto"><span className="inline-grid grid-flow-col auto-cols-max items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-400 dark:!bg-[#61baff]" />Task</span><span className="inline-grid grid-flow-col auto-cols-max items-center gap-1"><span className="h-2 w-2 rounded-full bg-violet-400 dark:!bg-[#6c2bff]" />Project</span><span className="inline-grid grid-flow-col auto-cols-max items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-400 dark:!bg-[#ffb500]" />Campaign</span><span className="inline-grid grid-flow-col auto-cols-max items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-400 dark:!bg-[#63f858]" />{t('common.completed')}</span><span className="inline-grid grid-flow-col auto-cols-max items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-400 dark:!bg-[#ff324b]" />{t('profile.overdue')}</span></div><span role="status">{loading ? t('profile.syncing') : updatedAt ? t('profile.updatedAt', { time: updatedAt.toLocaleTimeString(lang === 'vi' ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit' }) }) : t('profile.notSynced')}</span></div>
+    {hovered && createPortal(<div role="tooltip" style={{ '--cal-tip-x': `${hovered.left}px`, '--cal-tip-y': `${hovered.top}px` } as React.CSSProperties} className="pointer-events-none fixed left-[var(--cal-tip-x)] top-[var(--cal-tip-y)] z-[180] w-72 rounded-xl border border-blue-100 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-800"><p className="line-clamp-2 text-sm font-bold text-gray-900 dark:!text-white">{hovered.item.title}</p><dl className="mt-2 space-y-1.5 text-xs"><div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2"><dt className="w-20 text-gray-400">{lang === 'en' ? 'Status' : 'Trạng thái'}</dt><dd className="font-medium text-gray-700 dark:text-gray-200 inline-grid grid-flow-col auto-cols-max items-center gap-1.5">{(() => { const effSt = hovered.item.record?.workflow_status || hovered.item.status; const vis = getStatusBadgeVisual(effSt); return (<span className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold border ${vis.badgeClass}`}><span>{getStatusLabel(effSt, lang)}</span></span>); })()}</dd></div><div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2"><dt className="w-20 text-gray-400">{t('profile.belongsTo')}</dt><dd className="font-medium text-gray-700 dark:text-gray-200">{hovered.item.parentName ? `${calendarKindLabel[hovered.item.kind]} · ${hovered.item.parentName}` : calendarKindLabel[hovered.item.kind]}</dd></div><div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2"><dt className="w-20 text-gray-400">Deadline</dt><dd className="font-medium text-gray-700 dark:text-gray-200">{hovered.item.due ? formatCalendarDay(hovered.item.due) : t('profile.noDeadline')}</dd></div><div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2"><dt className="w-20 text-gray-400">PIC</dt><dd className="line-clamp-2 font-medium text-gray-700 dark:text-gray-200 inline-grid grid-flow-col auto-cols-max items-center gap-1.5"><Avatar name={ownerLabel(hovered.item)} src={hovered.item.record.assignee?.avatar_url || hovered.item.record.lead?.avatar_url || hovered.item.record.creator?.avatar_url} className="h-4 w-4 text-[9px]" />{ownerLabel(hovered.item)}</dd></div></dl></div>, document.body)}
   </section>;
 }

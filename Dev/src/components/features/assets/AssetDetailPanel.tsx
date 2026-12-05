@@ -1,7 +1,8 @@
+import { BodyPortal } from '../../common/BodyPortal';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { X, Box, QrCode, Tag, User, Hash, AlertCircle, Maximize2, ChevronsRight, Camera, Laptop, HardDrive, Clock, Building2, Activity, MapPin, ArrowLeft } from '../../common/icons';
+import { X, Box, QrCode, Tag, User, Hash, AlertCircle, ChevronsRight, Camera, Laptop, HardDrive, Clock, Building2, Activity, MapPin, ArrowLeft } from '../../common/icons';
 import { useTranslation } from '../../../i18n/translations';
 import { isGlobalManager, isAssetApprover } from '../../../lib/roleScope';
 import { useAuthStore } from '../../../store/authStore';
@@ -195,7 +196,7 @@ export const AssetDetailPanel: React.FC<AssetDetailPanelProps> = ({
   };
 
   return (
-    <>
+    <BodyPortal><>
       {isOpen && (
         <div 
           data-drawer-backdrop="true"
@@ -207,50 +208,47 @@ export const AssetDetailPanel: React.FC<AssetDetailPanelProps> = ({
       <div 
         ref={panelRef}
         style={{ '--drawer-width': `${width}px` } as React.CSSProperties}
-        className={`dashboard-detail-drawer bg-white dark:bg-slate-800 shrink-0 ${
-          isOpen ? 'w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--drawer-width)] xl:max-w-[min(var(--drawer-width),50vw)] shadow-drawer-task border border-blue-500/20 opacity-100 pointer-events-auto drawer-slide-in' : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'
+        className={`dashboard-detail-drawer bg-white dark:bg-[#0a192f] border border-gray-200/80 dark:border-slate-700/80 shrink-0 ${
+          isOpen ? 'w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--drawer-width)] xl:max-w-[min(var(--drawer-width),50vw)] shadow-drawer-task opacity-100 pointer-events-auto drawer-slide-in' : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'
         } ${
           isScanMode ? '!top-0 !h-[100dvh] !max-h-[100dvh] rounded-none sm:rounded-l-2xl' : ''
         } z-[70] ${!isResizing ? 'transition-[width,opacity] duration-300 ease-in-out' : ''}`}
       >
-        {isOpen && (
-          <div 
-            className="absolute left-0 top-0 bottom-0 w-2 hover:w-3 bg-transparent hover:bg-primary/20 cursor-col-resize z-50 transition-all -translate-x-1/2 group hidden xl:grid place-items-center"
-            onMouseDown={startResizing}
-          >
-            <div className="h-12 w-1 bg-gray-400/50 dark:bg-slate-800 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
-          </div>
-        )}
-
-        <div className={`grid grid-cols-[auto_auto] justify-between items-center px-4 sm:px-6 ${isScanMode ? "py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))]" : "py-4"} border-b border-gray-200 dark:border-slate-700 shrink-0`}>
-          <div className="grid grid-flow-col auto-cols-max items-center gap-1">
-            {isScanMode ? (
-              <button
-                type="button"
-                onClick={onClose}
-                className="xl:hidden px-3 py-2 min-h-[44px] rounded-[8px] bg-gray-100 hover:bg-gray-200 dark:bg-slate-700/80 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 text-xs font-semibold grid grid-flow-col auto-cols-max items-center gap-1.5 transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Về Dashboard</span>
-              </button>
-            ) : null}
-            <div className={`grid grid-flow-col auto-cols-max items-center gap-1 ${isScanMode ? 'hidden xl:grid' : ''}`}>
-              <button onClick={onClose} className="p-1.5 min-h-[44px] min-w-[44px] rounded-md hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 transition-colors grid place-items-center text-xs font-medium" title="Close side peek">
-                <ChevronsRight className="w-4 h-4" />
-              </button>
-              <button className="p-1.5 min-h-[44px] min-w-[44px] rounded-md hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 transition-colors grid place-items-center" title="Open as page">
-                <Maximize2 className="w-3.5 h-3.5" />
-              </button>
+        <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] min-h-0 h-full overflow-hidden relative">
+          {isOpen && (
+            <div 
+              className="absolute left-0 top-0 bottom-0 w-2 hover:w-3 bg-transparent hover:bg-primary/20 cursor-col-resize z-50 transition-all -translate-x-1/2 group hidden xl:grid place-items-center"
+              onMouseDown={startResizing}
+            >
+              <div className="h-12 w-1 bg-gray-400/50 dark:bg-slate-800 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
             </div>
-          </div>
-          <button onClick={onClose} aria-label="Đóng" className="p-2 min-h-[44px] min-w-[44px] rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-800 dark:hover:text-white transition-colors grid place-items-center">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+          )}
 
-        {asset && (
-          <div className="h-[calc(100%-65px)] overflow-y-auto custom-scrollbar">
-            <div className={`p-6 md:px-8 space-y-6 ${isScanMode ? 'pb-[calc(32px+env(safe-area-inset-bottom,0px))]' : 'pb-24 md:pb-12'}`}>
+          <div className={`grid grid-cols-[auto_auto] justify-between items-center px-4 xl:px-5 ${isScanMode ? "py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))]" : "py-3"} border-b border-gray-200/80 dark:border-slate-700/80 shrink-0`}>
+            <div className="grid grid-flow-col auto-cols-max items-center gap-1">
+              {isScanMode ? (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="xl:hidden px-3 py-2 min-h-[40px] rounded-[8px] bg-gray-100 hover:bg-gray-200 dark:bg-slate-700/80 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 text-xs font-semibold grid grid-flow-col auto-cols-max items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Về Dashboard</span>
+                </button>
+              ) : null}
+              <div className={`grid grid-flow-col auto-cols-max items-center gap-1 ${isScanMode ? 'hidden xl:grid' : ''}`}>
+                <button type="button" onClick={onClose} className="p-1.5 min-h-[36px] min-w-[36px] rounded-md hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 transition-colors grid place-items-center text-xs font-medium cursor-pointer" title="Close side peek">
+                  <ChevronsRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <button type="button" onClick={onClose} aria-label="Đóng" className="p-2 min-h-[36px] min-w-[36px] rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 hover:text-gray-800 dark:hover:text-white transition-colors grid place-items-center cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {asset ? (
+            <div className="min-h-0 min-w-0 overflow-y-auto custom-scrollbar p-4 xl:p-6 space-y-5">
               
               {/* Asset header card */}
               <div>
@@ -350,63 +348,6 @@ export const AssetDetailPanel: React.FC<AssetDetailPanelProps> = ({
                     <div className="bg-gray-50 dark:bg-slate-900/50 p-5 rounded-[8px] border border-gray-200 dark:border-slate-700 text-sm text-gray-700 dark:text-gray-300 min-h-[100px]">
                       {asset.notes || t('assets.noNotes')}
                     </div>
-                  </div>
-
-                  {/* Action Section: Mượn ngay / Trạng thái thiết bị */}
-                  <div className="pt-2">
-                    {asset.status === 'available' && asset.is_available !== false ? (
-                      <button
-                        type="button"
-                        onClick={handleBorrowClick}
-                        className="w-full min-h-[48px] px-6 py-3 rounded-[8px] bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all grid grid-flow-col auto-cols-max items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Box className="w-5 h-5" />
-                        <span>Mượn ngay</span>
-                      </button>
-                    ) : asset.status === 'borrowed' ? (
-                      <div className="p-4 rounded-[8px] bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/40 grid grid-flow-col auto-cols-max items-center gap-3 text-blue-800 dark:text-blue-300">
-                        <Clock className="w-5 h-5 shrink-0 text-blue-500" />
-                        <div className="text-xs">
-                          <p className="font-semibold text-sm">Thiết bị hiện đang được mượn</p>
-                          {asset.due_date && (
-                            <p className="text-blue-600 dark:text-blue-400 mt-0.5">
-                              Dự kiến trả: {formatDate(asset.due_date)}
-                            </p>
-                          )}
-                          {asset.current_borrower?.name && (
-                            <p className="text-blue-600/80 dark:text-blue-400/80 mt-0.5">
-                              Người mượn: {asset.current_borrower.name}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ) : asset.status === 'maintenance' || asset.status === 'broken' ? (
-                      <div className="p-4 rounded-[8px] bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800/40 grid grid-flow-col auto-cols-max items-center gap-3 text-rose-800 dark:text-rose-300">
-                        <AlertCircle className="w-5 h-5 shrink-0 text-rose-500" />
-                        <div className="text-xs">
-                          <p className="font-semibold text-sm">Thiết bị đang bảo trì / tạm ngưng</p>
-                          <p className="text-rose-600 dark:text-rose-400 mt-0.5">
-                            Hiện chưa thể đăng ký mượn thiết bị này.
-                          </p>
-                        </div>
-                      </div>
-                    ) : asset.status === 'reserved' ? (
-                      <div className="p-4 rounded-[8px] bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 grid grid-flow-col auto-cols-max items-center gap-3 text-amber-800 dark:text-amber-300">
-                        <Clock className="w-5 h-5 shrink-0 text-amber-500" />
-                        <div className="text-xs">
-                          <p className="font-semibold text-sm">Thiết bị đã có người đặt mượn</p>
-                          {asset.pending_requester?.name && (
-                            <p className="text-amber-600 dark:text-amber-400 mt-0.5">
-                              Người yêu cầu: {asset.pending_requester.name}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-4 rounded-[8px] bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-center text-xs text-gray-500 dark:text-gray-400">
-                        Thiết bị hiện không khả dụng
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
@@ -522,9 +463,72 @@ export const AssetDetailPanel: React.FC<AssetDetailPanelProps> = ({
               )}
 
             </div>
-          </div>
-        )}
+          ) : (
+            <div />
+          )}
+
+          {asset && activeTab === 'info' && (
+            <div
+              className="px-4 xl:px-6 pt-2 shrink-0"
+              style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))' }}
+            >
+              {asset.status === 'available' && asset.is_available !== false ? (
+                <button
+                  type="button"
+                  onClick={handleBorrowClick}
+                  className="w-full min-h-[46px] px-6 py-2.5 rounded-[8px] bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all grid grid-flow-col auto-cols-max items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Box className="w-5 h-5" />
+                  <span>Mượn ngay</span>
+                </button>
+              ) : asset.status === 'borrowed' ? (
+                <div className="p-4 rounded-[8px] bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/40 grid grid-flow-col auto-cols-max items-center gap-3 text-blue-800 dark:text-blue-300">
+                  <Clock className="w-5 h-5 shrink-0 text-blue-500" />
+                  <div className="text-xs">
+                    <p className="font-semibold text-sm">Thiết bị hiện đang được mượn</p>
+                    {asset.due_date && (
+                      <p className="text-blue-600 dark:text-blue-400 mt-0.5">
+                        Dự kiến trả: {formatDate(asset.due_date)}
+                      </p>
+                    )}
+                    {asset.current_borrower?.name && (
+                      <p className="text-blue-600/80 dark:text-blue-400/80 mt-0.5">
+                        Người mượn: {asset.current_borrower.name}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : asset.status === 'maintenance' || asset.status === 'broken' ? (
+                <div className="p-4 rounded-[8px] bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800/40 grid grid-flow-col auto-cols-max items-center gap-3 text-rose-800 dark:text-rose-300">
+                  <AlertCircle className="w-5 h-5 shrink-0 text-rose-500" />
+                  <div className="text-xs">
+                    <p className="font-semibold text-sm">Thiết bị đang bảo trì / tạm ngưng</p>
+                    <p className="text-rose-600 dark:text-rose-400 mt-0.5">
+                      Hiện chưa thể đăng ký mượn thiết bị này.
+                    </p>
+                  </div>
+                </div>
+              ) : asset.status === 'reserved' ? (
+                <div className="p-4 rounded-[8px] bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 grid grid-flow-col auto-cols-max items-center gap-3 text-amber-800 dark:text-amber-300">
+                  <Clock className="w-5 h-5 shrink-0 text-amber-500" />
+                  <div className="text-xs">
+                    <p className="font-semibold text-sm">Thiết bị đã có người đặt mượn</p>
+                    {asset.pending_requester?.name && (
+                      <p className="text-amber-600 dark:text-amber-400 mt-0.5">
+                        Người yêu cầu: {asset.pending_requester.name}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 rounded-[8px] bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-center text-xs text-gray-500 dark:text-gray-400">
+                  Thiết bị hiện không khả dụng
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-    </>
+    </></BodyPortal>
   );
 };

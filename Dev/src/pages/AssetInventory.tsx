@@ -57,6 +57,15 @@ export const AssetInventory: React.FC = () => {
   const [bounce, setBounce] = useState(false);
 
   useEffect(() => {
+    if (searchParams.get('action') === 'new') {
+      setIsModalOpen(true);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('action');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
     if (!isCategoryDropdownOpen) {
       setCategorySearchQuery('');
       return;
@@ -182,16 +191,16 @@ export const AssetInventory: React.FC = () => {
   });
 
   return (
-    <div className="relative z-10 flex min-h-full min-w-0">
-      <div className={`flex min-w-0 flex-1 flex-col transition-all duration-300 ${selectedAsset || (canBorrowAsset && isBorrowDrawerOpen) ? 'hidden xl:flex xl:mr-[500px] pr-2' : 'pr-0 lg:pr-4'}`}>
+    <div className="relative z-10 grid grid-cols-[minmax(0,1fr)] min-h-full min-w-0">
+      <div className={`grid grid-cols-[minmax(0,1fr)] content-start min-w-0 transition-all duration-300 ${selectedAsset || (canBorrowAsset && isBorrowDrawerOpen) ? 'hidden xl:grid xl:mr-[500px] pr-2' : 'pr-0 lg:pr-4'}`}>
       <AssetModal 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
         onSuccess={refetch} 
       />
       
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_auto] items-center justify-between gap-4 py-2 sm:py-2.5 mb-4 px-1 shrink-0 relative z-50">
-        <h2 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">{t('assets.title')}</h2>
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_auto] items-center justify-between gap-4 min-h-[36px] pb-3 mb-4 border-b border-gray-200/70 dark:border-slate-800/80 shrink-0 relative z-50">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">{t('assets.title')}</h1>
         
         <div className="mobile-actions-row grid grid-flow-col auto-cols-max items-center justify-start sm:justify-end gap-2 max-w-full py-1">
           <SearchInput
@@ -319,7 +328,7 @@ export const AssetInventory: React.FC = () => {
         </div>
       </div>
 
-      <div className="card-hub flex-1 overflow-hidden rounded-[8px] shadow-sm">
+      <section className="metal-fullbleed-list card-hub flex-1 overflow-hidden">
         <div className="divide-y divide-gray-100 dark:divide-slate-700 xl:hidden">
           {loading ? <p className="p-6 text-center text-sm text-gray-500">{t('assets.loading')}</p> : filteredAssets.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">{error || t('assets.noAssets')}</p> : filteredAssets.map(asset => {
             const inCart = cart.some(item => item.id === asset.id);
@@ -464,7 +473,7 @@ export const AssetInventory: React.FC = () => {
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     
       </div>
       <AssetDetailPanel

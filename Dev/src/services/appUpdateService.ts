@@ -2,7 +2,7 @@
  * App Update Detection & Notification Service
  */
 
-export const SOFTWARE_RELEASE_LABEL = 'Ver 1.04';
+export const SOFTWARE_RELEASE_LABEL = 'Ver 2.0';
 
 export interface UpdateInfo {
   version: string;
@@ -95,6 +95,44 @@ class AppUpdateService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Download / pre-warm latest update assets without reloading the active session
+   */
+  public async prepareUpdate(): Promise<UpdateInfo | null> {
+    try {
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map((reg) => reg.update().catch(() => {})));
+      }
+      const [verRes] = await Promise.all([
+        fetch(`/version.json?_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+        }).catch(() => null),
+        typeof window !== 'undefined'
+          ? fetch(window.location.href, { cache: 'reload' }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (verRes && verRes.ok) {
+        const data = await verRes.json().catch(() => null);
+        if (data?.version) {
+          this.updateInfo = {
+            version: data.version,
+            builtAt: data.builtAt || this.updateInfo?.builtAt || new Date().toISOString(),
+            title: this.updateInfo?.title || 'Có bản cập nhật mới',
+            message:
+              this.updateInfo?.message ||
+              'Đã tải xong bản cập nhật mới. Bấm Update now để áp dụng.',
+          };
+          this.notify();
+        }
+      }
+    } catch {
+      // Ignore pre-warm errors; reloadApp will still perform hard cache reset
+    }
+    return this.updateInfo;
   }
 
   /**

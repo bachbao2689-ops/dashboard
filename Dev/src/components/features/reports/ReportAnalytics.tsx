@@ -1,9 +1,17 @@
 import './ReportProfiles.css';
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuthStore } from '../../../store/authStore';
+import { isAdmin } from '../../../lib/roleScope';
 import toast from 'react-hot-toast';
 import { useReports } from '../../../hooks/useReports';
 import type { TimeRange, StaffReportMember } from '../../../hooks/useReports';
+import {
+  ReportDateComparisonView,
+  ReportWidgetBuilderView,
+  applyReportGlobalFilters,
+  type ReportGlobalFilterState,
+} from './ReportStudioModules';
 import { useTranslation } from '../../../i18n/translations';
 import { FilterPopover } from '../../common/filters/FilterPopover';
 import { CalendarRangeSurface } from '../../common/filters';
@@ -286,6 +294,21 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
   const [staffView, setStaffView] = useState<'list' | 'cards'>('cards');
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null);
   const defaultToday = useMemo(() => taskDay(new Date().toISOString()), []);
+  const [searchParams] = useSearchParams();
+  const profile = useAuthStore((s) => s.profile);
+  const rawReportView = (searchParams.get('view') || 'overview') as 'overview' | 'comparison' | 'builder';
+  const reportView = isAdmin(profile) ? rawReportView : 'overview';
+  const [studioFilters] = useState<ReportGlobalFilterState>({
+    projectFilter: 'all',
+    assigneeFilter: 'all',
+    statusFilter: 'all',
+    tagFilter: 'all',
+    groupBy: 'department',
+  });
+  const studioTasks = useMemo(
+    () => applyReportGlobalFilters(scopedTasks, studioFilters, defaultToday),
+    [scopedTasks, studioFilters, defaultToday]
+  );
   const reportA4CaptureRef = useRef<HTMLDivElement>(null);
   const [staffStatusFilter, setStaffStatusFilter] = useState<'all' | 'done' | 'doing' | 'todo' | 'late'>('all');
   const [staffTrackFilter, setStaffTrackFilter] = useState<StaffTrackFilter>('all');
@@ -456,6 +479,17 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
       window.print();
     }, 150);
   }, []);
+
+  useEffect(() => {
+    const onExportEvent = (ev: Event) => {
+      const fmt = (ev as CustomEvent<{ format?: string }>).detail?.format;
+      if (fmt === 'pdf') exportReportPdf();
+      else if (fmt === 'csv') exportCSV();
+      else if (fmt === 'png') void exportReportImage(true);
+    };
+    window.addEventListener('kcoffee:report-export', onExportEvent);
+    return () => window.removeEventListener('kcoffee:report-export', onExportEvent);
+  }, [exportReportPdf, exportCSV]);
 
   // High-Resolution A4 Landscape Screenshot Capture (300 DPI - 3508 x 2480 px, ISO 216 Ratio 1.414 : 1)
   const exportReportImage = useCallback(async (_isA4Explicit = true) => {
@@ -1271,7 +1305,7 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
   }
 
   return (
-    <div className={`w-full ${standalone ? 'report-standalone-mode min-h-screen bg-slate-50/50 dark:bg-[#0b1120] overflow-y-auto overflow-x-hidden' : 'p-4 lg:p-6'} space-y-6`}>
+    <div className={`w-full ${standalone ? 'report-standalone-mode min-h-screen bg-slate-50/50 dark:bg-[#0b1120] overflow-y-auto overflow-x-hidden' : 'pb-6'} space-y-6`}>
       {/* Top Bar for Standalone Visualize Mode */}
       {standalone && (
         <header className="sticky top-0 z-30 w-full border-b border-slate-200/70 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl px-4 lg:px-8 py-3.5 shadow-sm">
@@ -1589,7 +1623,25 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
             </div>
         )}
 
-        {/* Main 3 Tiers wrapped in A4 Capture Zone */}
+        {reportView === 'comparison' ? (
+          <ReportDateComparisonView
+            tasks={studioTasks}
+            staffMembers={staffMembers}
+            departments={departments}
+            groupBy={studioFilters.groupBy}
+            isDark={isDark}
+            lang={lang}
+          />
+        ) : reportView === 'builder' ? (
+          <ReportWidgetBuilderView
+            tasks={studioTasks}
+            staffMembers={staffMembers}
+            departments={departments}
+            isDark={isDark}
+            lang={lang}
+          />
+        ) : (
+        /* Main 3 Tiers wrapped in A4 Capture Zone */
         <div ref={reportA4CaptureRef} id="report-a4-capture-zone" className="space-y-3.5">
         {/* TẦNG 1: 5 Team Performance Cards (Slide 3) */}
         <section aria-label="Team Performance Cards" className="grid grid-cols-1 sm:grid-cols-5 gap-2 sm:gap-3.5">
@@ -1681,12 +1733,12 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
               role="region"
               aria-label={t('reports.viz.card3Title')}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 backdrop-blur-xl shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-violet-400/80 dark:border-violet-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-violet-400/80 dark:border-violet-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 activeExpandedId === 'card3'
                   ? 'opacity-100 scale-y-100 translate-y-0 max-h-[395px] p-2.5 pointer-events-auto visible'
                   : 'opacity-0 scale-y-95 -translate-y-1.5 max-h-0 p-0 border-transparent pointer-events-none invisible overflow-hidden'
               }`}
-              style={{ WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' }}
+              style={activeExpandedId === 'card3' ? { WebkitBackdropFilter: 'blur(12px) saturate(140%)', backdropFilter: 'blur(12px) saturate(140%)' } : undefined}
             >
               <div className="max-h-[360px] overflow-y-auto pr-0.5 space-y-1.5">
                 {teamCards.tracks && teamCards.tracks.length > 0 ? (
@@ -1802,12 +1854,12 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
               role="region"
               aria-label={t('reports.viz.card1Title')}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 backdrop-blur-xl shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-emerald-400/80 dark:border-emerald-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-emerald-400/80 dark:border-emerald-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 activeExpandedId === 'card1'
                   ? 'opacity-100 scale-y-100 translate-y-0 max-h-[395px] p-2.5 pointer-events-auto visible'
                   : 'opacity-0 scale-y-95 -translate-y-1.5 max-h-0 p-0 border-transparent pointer-events-none invisible overflow-hidden'
               }`}
-              style={{ WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' }}
+              style={activeExpandedId === 'card1' ? { WebkitBackdropFilter: 'blur(12px) saturate(140%)', backdropFilter: 'blur(12px) saturate(140%)' } : undefined}
             >
               <div className="max-h-[360px] overflow-y-auto pr-0.5 space-y-1.5">
                 {teamCards.periodTaskItems && teamCards.periodTaskItems.length > 0 ? (
@@ -1923,10 +1975,12 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
 
               {/* Progress Bar: Always visible on mobile and desktop */}
               <div
-                className="w-full h-1.5 sm:h-2 my-0.5 sm:my-1 rounded-full bg-gray-100 dark:bg-slate-700 overflow-hidden grid"
-                style={{
-                  gridTemplateColumns: `${Math.max(teamCards.highSeverityBacklogCount, 0)}fr ${Math.max(0, teamCards.backlogCount - teamCards.highSeverityBacklogCount)}fr`,
-                }}
+                className="w-full h-1.5 sm:h-2 my-0.5 sm:my-1 rounded-full bg-gray-100 dark:bg-slate-700 overflow-hidden grid grid-cols-[var(--bar-cols)]"
+                style={
+                  {
+                    '--bar-cols': `${Math.max(teamCards.highSeverityBacklogCount, 0)}fr ${Math.max(0, teamCards.backlogCount - teamCards.highSeverityBacklogCount)}fr`,
+                  } as React.CSSProperties
+                }
               >
                 {teamCards.highSeverityBacklogCount > 0 && (
                   <div
@@ -1953,12 +2007,12 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
               role="region"
               aria-label={t('reports.viz.card2Title')}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 backdrop-blur-xl shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-amber-400/80 dark:border-amber-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-amber-400/80 dark:border-amber-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 activeExpandedId === 'card2'
                   ? 'opacity-100 scale-y-100 translate-y-0 max-h-[395px] p-2.5 pointer-events-auto visible'
                   : 'opacity-0 scale-y-95 -translate-y-1.5 max-h-0 p-0 border-transparent pointer-events-none invisible overflow-hidden'
               }`}
-              style={{ WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' }}
+              style={activeExpandedId === 'card2' ? { WebkitBackdropFilter: 'blur(12px) saturate(140%)', backdropFilter: 'blur(12px) saturate(140%)' } : undefined}
             >
               <div className="max-h-[360px] overflow-y-auto pr-0.5 space-y-1.5">
                 {teamCards.backlogItems && teamCards.backlogItems.length > 0 ? (
@@ -2068,10 +2122,12 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
 
               {/* Progress Bar: Always visible on mobile and desktop */}
               <div
-                className="w-full h-1.5 sm:h-2 my-0.5 sm:my-1 rounded-full bg-gray-100 dark:bg-slate-700 overflow-hidden grid"
-                style={{
-                  gridTemplateColumns: `${Math.max(teamCards.inProgressTasks, 0)}fr ${Math.max(teamCards.todoTasks, 0)}fr ${Math.max(teamCards.overdueTasks, 0)}fr`,
-                }}
+                className="w-full h-1.5 sm:h-2 my-0.5 sm:my-1 rounded-full bg-gray-100 dark:bg-slate-700 overflow-hidden grid grid-cols-[var(--bar-cols)]"
+                style={
+                  {
+                    '--bar-cols': `${Math.max(teamCards.inProgressTasks, 0)}fr ${Math.max(teamCards.todoTasks, 0)}fr ${Math.max(teamCards.overdueTasks, 0)}fr`,
+                  } as React.CSSProperties
+                }
               >
                 {teamCards.inProgressTasks > 0 && (
                   <div className="h-full w-full bg-[#2a78d6]" title={`${t('reports.viz.statusDoing')}: ${teamCards.inProgressTasks}`} />
@@ -2097,12 +2153,12 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
               role="region"
               aria-label={t('reports.viz.card4Title')}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 backdrop-blur-xl shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-blue-400/80 dark:border-blue-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-blue-400/80 dark:border-blue-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 activeExpandedId === 'card4'
                   ? 'opacity-100 scale-y-100 translate-y-0 max-h-[395px] p-2.5 pointer-events-auto visible'
                   : 'opacity-0 scale-y-95 -translate-y-1.5 max-h-0 p-0 border-transparent pointer-events-none invisible overflow-hidden'
               }`}
-              style={{ WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' }}
+              style={activeExpandedId === 'card4' ? { WebkitBackdropFilter: 'blur(12px) saturate(140%)', backdropFilter: 'blur(12px) saturate(140%)' } : undefined}
             >
               {/* 3 Compact Status Pills Row */}
               <div className="grid grid-cols-3 gap-1 mb-1.5">
@@ -2255,12 +2311,12 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
               role="region"
               aria-label={t('reports.viz.card5Title')}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 backdrop-blur-xl shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-violet-400/80 dark:border-violet-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`absolute left-2.5 right-2.5 top-[48px] z-50 rounded-[8px] bg-slate-50/95 dark:bg-[#0f1a2c]/95 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.65)] border border-violet-400/80 dark:border-violet-500/80 origin-top transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 activeExpandedId === 'card5'
                   ? 'opacity-100 scale-y-100 translate-y-0 max-h-[80vh] p-2.5 pointer-events-auto visible'
                   : 'opacity-0 scale-y-95 -translate-y-1.5 max-h-0 p-0 border-transparent pointer-events-none invisible overflow-hidden'
               }`}
-              style={{ WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' }}
+              style={activeExpandedId === 'card5' ? { WebkitBackdropFilter: 'blur(12px) saturate(140%)', backdropFilter: 'blur(12px) saturate(140%)' } : undefined}
             >
               <div className="max-h-[calc(80vh-24px)] overflow-y-auto pr-0.5 space-y-2">
                 {/* Section A: Phân bổ theo Phòng ban thụ hưởng */}
@@ -2692,7 +2748,7 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 max-h-[322px] min-h-0 overflow-y-auto overscroll-contain custom-scrollbar content-start pr-1">
+                  <div className="grid grid-cols-1 gap-2 max-h-[360px] min-h-0 overflow-y-auto overscroll-contain content-start custom-scrollbar pr-1">
                     {filteredStaffTasks && filteredStaffTasks.length > 0 ? (
                       filteredStaffTasks.map((task: any) => {
                         const trackKind = staffTaskTrack(task);
@@ -2773,7 +2829,7 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 max-h-[322px] min-h-0 overflow-y-auto overscroll-contain custom-scrollbar content-start pr-1">
+                  <div className="grid grid-cols-1 gap-2 max-h-[360px] min-h-0 overflow-y-auto overscroll-contain content-start custom-scrollbar pr-1">
                     {selectedStaff.profileBacklogItems && selectedStaff.profileBacklogItems.length > 0 ? (
                       selectedStaff.profileBacklogItems.map((backlog) => (
                         <div
@@ -2942,7 +2998,7 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
             </div>
 
             {/* Matrix Table */}
-            <div className="overflow-x-auto overflow-y-hidden mt-1.5 min-h-0 flex-1 custom-scrollbar">
+            <div className="overflow-x-auto overflow-y-hidden mt-1.5 min-h-0 custom-scrollbar">
               <table className="w-full min-w-[500px] text-xs text-left">
                 <thead>
                   <tr className="border-b border-slate-200/70 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 font-semibold sticky top-0 bg-white/95 dark:bg-[#0a192f]/95 z-10 backdrop-blur-xs">
@@ -2996,6 +3052,7 @@ export const ReportAnalytics: React.FC<ReportAnalyticsProps> = ({ standalone = f
           </div>
         </section>
         </div>
+        )}
       </div>
     </div>
   );

@@ -209,8 +209,10 @@ export function useProjectsController(){
 
   const removeCampaignSubtask = async (id: string) => { await supabase.from('campaign_subtasks').update({ status: 'deleted' }).eq('id', id); setCampaignSubtasks(campaignSubtasks.filter(s => s.id !== id)); };
   const completeCampaignSubtask = async (subtask: any) => {
-    if (!selectedCampaign || !profile?.id || !canCloseOrCancelTask(profile) || (!selectedRoot && !isGlobalManager(profile) && Number(subtask.assignee_id) !== Number(profile.id)) || isTaskDone(subtask.status)) return;
-    try { await completeTrackedTask(`cs-${subtask.id}`); }
+    const isSubCreator = Boolean(profile?.id && subtask?.created_by != null && String(subtask.created_by) === String(profile.id));
+    const canCloseSub = canCloseOrCancelTask(profile, { isParentPic: Boolean(selectedRoot), isCreator: isSubCreator });
+    if (!selectedCampaign || !profile?.id || !canCloseSub || isTaskDone(subtask.status)) return;
+    try { await completeTrackedTask(`cs-${subtask.id}`, { isParentPic: Boolean(selectedRoot), isCreator: isSubCreator }); }
     catch (error: any) { return toast.error(error?.message || 'Không thể hoàn thành subtask. Kiểm tra quyền hoặc tải lại dữ liệu.'); }
     setCampaignSubtasks(current => current.map(item => item.id === subtask.id ? { ...item, status: 'completed' } : item));
     window.dispatchEvent(new Event('tasks:changed'));

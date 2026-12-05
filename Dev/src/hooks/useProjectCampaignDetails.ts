@@ -8,7 +8,7 @@ import {useTasks} from './useTasks';
 import {taskKey} from '../lib/taskTracking';
 import {isGlobalManager} from '../lib/roleScope';
 
-type Snapshot = { key: string; data: any; subtasks: any[]; comments: any[]; people: any[]; members: any[]; canManage: boolean; canAddSubtask: boolean };
+type Snapshot = { key: string; data: any; subtasks: any[]; subtaskChecklistCounts: Record<string, { total: number; done: number }>; comments: any[]; people: any[]; members: any[]; canManage: boolean; canAddSubtask: boolean };
 const sources = ['projects', 'campaigns', 'project_subtasks', 'campaign_subtasks', 'project_comments', 'activity_log', 'project_members', 'campaign_members'];
 
 export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: string) {
@@ -56,10 +56,40 @@ export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: stri
         ))
       );
       const canAddSubtask = Boolean(canManage || (!subtaskPerm.error && subtaskPerm.data === true));
+      const visibleSubtasks = ['deleted', 'archived'].includes((p.data.status || '').toLowerCase()) ? rows : rows.filter(row => !['deleted','archived'].includes(row.status));
+      const subtaskChecklistCounts: Record<string, { total: number; done: number }> = {};
+      const visibleIds = visibleSubtasks.map(r => String(r.id)).filter(Boolean);
+      if (visibleIds.length > 0) {
+        const detailRows = await readAll(
+          supabase
+            .from('activity_log')
+            .select('entity_id, metadata, created_at')
+            .eq('entity_type', `${kind}_subtask`)
+            .eq('action', 'details_updated')
+            .in('entity_id', visibleIds)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+        );
+        if (token !== request.current || current.current !== key) return;
+        const mergedMeta: Record<string, any> = {};
+        (detailRows || []).forEach((row: any) => {
+          mergedMeta[row.entity_id] = { ...(row.metadata || {}), ...(mergedMeta[row.entity_id] || {}) };
+        });
+        Object.entries(mergedMeta).forEach(([entityId, meta]) => {
+          const items = Array.isArray(meta?.checklist_items) ? meta.checklist_items : [];
+          if (items.length > 0) {
+            subtaskChecklistCounts[entityId] = {
+              total: items.length,
+              done: items.filter((i: any) => i?.completed).length,
+            };
+          }
+        });
+      }
       setSnapshot({
         key,
         data: p.data,
-        subtasks: ['deleted', 'archived'].includes((p.data.status || '').toLowerCase()) ? rows : rows.filter(row => !['deleted','archived'].includes(row.status)),
+        subtasks: visibleSubtasks,
+        subtaskChecklistCounts,
         people,
         members: memberRows || [],
         canManage,
@@ -102,5 +132,5 @@ export function useProjectCampaignDetails(kind: 'project' | 'campaign', id: stri
     const task = byKey.get(taskKey(`${kind}_subtask`, row.id));
     return task ? {...row, status: task.status, quantity: task.quantity, subtask_total_quantity: task.subtask_total_quantity} : row;
   });
-  return { profile, data:visible?.data, subtasks, comments:visible?.comments || [], people:visible?.people || [], members:visible?.members || [], canManage:visible?.canManage || false, canAddSubtask:visible?.canAddSubtask || false, loading:!visible && !error, error, busy, refresh, mutate };
+  return { profile, data:visible?.data, subtasks, subtaskChecklistCounts:visible?.subtaskChecklistCounts || {}, comments:visible?.comments || [], people:visible?.people || [], members:visible?.members || [], canManage:visible?.canManage || false, canAddSubtask:visible?.canAddSubtask || false, loading:!visible && !error, error, busy, refresh, mutate };
 }

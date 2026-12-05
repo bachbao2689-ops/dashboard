@@ -97,7 +97,8 @@
 /* 5. Left-to-Right Route Focus / Blur Sweep (~540ms) */
 .cockpit-route-stage {
   position: relative;
-  overflow-x: clip;
+  overflow-x: visible;
+  overflow-y: visible;
 }
 
 @keyframes routeBlurSweepLeftToRight {
@@ -122,7 +123,7 @@
   right: auto;
   bottom: 0;
   left: 0;
-  width: 150%;
+  width: 100%;
   z-index: 45;
   pointer-events: none;
   -webkit-backdrop-filter: blur(8px);
@@ -161,5 +162,43 @@
     transform: none !important;
     filter: none !important;
     clip-path: none !important;
+  }
+}
+
+/* 7. Mobile Performance Optimization (< 1280px): Remove blur sweep & heavy 3D/clip animations; GPU slide-in only on first visit */
+@media (max-width: 1279px) {
+  .cockpit-route-stage::after {
+    display: none !important;
+    animation: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .motion-bento-card,
+  .motion-bento-inner,
+  .motion-chart-reveal,
+  .cockpit-route-stage .recharts-responsive-container,
+  .cockpit-route-stage .grid > :is(.card-hub, .glass-panel, .kpi-card, .hover-magnetic-card, [data-board-card="true"]) {
+    animation: none !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+  .cockpit-dock-top,
+  .cockpit-dock-left,
+  .cockpit-dock-main {
+    animation: none !important;
+    filter: none !important;
+  }
+  @keyframes mobileRouteSlideIn {
+    0% {
+      opacity: 0;
+      transform: translate3d(14px, 0, 0);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+  .cockpit-route-stage.mobile-route-slide-in {
+    animation: mobileRouteSlideIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }

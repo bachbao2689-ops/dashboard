@@ -35,11 +35,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   if (loading||previewBusy) return <AuthLoading message={previewBusy?'Đang xác nhận phạm vi kiểm thử…':'Đang khởi tạo hệ thống…'} />;
 
-  const searchParams = new URLSearchParams(location.search);
-  const isAssetScanBypass = location.pathname === '/assets' && (searchParams.has('code') || searchParams.has('asset'));
-  if((authError||user&&!profile)&&!isAssetScanBypass)return <AuthUnavailable/>;
+  if (authError || (user && !profile)) return <AuthUnavailable />;
 
-  if (!user && !isAssetScanBypass) {
+  if (!user) {
     return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   }
 

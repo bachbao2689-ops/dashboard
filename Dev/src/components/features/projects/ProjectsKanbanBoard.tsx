@@ -198,65 +198,27 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
     return map;
   }, [campaigns, projects, entityFilter]);
 
-  // HTML5 Drag & Drop handlers
-  const handleDragStart = (e: React.DragEvent, kind: 'project' | 'campaign', id: string, fromStatus: string) => {
-    e.dataTransfer.setData('text/plain', JSON.stringify({ kind, id, fromStatus }));
-    e.dataTransfer.effectAllowed = 'move';
-    setDraggedItem({ kind, id, fromStatus });
-  };
+  const suppressClickRef = React.useRef(false);
+  const pointerDragCleanupRef = React.useRef<(() => void) | null>(null);
 
-  const handleDragEnd = () => {
-    setDraggedItem(null);
-    setDragOverCol(null);
-  };
+  React.useEffect(() => {
+    return () => {
+      pointerDragCleanupRef.current?.();
+    };
+  }, []);
 
-  const handleDragOver = (e: React.DragEvent, colKey: string) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    if (dragOverCol !== colKey) {
-      setDragOverCol(colKey);
-    }
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
-    setDragOverCol(null);
-  };
-
-  const handleDrop = async (e: React.DragEvent, col: ColumnConfig) => {
-    e.preventDefault();
-    setDragOverCol(null);
-
-    let data: { kind: 'project' | 'campaign'; id: string; fromStatus: string } | null = null;
-    try {
-      const rawJson = e.dataTransfer.getData('text/plain');
-      if (rawJson) {
-        data = JSON.parse(rawJson);
-      }
-    } catch {
-      data = null;
-    }
-
-    if (!data && draggedItem) {
-      data = draggedItem;
-    }
-
-    if (!data) return;
-
+  const commitColumnDrop = async (
+    data: { kind: 'project' | 'campaign'; id: string; fromStatus: string },
+    col: ColumnConfig
+  ) => {
     const { kind, id, fromStatus } = data;
     let nextStatus = col.targetStatus;
 
     if (col.key === 'completed') {
-      // Khi Staff kéo sang COMPLETED -> 'pending_approval' (Chờ duyệt)
-      // Khi Leader / Manager / Admin kéo sang COMPLETED -> 'completed' (Done)
       nextStatus = canApprove ? 'completed' : 'pending_approval';
     } else if (col.key === 'draft_on_hold') {
       const normFrom = (fromStatus || '').toLowerCase();
-      if (['on_hold', 'paused', 'holding'].includes(normFrom)) {
-        nextStatus = 'on_hold';
-      } else {
-        nextStatus = 'draft';
-      }
+      nextStatus = ['on_hold', 'paused', 'holding'].includes(normFrom) ? 'on_hold' : 'draft';
     }
 
     if (fromStatus === nextStatus) return;
@@ -266,8 +228,115 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
     } else {
       await onUpdateCampaignStatus(id, nextStatus);
     }
+  };
 
-    setDraggedItem(null);
+  // Pointer-based Drag & Drop (renders real DOM clone with live backdrop-filter blur instead of translucent OS drag bitmap)
+  const handleCardPointerDown = (
+    e: React.PointerEvent<HTMLElement>,
+    kind: 'project' | 'campaign',
+    id: string,
+    fromStatus: string,
+    canManageCard: boolean
+  ) => {
+    if (!canManageCard || e.button !== 0) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('button, a, input, select, textarea, [role="button"]')) return;
+
+    const cardEl = e.currentTarget;
+    const rect = cardEl.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const offsetX = e.clientX - rect.left;
+    const offsetY = e.clientY - rect.top;
+    let started = false;
+    let cloneEl: HTMLElement | null = null;
+    let rafId = 0;
+    let latestX = e.clientX;
+    let latestY = e.clientY;
+    let activeColKey: string | null = null;
+
+    const updateClonePosition = () => {
+      rafId = 0;
+      if (!cloneEl) return;
+      cloneEl.style.left = `${Math.round(latestX - offsetX)}px`;
+      cloneEl.style.top = `${Math.round(latestY - offsetY)}px`;
+    };
+
+    const onPointerMove = (ev: PointerEvent) => {
+      latestX = ev.clientX;
+      latestY = ev.clientY;
+      if (!started) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+        started = true;
+        suppressClickRef.current = true;
+        setDraggedItem({ kind, id, fromStatus });
+
+        cloneEl = cardEl.cloneNode(true) as HTMLElement;
+        cloneEl.classList.remove('hover-magnetic-card', 'is-magnetic-active', 'opacity-20', 'transition-all');
+        cloneEl.classList.add('kanban-drag-glass');
+        cloneEl.style.position = 'fixed';
+        cloneEl.style.left = `${Math.round(ev.clientX - offsetX)}px`;
+        cloneEl.style.top = `${Math.round(ev.clientY - offsetY)}px`;
+        cloneEl.style.width = `${rect.width}px`;
+        cloneEl.style.margin = '0';
+        cloneEl.style.zIndex = '9999';
+        cloneEl.style.pointerEvents = 'none';
+        cloneEl.style.setProperty('transition', 'none', 'important');
+        cloneEl.style.setProperty('transform', 'scale(1.015)', 'important');
+        document.body.appendChild(cloneEl);
+      }
+
+      if (!rafId) rafId = window.requestAnimationFrame(updateClonePosition);
+
+      const hit = document
+        .elementsFromPoint(ev.clientX, ev.clientY)
+        .find((el) => el instanceof HTMLElement && el.dataset.kanbanCol) as HTMLElement | undefined;
+      const nextCol = hit?.dataset.kanbanCol || null;
+      if (nextCol !== activeColKey) {
+        activeColKey = nextCol;
+        setDragOverCol(nextCol);
+      }
+    };
+
+    const cleanup = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (cloneEl) {
+        cloneEl.remove();
+        cloneEl = null;
+      }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      pointerDragCleanupRef.current = null;
+    };
+
+    const onPointerUp = (ev: PointerEvent) => {
+      const wasStarted = started;
+      cleanup();
+      setDraggedItem(null);
+      setDragOverCol(null);
+      if (!wasStarted) return;
+
+      const hit = document
+        .elementsFromPoint(ev.clientX, ev.clientY)
+        .find((el) => el instanceof HTMLElement && el.dataset.kanbanCol) as HTMLElement | undefined;
+      const targetColKey = hit?.dataset.kanbanCol;
+      const targetCol = COLUMNS.find((c) => c.key === targetColKey);
+      if (targetCol) {
+        void commitColumnDrop({ kind, id, fromStatus }, targetCol);
+      }
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 60);
+    };
+
+    pointerDragCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
   };
 
   return (
@@ -296,7 +365,7 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
       </div>
 
       {/* Horizontal Scrollable Kanban Columns */}
-      <div className="overflow-x-auto pb-4 -mx-1 px-1 custom-scrollbar snap-x snap-mandatory sm:snap-none scroll-smooth">
+      <div className="overflow-x-auto pt-2 pb-4 -mx-2 px-2 custom-scrollbar snap-x snap-mandatory sm:snap-none scroll-smooth">
         <div className="grid grid-flow-col auto-cols-[minmax(272px,84vw)] sm:auto-cols-[minmax(285px,1fr)] sm:min-w-[1160px] gap-3.5 items-start">
           {COLUMNS.map(col => {
             const items = columnItems[col.key] || [];
@@ -306,9 +375,7 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
               <div
                 key={col.key}
                 id={`kanban-col-${col.key}`}
-                onDragOver={(e) => handleDragOver(e, col.key)}
-                onDragLeave={handleDragLeave}
-                onDrop={(e) => void handleDrop(e, col)}
+                data-kanban-col={col.key}
                 className={`card-hub snap-start rounded-[8px] border transition-all duration-150 grid grid-rows-[auto_1fr_auto] gap-2.5 p-2.5 min-h-[380px] sm:min-h-[580px] ${
                   isDragOver
                     ? '!border-primary ring-2 ring-primary/20 bg-primary/5 dark:bg-primary/10'
@@ -556,10 +623,9 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                         <article
                           key={`${kind}-${id}`}
                           data-board-card="true"
-                          draggable={canManage}
-                          onDragStart={(e) => handleDragStart(e, kind, id, status)}
-                          onDragEnd={handleDragEnd}
+                          onPointerDown={(e) => handleCardPointerDown(e, kind, id, status, canManage)}
                           onClick={() => {
+                            if (suppressClickRef.current) return;
                             if (isCampaign) onSelectCampaign(raw);
                             else onSelectProject(raw);
                           }}
@@ -571,7 +637,7 @@ export const ProjectsKanbanBoard: React.FC<ProjectsKanbanBoardProps> = ({
                             canManage ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
                           } ${
                             isDragging
-                              ? 'opacity-40 border-dashed border-primary scale-[0.98]'
+                              ? 'opacity-20 border-dashed border-primary scale-[0.98]'
                               : ''
                           }`}
                         >

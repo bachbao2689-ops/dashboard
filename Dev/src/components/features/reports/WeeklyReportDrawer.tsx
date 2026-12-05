@@ -254,86 +254,86 @@ export const WeeklyReportDrawer: React.FC<WeeklyReportDrawerProps> = ({
     const report = reports[task.id];
     const expanded = activeTaskId === task.id;
     return <article key={task.id} className={`overflow-hidden rounded-xl border transition-colors ${expanded ? 'border-primary/30 bg-primary/[0.02]' : 'border-gray-100 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-900/30'}`}>
-      <div className="group flex w-full items-center gap-3 p-3 text-left hover:bg-primary/[0.03] relative cursor-pointer" onClick={() => setActiveTaskId(expanded ? null : task.id)}>
-        {!report && editable && <input type="checkbox" checked={selectedTasks.has(task.id)} onClick={(e) => toggleSelectTask(task.id, e)} className="shrink-0 w-4 h-4 rounded border-gray-300 text-primary cursor-pointer" />}
-        <ChevronDown size={16} className={`shrink-0 text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-        <span className="min-w-0 flex-1 pr-24"><b className="block truncate text-sm text-gray-900 dark:text-white">{task.title}</b><span className="mt-1 block truncate text-[11px] text-gray-500">{task.project?.name || 'Task lẻ'} · {(task.status || 'todo').replaceAll('_', ' ')}</span></span>
-        <div className="absolute right-3 flex items-center gap-2">
+      <div className={`group grid ${!report && editable ? 'grid-cols-[auto_auto_minmax(0,1fr)]' : 'grid-cols-[auto_minmax(0,1fr)]'} w-full items-center gap-3 p-3 text-left hover:bg-primary/[0.03] relative cursor-pointer`} onClick={() => setActiveTaskId(expanded ? null : task.id)}>
+        {!report && editable && <input type="checkbox" checked={selectedTasks.has(task.id)} onClick={(e) => toggleSelectTask(task.id, e)} className="w-4 h-4 rounded border-gray-300 text-primary cursor-pointer" />}
+        <ChevronDown size={16} className={`text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        <span className="min-w-0 pr-24"><b className="block truncate text-sm text-gray-900 dark:text-white">{task.title}</b><span className="mt-1 block truncate text-[11px] text-gray-500">{task.project?.name || 'Task lẻ'} · {(task.status || 'todo').replaceAll('_', ' ')}</span></span>
+        <div className="absolute right-3 inline-grid grid-flow-col auto-cols-max items-center gap-2">
           {!report && editable && canComplete && <button onClick={(e) => { e.stopPropagation(); quickCompleteTask(task.id); }} className="opacity-0 group-hover:opacity-100 transition-opacity bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 px-2.5 py-1 rounded-md text-[11px] font-bold shadow-sm hover:bg-emerald-200">Hoàn thành</button>}
-          <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${report ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400'}`}>{report ? (report.metadata?.unchanged ? 'Không thay đổi' : 'Đã report') : 'Chưa report'}</span>
+          <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${report ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400'}`}>{report ? (report.metadata?.unchanged ? 'Không thay đổi' : 'Đã report') : 'Chưa report'}</span>
         </div>
       </div>
       {expanded && <div className="space-y-3 border-t border-gray-100 p-3 dark:border-slate-700">
         {editable ? <>
-          <div className="flex flex-wrap gap-2">
+          <div className="inline-grid grid-flow-col auto-cols-max gap-2">
             <button type="button" onClick={() => { if (mode !== 'progress' && report?.metadata?.unchanged) setBody(''); setMode('progress'); }} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${mode === 'progress' ? 'border-primary bg-primary/5 text-primary' : 'border-gray-200 text-gray-600 hover:border-primary/30 dark:border-slate-700 dark:text-gray-300'}`}>Có cập nhật</button>
             <button type="button" disabled={saving} onClick={() => { if (mode !== 'unchanged' && !report?.metadata?.unchanged) setBody(''); setMode('unchanged'); if (!report) void saveReport('unchanged', ''); }} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${mode === 'unchanged' ? 'border-emerald-400 bg-emerald-50 text-emerald-700' : 'border-gray-200 text-gray-600 hover:border-emerald-300 dark:border-slate-700 dark:text-gray-300'}`}>Không thay đổi</button>
           </div>
           {mode === 'progress' && <>
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Kết quả tuần này <span className="text-red-500">*</span><textarea value={body} onChange={event => setBody(event.target.value)} rows={3} placeholder="Đã làm được gì? Tiến độ hiện tại?" className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 bg-white p-3 text-sm font-normal text-gray-900 outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-white" /></label>
-            <button type="button" aria-expanded={showMore} onClick={() => setShowMore(value => !value)} className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline">{showMore ? 'Ẩn' : 'Thêm'} vướng mắc, bước tiếp theo và minh chứng <ChevronDown size={14} className={`transition-transform ${showMore ? 'rotate-180' : ''}`} /></button>
+            <button type="button" aria-expanded={showMore} onClick={() => setShowMore(value => !value)} className="inline-grid grid-flow-col auto-cols-max items-center gap-1 text-xs font-semibold text-primary hover:underline">{showMore ? 'Ẩn' : 'Thêm'} vướng mắc, bước tiếp theo và minh chứng <ChevronDown size={14} className={`transition-transform ${showMore ? 'rotate-180' : ''}`} /></button>
             {showMore && <div className="space-y-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-900/40">
               <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300">Vướng mắc / cần hỗ trợ<textarea value={blocker} onChange={event => setBlocker(event.target.value)} rows={2} placeholder="Tùy chọn" className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 bg-white p-2.5 text-sm font-normal outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800" /></label>
               <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300">Việc tiếp theo<textarea value={nextStep} onChange={event => setNextStep(event.target.value)} rows={2} placeholder="Tùy chọn" className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 bg-white p-2.5 text-sm font-normal outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800" /></label>
               <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300">Link minh chứng<input value={imageUrl} onChange={event => setImageUrl(event.target.value)} placeholder="Dán link ảnh hoặc tài liệu" className="mt-1.5 w-full rounded-xl border border-gray-200 bg-white p-2.5 text-sm font-normal outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800" /></label>
               <input ref={uploadRef} type="file" accept="image/*" className="sr-only" onChange={event => void uploadImage(event.target.files?.[0])} />
-              <button type="button" onClick={() => uploadRef.current?.click()} className="inline-flex items-center gap-1 rounded-lg border border-primary/20 px-2.5 py-1.5 text-xs font-semibold text-primary"><ImagePlus size={14} />Tải ảnh</button>
+              <button type="button" onClick={() => uploadRef.current?.click()} className="inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-lg border border-primary/20 px-2.5 py-1.5 text-xs font-semibold text-primary"><ImagePlus size={14} />Tải ảnh</button>
             </div>}
-            <button type="button" disabled={saving || !body.trim()} onClick={() => void saveReport('progress')} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50"><Send size={14} />{report ? 'Lưu chỉnh sửa' : 'Lưu report'}</button>
+            <button type="button" disabled={saving || !body.trim()} onClick={() => void saveReport('progress')} className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50"><Send size={14} />{report ? 'Lưu chỉnh sửa' : 'Lưu report'}</button>
           </>}
           {mode === 'unchanged' && <div className="space-y-2"><label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Ghi chú (tùy chọn)<textarea value={body} onChange={event => setBody(event.target.value)} rows={2} placeholder="Ví dụ: Đang chờ phản hồi từ đối tác" className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 bg-white p-3 text-sm font-normal outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-900" /></label>{report && <button type="button" disabled={saving || (report.metadata?.unchanged && body.trim() === (report.metadata?.body || ''))} onClick={() => void saveReport('unchanged')} className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">Lưu ghi chú</button>}</div>}
-          {onOpenTask && <button type="button" onClick={() => onOpenTask(task.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Mở task <ExternalLink size={13} /></button>}
+          {onOpenTask && <button type="button" onClick={() => onOpenTask(task.id)} className="inline-grid grid-flow-col auto-cols-max items-center gap-1 text-xs font-semibold text-primary hover:underline">Mở task <ExternalLink size={13} /></button>}
         </> : <>
-          {report ? <div className="space-y-2 rounded-xl bg-white p-3 text-sm leading-6 text-gray-700 dark:bg-slate-800 dark:text-gray-200"><p className="font-semibold text-gray-900 dark:text-white">{report.metadata?.unchanged ? 'Không thay đổi trong tuần' : 'Kết quả tuần này'}</p>{report.metadata?.body && <p className="whitespace-pre-wrap">{report.metadata.body}</p>}{report.metadata?.blocker && <p><b>Vướng mắc: </b>{report.metadata.blocker}</p>}{report.metadata?.next_step && <p><b>Việc tiếp theo: </b>{report.metadata.next_step}</p>}{report.metadata?.image_url && <div className="space-y-2"><a href={report.metadata.image_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"><ImagePlus size={14} />Mở minh chứng</a><a href={report.metadata.image_url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-gray-100 dark:border-slate-700"><img src={report.metadata.image_url} alt={`Minh chứng report: ${task.title}`} loading="lazy" className="max-h-72 w-full bg-slate-50 object-contain dark:bg-slate-900" /></a></div>}</div> : <p className="rounded-xl bg-white p-3 text-sm text-gray-500 dark:bg-slate-800">Task này chưa được report trong tuần.</p>}
-          <div className="flex flex-wrap items-center gap-3">{onOpenTask && <button type="button" onClick={() => onOpenTask(task.id)} className="text-xs font-semibold text-primary hover:underline">Mở task</button>}{!report && onRemindTask && <button type="button" disabled={reminding} onClick={() => onRemindTask(task)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"><BellRing size={14} />Nhắc report task</button>}</div>
+          {report ? <div className="space-y-2 rounded-xl bg-white p-3 text-sm leading-6 text-gray-700 dark:bg-slate-800 dark:text-gray-200"><p className="font-semibold text-gray-900 dark:text-white">{report.metadata?.unchanged ? 'Không thay đổi trong tuần' : 'Kết quả tuần này'}</p>{report.metadata?.body && <p className="whitespace-pre-wrap">{report.metadata.body}</p>}{report.metadata?.blocker && <p><b>Vướng mắc: </b>{report.metadata.blocker}</p>}{report.metadata?.next_step && <p><b>Việc tiếp theo: </b>{report.metadata.next_step}</p>}{report.metadata?.image_url && <div className="space-y-2"><a href={report.metadata.image_url} target="_blank" rel="noreferrer" className="inline-grid grid-flow-col auto-cols-max items-center gap-1 font-semibold text-primary hover:underline"><ImagePlus size={14} />Mở minh chứng</a><a href={report.metadata.image_url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-gray-100 dark:border-slate-700"><img src={report.metadata.image_url} alt={`Minh chứng report: ${task.title}`} loading="lazy" className="max-h-72 w-full bg-slate-50 object-contain dark:bg-slate-900" /></a></div>}</div> : <p className="rounded-xl bg-white p-3 text-sm text-gray-500 dark:bg-slate-800">Task này chưa được report trong tuần.</p>}
+          <div className="inline-grid grid-flow-col auto-cols-max items-center gap-3">{onOpenTask && <button type="button" onClick={() => onOpenTask(task.id)} className="text-xs font-semibold text-primary hover:underline">Mở task</button>}{!report && onRemindTask && <button type="button" disabled={reminding} onClick={() => onRemindTask(task)} className="inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"><BellRing size={14} />Nhắc report task</button>}</div>
         </>}
       </div>}
     </article>;
   };
 
   const leftColumn = <>
-    {showHeader && <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3 dark:border-slate-700 md:px-6 shrink-0 bg-white dark:bg-slate-800 z-10">
-      <div className="flex flex-col min-w-0">
+    {showHeader && <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-gray-100 px-5 py-3 dark:border-slate-700 md:px-6 bg-white dark:bg-slate-800 z-10">
+      <div className="grid grid-cols-1 min-w-0">
         <h2 className="truncate text-lg font-bold text-gray-900 dark:text-white">{ownerName}</h2>
-        <p className="flex items-center gap-1 text-[11px] font-semibold uppercase text-gray-500 tracking-wider mt-0.5"><CalendarDays size={12} />{dateLabel(weekStart)} – {dateLabel(weekEnd)}</p>
+        <p className="inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[11px] font-semibold uppercase text-gray-500 tracking-wider mt-0.5"><CalendarDays size={12} />{dateLabel(weekStart)} – {dateLabel(weekEnd)}</p>
       </div>
       
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="grid grid-flow-col auto-cols-max items-center gap-2">
         {showWeekSelection && weekSelection && onWeekSelectionChange && (
-          <div className="flex items-center gap-2 mr-2">
-            <div className="inline-flex rounded-lg bg-slate-100 p-1 dark:bg-slate-900/50">
+          <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2 mr-2">
+            <div className="inline-grid grid-flow-col auto-cols-max rounded-lg bg-slate-100 p-1 dark:bg-slate-900/50">
               {(['current', 'previous'] as const).map(option => <button key={option} type="button" aria-pressed={weekSelection === option} onClick={() => onWeekSelectionChange(option)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${weekSelection === option ? 'bg-white text-primary shadow-sm dark:bg-slate-700 dark:text-white' : 'text-gray-500 hover:text-primary'}`}>{option === 'current' ? 'Tuần này' : 'Tuần trước'}</button>)}
             </div>
             {editable && (
               <>
                 <input ref={summaryUploadRef} type="file" accept="image/*" className="sr-only" onChange={event => void uploadSummaryImage(event.target.files?.[0])} />
-                <button type="button" onClick={() => summaryUploadRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-200 shadow-sm transition-all"><ImagePlus size={14}/> Thêm Hình</button>
+                <button type="button" onClick={() => summaryUploadRef.current?.click()} className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-200 shadow-sm transition-all"><ImagePlus size={14}/> Thêm Hình</button>
               </>
             )}
           </div>
         )}
         
-        {onRemindMember && pendingTasks.length > 0 && <button type="button" disabled={reminding || loadingReports} onClick={onRemindMember} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"><BellRing size={14} />Nhắc PIC</button>}
+        {onRemindMember && pendingTasks.length > 0 && <button type="button" disabled={reminding || loadingReports} onClick={onRemindMember} className="inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50"><BellRing size={14} />Nhắc PIC</button>}
         
         {variant !== 'inline' && <button type="button" aria-label="Đóng báo cáo" onClick={onClose} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700"><X size={19} /></button>}
       </div>
     </header>}
-    <main className="flex-1 min-h-0 custom-scrollbar space-y-5 overflow-y-auto p-5 md:p-6">
+    <main className="min-h-0 custom-scrollbar space-y-5 overflow-y-auto p-5 md:p-6">
       {reportError && <p role="alert">{reportError}</p>}
 
-      <section className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 dark:border-blue-900/40 dark:bg-blue-950/20"><div className="flex items-center justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Tiến độ report</p><p className="mt-1 text-sm font-bold text-gray-900 dark:text-white">{loadingReports ? 'Đang tải…' : `${reportedTasks.length}/${tasks.length} task đã cập nhật`}</p></div><span className="text-lg font-bold text-primary">{reportProgress}%</span></div><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-blue-100 dark:bg-slate-700"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${reportProgress}%` }} /></div></section>
+      <section className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 dark:border-blue-900/40 dark:bg-blue-950/20"><div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Tiến độ report</p><p className="mt-1 text-sm font-bold text-gray-900 dark:text-white">{loadingReports ? 'Đang tải…' : `${reportedTasks.length}/${tasks.length} task đã cập nhật`}</p></div><span className="text-lg font-bold text-primary">{reportProgress}%</span></div><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-blue-100 dark:bg-slate-700"><div style={{ '--bar-w': `${reportProgress}%` } as React.CSSProperties} className="h-full w-[var(--bar-w)] rounded-full bg-primary transition-all" /></div></section>
       {!editable && variant === 'inline' && imageReports.length > 0 && <section className="space-y-3"><h3 className="text-sm font-bold text-gray-900 dark:text-white">Hình ảnh report của PIC</h3><div className="grid grid-cols-1 gap-3 xl:grid-cols-2">{imageReports.map(({ task, report }) => <a key={report.id} href={report.metadata?.image_url || '#'} target="_blank" rel="noreferrer" className="group overflow-hidden rounded-xl border border-gray-100 bg-white transition-colors hover:border-primary/30 dark:border-slate-700 dark:bg-slate-800"><img src={report.metadata?.image_url || ''} alt={`Minh chứng report: ${task.title}`} loading="lazy" className="h-44 w-full bg-slate-50 object-contain dark:bg-slate-900" /><span className="block truncate px-3 py-2 text-xs font-semibold text-gray-700 group-hover:text-primary dark:text-gray-200">{task.title}</span></a>)}</div></section>}
       <section>
-        <div className="mb-3 flex rounded-xl bg-slate-100 p-1 dark:bg-slate-900/50"><button type="button" aria-pressed={tab === 'pending'} onClick={() => { setTab('pending'); setActiveTaskId(null); }} className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${tab === 'pending' ? 'bg-white text-primary shadow-sm dark:bg-slate-700 dark:text-white' : 'text-gray-500'}`}>Cần cập nhật ({pendingTasks.length})</button><button type="button" aria-pressed={tab === 'reported'} onClick={() => { setTab('reported'); setActiveTaskId(null); }} className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold ${tab === 'reported' ? 'bg-white text-primary shadow-sm dark:bg-slate-700 dark:text-white' : 'text-gray-500'}`}>Đã cập nhật ({reportedTasks.length})</button></div>
+        <div className="mb-3 grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-900/50"><button type="button" aria-pressed={tab === 'pending'} onClick={() => { setTab('pending'); setActiveTaskId(null); }} className={`rounded-lg px-2 py-2 text-xs font-semibold ${tab === 'pending' ? 'bg-white text-primary shadow-sm dark:bg-slate-700 dark:text-white' : 'text-gray-500'}`}>Cần cập nhật ({pendingTasks.length})</button><button type="button" aria-pressed={tab === 'reported'} onClick={() => { setTab('reported'); setActiveTaskId(null); }} className={`rounded-lg px-2 py-2 text-xs font-semibold ${tab === 'reported' ? 'bg-white text-primary shadow-sm dark:bg-slate-700 dark:text-white' : 'text-gray-500'}`}>Đã cập nhật ({reportedTasks.length})</button></div>
         
         {tab === 'pending' && editable && canComplete && pendingTasks.length > 0 && (
-          <div className="flex items-center justify-between bg-blue-50/50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/50 rounded-xl p-2 mb-3">
-            <label className="flex items-center gap-2 px-2 text-xs font-semibold text-gray-700 dark:text-gray-200 cursor-pointer">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center bg-blue-50/50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/50 rounded-xl p-2 mb-3">
+            <label className="inline-grid grid-flow-col auto-cols-max items-center gap-2 px-2 text-xs font-semibold text-gray-700 dark:text-gray-200 cursor-pointer">
               <input type="checkbox" checked={selectedTasks.size === pendingTasks.length} onChange={toggleSelectAll} className="w-4 h-4 rounded border-gray-300 text-primary cursor-pointer" />
               Chọn tất cả
             </label>
             {selectedTasks.size > 0 && (
-              <button type="button" onClick={bulkCompleteTasks} disabled={saving} className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-sm transition-all disabled:opacity-50 inline-flex items-center gap-1">
+              <button type="button" onClick={bulkCompleteTasks} disabled={saving} className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-sm transition-all disabled:opacity-50 inline-grid grid-flow-col auto-cols-max items-center gap-1">
                 <CheckSquare size={14}/> Hoàn thành {selectedTasks.size} task
               </button>
             )}
@@ -342,7 +342,7 @@ export const WeeklyReportDrawer: React.FC<WeeklyReportDrawerProps> = ({
 
         <div className="space-y-2">{loadingReports ? <p className="rounded-xl p-5 text-center text-sm text-gray-500">Đang tải task report…</p> : visibleTasks.length ? visibleTasks.map(renderTask) : <p className="rounded-xl border border-dashed border-gray-200 p-5 text-center text-sm text-gray-500 dark:border-slate-700">{tasks.length === 0 ? 'Không có task cần report trong tuần này.' : tab === 'pending' ? 'Đã cập nhật đủ task trong tuần.' : 'Chưa có task nào được cập nhật.'}</p>}</div>
       </section>
-      <section className="overflow-hidden rounded-xl border border-gray-100 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-900/30"><button type="button" aria-expanded={referenceOpen} onClick={() => setReferenceOpen(value => !value)} className="flex w-full items-center justify-between gap-3 p-3 text-left"><span className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white"><Layers3 size={16} className="text-primary" />Projects/Campaigns <span className="text-xs font-medium text-gray-400">{referenceGroups.project.length}/{referenceGroups.campaign.length}</span></span><ChevronDown size={16} className={`text-gray-400 transition-transform ${referenceOpen ? 'rotate-180' : ''}`} /></button>{referenceOpen && <div className="space-y-2 border-t border-gray-100 p-3 dark:border-slate-700"><p className="text-xs text-gray-500">Danh sách tham chiếu, không cần report lại tại đây.</p><input type="search" value={referenceSearch} onChange={event => setReferenceSearch(event.target.value)} placeholder="Tìm Project hoặc Campaign..." className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800" /><div className="max-h-56 space-y-1 overflow-y-auto">{visibleReferences.map(item => <div key={`${item.kind}-${item.id}`} className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-xs dark:bg-slate-800"><span className="min-w-0 truncate font-medium text-gray-700 dark:text-gray-200">{item.name}</span><span className="shrink-0 text-gray-400">{item.kind === 'project' ? 'Project' : 'Campaign'} · {item.status || 'active'}</span></div>)}{visibleReferences.length === 0 && <p className="py-3 text-center text-xs text-gray-500">Không có mục phù hợp.</p>}</div></div>}</section>
+      <section className="overflow-hidden rounded-xl border border-gray-100 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-900/30"><button type="button" aria-expanded={referenceOpen} onClick={() => setReferenceOpen(value => !value)} className="grid grid-cols-[minmax(0,1fr)_auto] w-full items-center gap-3 p-3 text-left"><span className="inline-grid grid-flow-col auto-cols-max items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white"><Layers3 size={16} className="text-primary" />Projects/Campaigns <span className="text-xs font-medium text-gray-400">{referenceGroups.project.length}/{referenceGroups.campaign.length}</span></span><ChevronDown size={16} className={`text-gray-400 transition-transform ${referenceOpen ? 'rotate-180' : ''}`} /></button>{referenceOpen && <div className="space-y-2 border-t border-gray-100 p-3 dark:border-slate-700"><p className="text-xs text-gray-500">Danh sách tham chiếu, không cần report lại tại đây.</p><input type="search" value={referenceSearch} onChange={event => setReferenceSearch(event.target.value)} placeholder="Tìm Project hoặc Campaign..." className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800" /><div className="max-h-56 space-y-1 overflow-y-auto">{visibleReferences.map(item => <div key={`${item.kind}-${item.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-white px-3 py-2 text-xs dark:bg-slate-800"><span className="min-w-0 truncate font-medium text-gray-700 dark:text-gray-200">{item.name}</span><span className="text-gray-400">{item.kind === 'project' ? 'Project' : 'Campaign'} · {item.status || 'active'}</span></div>)}{visibleReferences.length === 0 && <p className="py-3 text-center text-xs text-gray-500">Không có mục phù hợp.</p>}</div></div>}</section>
     </main>
   </>;
 
@@ -367,20 +367,24 @@ export const WeeklyReportDrawer: React.FC<WeeklyReportDrawerProps> = ({
   );
 
   const content = (
-    <div ref={containerRef} className={`flex h-full w-full min-h-0 ${isResizing ? 'select-none pointer-events-none' : ''}`}>
-      <div style={{ width: `${leftWidth}%` }} className={`min-w-[30%] h-full flex flex-col min-h-0 ${isResizing ? 'pointer-events-auto' : ''}`}>{leftColumn}</div>
+    <div
+      ref={containerRef}
+      style={{ '--wr-left-w': `${leftWidth}%` } as React.CSSProperties}
+      className={`grid grid-cols-1 lg:grid-cols-[var(--wr-left-w,50%)_auto_minmax(0,1fr)] h-full w-full min-h-0 ${isResizing ? 'select-none pointer-events-none' : ''}`}
+    >
+      <div className={`min-w-0 h-full grid grid-rows-[auto_minmax(0,1fr)] min-h-0 ${isResizing ? 'pointer-events-auto' : ''}`}>{leftColumn}</div>
       <div 
         onMouseDown={() => setIsResizing(true)}
-        className="hidden lg:flex h-full w-1.5 cursor-col-resize hover:bg-primary/50 bg-gray-100 dark:bg-slate-700 transition-colors z-20 shrink-0 pointer-events-auto"
+        className="hidden lg:grid h-full w-1.5 cursor-col-resize hover:bg-primary/50 bg-gray-100 dark:bg-slate-700 transition-colors z-20 pointer-events-auto"
       />
-      <div style={{ width: `${100 - leftWidth}%` }} className={`hidden lg:flex min-w-[30%] h-full flex-col min-h-0 ${isResizing ? 'pointer-events-auto' : ''}`}>{rightColumn}</div>
+      <div className={`hidden lg:grid min-w-0 h-full grid-rows-[minmax(0,1fr)] min-h-0 ${isResizing ? 'pointer-events-auto' : ''}`}>{rightColumn}</div>
     </div>
   );
 
 
   if (variant === 'inline') return showHeader
-    ? <section className="mt-5 h-[calc(100vh-80px)] min-h-[700px] flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white dark:border-slate-700 dark:bg-slate-800 shadow-sm">{content}</section>
-    : <div className="h-[calc(100vh-80px)] min-h-[700px] flex flex-col overflow-hidden">{content}</div>;
+    ? <section className="mt-5 h-[calc(100vh-80px)] min-h-[700px] grid grid-rows-[minmax(0,1fr)] overflow-hidden rounded-xl border border-gray-100 bg-white dark:border-slate-700 dark:bg-slate-800 shadow-sm">{content}</section>
+    : <div className="h-[calc(100vh-80px)] min-h-[700px] grid grid-rows-[minmax(0,1fr)] overflow-hidden">{content}</div>;
     return (
     <>
       <button type="button" aria-label="Đóng báo cáo" onClick={onClose} className="fixed inset-0 z-[105] cursor-default bg-slate-900/30 dark:bg-slate-900/60 backdrop-blur-xs transition-opacity" />

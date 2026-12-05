@@ -34,14 +34,14 @@ export const TeamWorkload: React.FC = () => {
 
 
   return (
-    <div className="p-6 w-full space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="w-full pb-12 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] items-center gap-3 min-h-[36px] pb-3 border-b border-gray-200/70 dark:border-slate-800/80">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white leading-none">{t('workload.title')}</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">{t('workload.title')}</h1>
           {!canViewAllDepartments && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{departments[0]?.name ? t('workload.teamScope', { team: departments[0].name }) : t('workload.personalScope')}</p>}
         </div>
 
-        <div className="mobile-actions-row flex flex-wrap items-center gap-2.5">
+        <div className="mobile-actions-row grid grid-flow-col auto-cols-max items-center gap-2.5">
           {/* Department Filter Dropdown */}
           {canViewAllDepartments && (
             <DepartmentFilterDropdown

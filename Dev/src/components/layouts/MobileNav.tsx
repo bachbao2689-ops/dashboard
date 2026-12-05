@@ -1,101 +1,188 @@
-import { useOverlayStore } from '../../store/overlayStore';
-import React, { useState, useRef, useEffect } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { 
-  Menu, 
-  Search, 
-  Layers, 
-  X, 
-  CheckSquare, 
-  Package, 
-  User, 
-  Users, 
-  FolderKanban, 
-  TrendingUp, 
-  LayoutDashboard,
-  Bot,
+import { openMobileSearch, useOverlayStore } from '../../store/overlayStore';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import {
+  MessageSquare,
   Home,
-  LayoutGrid,
-  Bell,
-  RefreshCw,
+  Clock,
+  Mail,
+  Plus,
+  ChevronUp,
+  FolderKanban,
+  Layers,
+  CheckSquare,
+  Package,
+  Users,
+  TrendingUp,
+  History,
+  Search,
 } from '../common/icons';
 import { cn } from '../common/KpiCard';
 import { useTranslation } from '../../i18n/translations';
 import { useAuthStore } from '../../store/authStore';
 import { useSidebarBadges } from '../../hooks/useSidebarBadges';
-import { canViewTeamManagement } from '../../lib/roleScope';
+import { useChatUnreadCounts } from '../../services/chatBackend';
 import { useNotificationCenter } from '../../hooks/useNotificationCenter';
-import { MobileNotificationSheet } from '../mobile/MobileNotificationSheet';
-import { appUpdateService, type UpdateInfo } from '../../services/appUpdateService';
+
+type MobileDockMenu = 'more' | 'quickCreate' | null;
+
+const readSlot4Key = (key: string): string => {
+  if (typeof window === 'undefined') return 'home';
+  try {
+    return window.localStorage.getItem(key) || 'home';
+  } catch {
+    return 'home';
+  }
+};
 
 export const MobileNav: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidden = false }) => {
   const { t, lang } = useTranslation();
+  const isEn = lang === 'en';
+  const profileId = useAuthStore((s) => s.profile?.id);
+  const storageKey = `kcoffee_mobile_dock_slot4_v1_${profileId || 'guest'}`;
+
   const navigate = useNavigate();
   const location = useLocation();
-  const taskDetailsOpen = useOverlayStore(state => state.taskDetails > 0);
+  const taskDetailsOpen = useOverlayStore((state) => state.taskDetails > 0);
+  const mobileSearchOpen = useOverlayStore((s) => s.mobileSearchOpen);
   const isHidden = scrollHidden || taskDetailsOpen;
-  const profile = useAuthStore(s => s.profile);
-  const isLeader = canViewTeamManagement(profile);
   const badges = useSidebarBadges();
+  const chatUnreadTotal = useChatUnreadCounts().total;
   const { unread: unreadCount } = useNotificationCenter();
 
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [isNotifsOpen, setIsNotifsOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(() => appUpdateService.getUpdateInfo());
-  useEffect(() => appUpdateService.subscribe(setUpdateInfo), []);
+  const [activeMenu, setActiveMenu] = useState<MobileDockMenu>(null);
+  const [slot4Key, setSlot4Key] = useState<string>(() => readSlot4Key(storageKey));
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressTriggeredRef = useRef(false);
 
-  // Close drawer on overlay click or route change
-  const closeDrawer = () => setIsDrawerOpen(false);
-
-  // Automatically dismiss mobile drawer and search when task detail panel opens
-  useEffect(() => {
-    if (taskDetailsOpen) {
-      setIsDrawerOpen(false);
-      setIsSearching(false);
-      setIsNotifsOpen(false);
-    }
-  }, [taskDetailsOpen]);
-
-  // Close drawer and notification sheet on escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsDrawerOpen(false);
-        setIsSearching(false);
-        setIsNotifsOpen(false);
-      }
-    };
-    if (isDrawerOpen || isSearching || isNotifsOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDrawerOpen, isSearching, isNotifsOpen]);
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/tasks?search=${encodeURIComponent(searchQuery.trim())}`);
-      setIsSearching(false);
-      setSearchQuery('');
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
     }
   };
 
-  const navTabs = [
-    { name: t('nav.projects'), path: '/projects', icon: <FolderKanban size={20} strokeWidth={1.8} />, badgeCount: badges.projectCount, desc: lang === 'en' ? 'Manage projects and campaigns' : 'Quản lý dự án & chiến dịch' },
-    { name: t('nav.home'), path: '/workflow', icon: <Layers size={20} strokeWidth={1.8} />, badgeCount: badges.workflowCount, desc: lang === 'en' ? 'Workflow tracks & gate milestones' : 'Tiến độ luồng công việc & gates' },
-    { name: t('nav.tasks'), path: '/tasks', icon: <CheckSquare size={20} strokeWidth={1.8} />, desc: lang === 'en' ? 'All assigned task items' : 'Toàn bộ đầu việc được giao' },
-    { name: t('nav.agent'), path: '/agents', icon: <Bot size={20} strokeWidth={1.8} />, hidden: true, desc: lang === 'en' ? 'Ask about work and create task proposals' : 'Hỏi đáp công việc và tạo đề xuất task' },
-    { name: t('nav.assets'), path: '/assets', icon: <Package size={20} strokeWidth={1.8} />, badgeCount: badges.borrowCount, desc: lang === 'en' ? 'Equipment and inventory items' : 'Thiết bị & mượn trả tài sản' },
-    { name: t('nav.team'), path: '/team', icon: <Users size={20} strokeWidth={1.8} />, desc: lang === 'en' ? 'Department members and workloads' : 'Nhân sự & khối lượng công việc' },
-    { name: t('nav.profile'), path: '/my-tasks', icon: <User size={20} strokeWidth={1.8} />, desc: lang === 'en' ? 'My profile and personal calendar' : 'Hồ sơ cá nhân & lịch làm việc' },
-    { name: t('nav.reports'), path: '/reports', icon: <TrendingUp size={20} strokeWidth={1.8} />, hidden: false, desc: lang === 'en' ? 'Performance analytics and capacity' : 'Báo cáo năng suất & tải công việc' },
-    { name: t('nav.dashboard'), path: '/ui-dashboard', icon: <LayoutDashboard size={20} strokeWidth={1.8} />, hidden: !isLeader, desc: lang === 'en' ? 'Executive overview cockpit' : 'Bảng điều khiển tổng quan' },
-  ].filter(tab => !tab.hidden);
+  useEffect(() => {
+    setSlot4Key(readSlot4Key(storageKey));
+  }, [storageKey]);
 
-  if (location.pathname === '/mobile-home') return null;
+  useEffect(() => () => clearLongPress(), []);
+
+  const toggleMenu = (target: Exclude<MobileDockMenu, null>) => {
+    setActiveMenu((prev) => (prev === target ? null : target));
+  };
+
+  useEffect(() => {
+    if (isHidden) {
+      setActiveMenu(null);
+    }
+  }, [isHidden]);
+
+  useEffect(() => {
+    if (!activeMenu) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveMenu(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeMenu]);
+
+  const isRecentActive = location.pathname === '/mobile-home';
+  const isChatActive = location.pathname.startsWith('/chat');
+  const isInboxActive = location.pathname.startsWith('/inbox');
+  const isMobileChatRoom =
+    location.pathname.startsWith('/chat') &&
+    (location.search.includes('channel=') || location.search.includes('dm=') || location.search.includes('new='));
+
+  if (isMobileChatRoom) {
+    return null;
+  }
+
+  const moreTiles = [
+    {
+      key: 'home',
+      label: isEn ? 'Overview' : 'Tổng quan',
+      shortLabel: isEn ? 'Home' : 'Tổng quan',
+      path: '/home',
+      icon: <Home size={20} strokeWidth={1.9} />,
+      active: location.pathname === '/home',
+    },
+    {
+      key: 'projects',
+      label: t('nav.projects'),
+      shortLabel: isEn ? 'Projects' : 'Dự án',
+      path: '/projects',
+      icon: <FolderKanban size={20} strokeWidth={1.9} />,
+      badgeCount: badges.projectCount,
+      active: location.pathname === '/projects' || location.pathname.startsWith('/projects/'),
+    },
+    {
+      key: 'workflow',
+      label: t('nav.home'),
+      shortLabel: isEn ? 'Workflow' : 'Tiến độ',
+      path: '/workflow',
+      icon: <Layers size={20} strokeWidth={1.9} />,
+      badgeCount: badges.workflowCount,
+      active: location.pathname === '/workflow' || location.pathname.startsWith('/workflow/'),
+    },
+    {
+      key: 'tasks',
+      label: t('nav.tasks'),
+      shortLabel: isEn ? 'Tasks' : 'Công việc',
+      path: '/tasks',
+      icon: <CheckSquare size={20} strokeWidth={1.9} />,
+      active:
+        (location.pathname === '/tasks' || location.pathname.startsWith('/tasks/')) &&
+        !location.search.includes('action=search'),
+    },
+    {
+      key: 'assets',
+      label: t('nav.assets'),
+      shortLabel: isEn ? 'Assets' : 'Thiết bị',
+      path: '/assets',
+      icon: <Package size={20} strokeWidth={1.9} />,
+      badgeCount: badges.borrowCount,
+      active: location.pathname === '/assets' || location.pathname.startsWith('/assets/'),
+    },
+    {
+      key: 'members',
+      label: t('nav.members'),
+      shortLabel: isEn ? 'Members' : 'Thành viên',
+      path: '/members',
+      icon: <Users size={20} strokeWidth={1.9} />,
+      active: location.pathname === '/members' || location.pathname.startsWith('/members/'),
+    },
+    {
+      key: 'reports',
+      label: t('nav.reports'),
+      shortLabel: isEn ? 'Reports' : 'Báo cáo',
+      path: '/reports',
+      icon: <TrendingUp size={20} strokeWidth={1.9} />,
+      active: location.pathname === '/reports' || location.pathname.startsWith('/reports/'),
+    },
+    {
+      key: 'updates',
+      label: isEn ? 'Updates' : 'Hoạt động',
+      shortLabel: isEn ? 'Updates' : 'Hoạt động',
+      path: '/updates',
+      icon: <History size={20} strokeWidth={1.9} />,
+      active: location.pathname === '/updates' || location.pathname.startsWith('/updates/'),
+    },
+    {
+      key: 'search',
+      label: isEn ? 'Search' : 'Tìm kiếm',
+      shortLabel: isEn ? 'Search' : 'Tìm kiếm',
+      path: '/tasks?action=search',
+      icon: <Search size={20} strokeWidth={1.9} />,
+      active: location.pathname === '/tasks' && location.search.includes('action=search'),
+    },
+  ];
+
+  const pinnedTile = moreTiles.find((item) => item.key === slot4Key) ?? moreTiles[0];
+  const isSlot4Active = activeMenu === 'more' || (pinnedTile.key === 'search' ? mobileSearchOpen : pinnedTile.active);
 
   return (
     <>
@@ -103,9 +190,8 @@ export const MobileNav: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidden =
         .mobile-nav-container {
           max-width: 440px;
           margin: 0 auto;
-          bottom: calc(16px + env(safe-area-inset-bottom));
+          bottom: calc(14px + env(safe-area-inset-bottom));
           transform-origin: bottom center;
-          will-change: transform, opacity;
           transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .mobile-nav-container.nav-hidden {
@@ -125,238 +211,286 @@ export const MobileNav: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidden =
         }
       `}</style>
 
-      {/* Modern 4-Element Bottom Bar: Menu 3 gạch + Thanh search dài + Chuông thông báo + Nút Home */}
-      <div 
+      {/* Backdrop đóng khi chạm ngoài cho dropup chung box (Tổng quan) */}
+      {activeMenu === 'more' && (
+        <div
+          onClick={() => setActiveMenu(null)}
+          className="fixed inset-0 z-[98] xl:hidden bg-transparent"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Unified Bottom Bar: [Chung 1 Box: Dropup More + 4-button Dock] + Standalone Quick Create (+) */}
+      <div
         inert={isHidden}
         aria-hidden={isHidden}
         className={cn(
-          "xl:hidden fixed left-3 right-3 z-[99] mobile-nav-container transition-all",
-          isHidden && "nav-hidden",
-          taskDetailsOpen && "nav-detail-hidden"
+          'xl:hidden fixed left-3 right-3 z-[99] mobile-nav-container transition-all grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2.5',
+          isHidden && 'nav-hidden',
+          taskDetailsOpen && 'nav-detail-hidden'
         )}
       >
-        <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 max-w-[440px] mx-auto">
-          {/* 1. Left: Hamburger Menu Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsNotifsOpen(false);
-              setIsDrawerOpen(!isDrawerOpen);
-            }}
-            aria-label={lang === 'en' ? 'Open navigation menu' : 'Mở menu điều hướng'}
-            aria-expanded={isDrawerOpen}
-            className="w-11 h-11 rounded-full grid place-items-center bg-white dark:bg-[#0a192f] border border-gray-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#0f1e36] transition-all cursor-pointer shadow-lg shrink-0 active:scale-95"
-          >
-            <Menu size={20} strokeWidth={2} />
-          </button>
+        {/* Left Box: Chung 1 box duy nhất chứa phần mở rộng (nếu mở) + hàng 4 nút bottom */}
+        <div className="dropdown-liquid-glass rounded-[24px] bg-white dark:bg-[#0a192f] border border-slate-200/90 dark:border-slate-700/80 shadow-2xl overflow-hidden grid grid-cols-1">
 
-          {/* 2. Middle: Integrated Search Input (Thanh search dài) */}
-          <form 
-            onSubmit={handleSearchSubmit}
-            className="h-11 rounded-full bg-white dark:bg-[#0a192f] border border-gray-200/80 dark:border-slate-700/80 shadow-lg grid grid-cols-[auto_1fr_auto] items-center px-3.5 gap-2 min-w-0 transition-all focus-within:ring-1 focus-within:ring-[#002e6d]/40"
-          >
-            <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-[#002e6d]/30 text-slate-600 dark:text-sky-300 grid place-items-center shrink-0">
-              <Search size={13} strokeWidth={2.2} />
-            </div>
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={lang === 'en' ? 'Search or ask...' : 'Tìm kiếm nhanh...'}
-              aria-label={t('header.search')}
-              className="w-full !bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 !outline-none !border-none !border-transparent !shadow-none focus:!ring-0 focus:!outline-none min-w-0"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full cursor-pointer grid place-items-center shrink-0"
-              >
-                <X size={13} />
-              </button>
-            )}
-          </form>
-
-          {/* 3. Notification Bell Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsDrawerOpen(false);
-              setIsNotifsOpen(!isNotifsOpen);
-            }}
-            aria-label={lang === 'en' ? 'Notifications' : 'Thông báo'}
-            title={lang === 'en' ? 'Notifications' : 'Thông báo'}
-            aria-expanded={isNotifsOpen}
-            className="w-11 h-11 relative rounded-full grid place-items-center bg-white dark:bg-[#0a192f] border border-gray-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#0f1e36] transition-all cursor-pointer shadow-lg shrink-0 active:scale-95"
-          >
-            <span className={unreadCount > 0 ? "notif-bell" : undefined}>
-              <Bell size={19} strokeWidth={2} />
-            </span>
-            {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold grid place-items-center ring-2 ring-white dark:ring-[#0a192f]">
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </span>
-            )}
-          </button>
-
-          {/* 4. Right: Home Button (Feedback #4) */}
-          <button
-            type="button"
-            onClick={() => navigate('/mobile-home')}
-            aria-label={lang === 'en' ? 'Home' : 'Trang chủ'}
-            title={lang === 'en' ? 'Home' : 'Trang chủ'}
-            className="w-11 h-11 rounded-full grid place-items-center bg-white dark:bg-[#0a192f] border border-gray-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#0f1e36] transition-all cursor-pointer shadow-lg shrink-0 active:scale-95"
-          >
-            <Home size={19} strokeWidth={2} />
-          </button>
-        </div>
-      </div>
-
-      {/* Floating Popover / Context Menu nhỏ gọn góc dưới (~270px, Feedback #3: không có Recents, không blur background) */}
-      {isDrawerOpen && (
-        <div 
-          className="fixed inset-0 z-[120] xl:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label={lang === 'en' ? 'Navigation Popover' : 'Menu điều hướng nhanh'}
-        >
-          {/* Backdrop Overlay nhẹ không blur (Feedback #3: ko blur background sau) */}
-          <div 
-            onClick={closeDrawer}
-            className="absolute inset-0 bg-transparent transition-opacity"
-          />
-
-          {/* Floating Popover Card */}
-          <div 
-            className="dropdown-liquid-glass absolute left-3 bottom-[calc(76px+env(safe-area-inset-bottom))] w-[270px] max-h-[75vh] bg-white dark:bg-[#0a192f] rounded-[14px] border border-slate-200/90 dark:border-slate-700/80 shadow-2xl overflow-hidden grid grid-cols-1 grid-rows-[auto_1fr_auto] animate-in zoom-in-95 fade-in duration-200"
-          >
-            {/* Header: Tiêu đề Danh mục Tabs & nút đóng */}
-            <div className="grid grid-cols-[1fr_auto] items-center px-3 pt-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-                <LayoutGrid size={13} className="text-[#002e6d] dark:text-sky-400" />
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  {lang === 'en' ? 'Dashboard Tabs' : 'Danh mục Dashboard'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={closeDrawer}
-                aria-label={t('common.close')}
-                className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 grid place-items-center transition-colors cursor-pointer"
-              >
-                <X size={13} />
-              </button>
-            </div>
-
-            {/* Scrollable Content: CHỈ HIỂN THỊ CÁC TAB CỦA DASHBOARD (Feedback #3) */}
-            <div className="overflow-y-auto px-2 py-1.5 max-h-[calc(75vh-120px)] custom-scrollbar">
-              <div className="grid grid-cols-1 gap-1">
-                {/* Mục Thông báo trong drawer */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeDrawer();
-                    setIsNotifsOpen(true);
-                  }}
-                  className="w-full grid grid-cols-[auto_1fr_auto] items-center gap-2.5 px-2.5 py-2 rounded-[8px] transition-colors cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 text-left"
-                >
-                  <span className="w-5 h-5 grid place-items-center text-[#002e6d] dark:text-sky-400 shrink-0">
-                    <Bell size={15} strokeWidth={2} />
-                  </span>
-                  <span className="truncate">{lang === 'en' ? 'Notifications' : 'Thông báo'}</span>
-                  {unreadCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-rose-500 text-white">
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
-                  )}
-                </button>
-
-                {/* Mục Software Update trong drawer */}
-                <NavLink
-                  to="/software-update"
-                  onClick={closeDrawer}
-                  className={({ isActive }) => cn(
-                    "grid grid-cols-[auto_1fr_auto] items-center gap-2.5 px-2.5 py-2 rounded-[8px] transition-colors cursor-pointer text-xs font-semibold",
-                    isActive
-                      ? "bg-blue-50 dark:bg-blue-950/40 text-primary dark:text-sky-300 font-bold border border-blue-200/70 dark:border-blue-800/60"
-                      : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80"
-                  )}
-                >
-                  <span className="w-5 h-5 grid place-items-center text-[#002e6d] dark:text-sky-400 shrink-0">
-                    <RefreshCw size={15} strokeWidth={2} />
-                  </span>
-                  <span className="truncate">Software Update</span>
-                  {updateInfo && (
-                    <span className="px-1.5 py-px rounded-full text-[9px] font-bold bg-sky-500/15 text-[#002e6d] border border-sky-300/70 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/40 leading-tight">
-                      {lang === 'en' ? 'New' : 'Mới'}
-                    </span>
-                  )}
-                </NavLink>
-
-                {navTabs.map((tab) => (
-                  <NavLink
-                    key={tab.name}
-                    to={tab.path}
-                    onClick={closeDrawer}
-                    className={({ isActive }) => cn(
-                      "grid grid-cols-[auto_1fr_auto] items-center gap-2.5 px-2.5 py-2 rounded-[8px] transition-colors cursor-pointer text-xs font-semibold",
-                      isActive
-                        ? "bg-blue-50 dark:bg-blue-950/40 text-primary dark:text-sky-300 font-bold border border-blue-200/70 dark:border-blue-800/60"
-                        : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80"
-                    )}
+          {/* Dropup 2 (chung box): Grid 3x3 Dashboard Functions */}
+          {activeMenu === 'more' && (
+            <div
+              role="menu"
+              aria-label={isEn ? 'Dashboard Functions' : 'Chức năng Dashboard'}
+              className="px-3 pt-3 pb-3 border-b border-slate-200/70 dark:border-slate-700/60"
+            >
+              <p className="text-[10.5px] font-semibold text-slate-400 text-center pb-2">
+                {isEn ? 'Tap a tab to pin to bottom bar' : 'Chọn tab để ghim thao tác nhanh'}
+              </p>
+              <div className="grid grid-cols-3 gap-x-2 gap-y-3.5">
+                {moreTiles.map((tile) => (
+                  <button
+                    key={tile.key}
+                    type="button"
+                    onClick={() => {
+                      setSlot4Key(tile.key);
+                      try {
+                        window.localStorage.setItem(storageKey, tile.key);
+                      } catch {
+                        // Ignore storage errors
+                      }
+                      setActiveMenu(null);
+                      if (tile.key === 'search') {
+                        openMobileSearch();
+                      } else {
+                        navigate(tile.path);
+                      }
+                    }}
+                    aria-current={tile.active ? 'page' : undefined}
+                    className="grid justify-items-center content-start gap-1.5 cursor-pointer group"
                   >
-                    <span className="w-5 h-5 grid place-items-center text-slate-500 dark:text-slate-400 shrink-0">
-                      {React.cloneElement(tab.icon as React.ReactElement<{ size?: number }>, { size: 15 })}
+                    <span
+                      className={cn(
+                        'w-11 h-11 rounded-[14px] grid place-items-center relative transition-colors',
+                        tile.active
+                          ? 'ring-2 ring-[#002e6d] dark:ring-sky-400 bg-[#002e6d]/10 dark:bg-sky-500/20 text-[#002e6d] dark:text-sky-300'
+                          : 'bg-slate-100/90 dark:bg-slate-800/80 text-[#002e6d] dark:text-sky-400 group-hover:bg-slate-200/80 dark:group-hover:bg-slate-700/80'
+                      )}
+                    >
+                      {tile.icon}
+                      {Boolean(tile.badgeCount && tile.badgeCount > 0) && (
+                        <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[8.5px] font-bold grid place-items-center ring-2 ring-white dark:ring-[#0a192f]">
+                          {tile.badgeCount && tile.badgeCount > 99 ? '99+' : tile.badgeCount}
+                        </span>
+                      )}
                     </span>
-                    <span className="truncate">{tab.name}</span>
-                    {Boolean((tab as any).badgeCount > 0) && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-rose-500 text-white">
-                        {(tab as any).badgeCount}
-                      </span>
-                    )}
-                  </NavLink>
+                    <span className="text-[11px] font-semibold text-center leading-tight text-slate-700 dark:text-slate-200 line-clamp-2">
+                      {tile.label}
+                    </span>
+                  </button>
                 ))}
               </div>
             </div>
+          )}
 
-            {/* 2 Nút cố định ở đáy: Home (về Mobile Hub) + Search */}
-            <div className="border-t border-slate-200/70 dark:border-slate-800 p-2 grid grid-cols-2 gap-2 bg-slate-50/90 dark:bg-slate-900/80">
+          {/* Hàng 4 nút bottom luôn nằm ở phần đáy */}
+          <div className="h-[58px] px-1.5 grid grid-cols-4 items-center gap-0.5">
+            {/* 1. Recent */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMenu(null);
+                navigate('/mobile-home');
+              }}
+              aria-current={isRecentActive ? 'page' : undefined}
+              aria-label="Recent"
+              className={cn(
+                'min-h-[46px] rounded-[18px] grid justify-items-center content-center gap-0.5 transition-colors cursor-pointer px-1',
+                isRecentActive
+                  ? 'bg-[#002e6d]/10 text-[#002e6d] dark:bg-sky-500/20 dark:text-sky-300 font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+              )}
+            >
+              <Clock size={18} strokeWidth={2} />
+              <span className="text-[10px] leading-none font-semibold truncate max-w-full">Recent</span>
+            </button>
+
+            {/* 2. Chat */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMenu(null);
+                navigate('/chat');
+              }}
+              aria-current={isChatActive ? 'page' : undefined}
+              aria-label="Chat"
+              className={cn(
+                'relative min-h-[46px] rounded-[18px] grid justify-items-center content-center gap-0.5 transition-colors cursor-pointer px-1',
+                isChatActive
+                  ? 'bg-[#002e6d]/10 text-[#002e6d] dark:bg-sky-500/20 dark:text-sky-300 font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+              )}
+            >
+              <div className="relative grid place-items-center">
+                <MessageSquare size={18} strokeWidth={2} />
+                {chatUnreadTotal > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[8.5px] font-bold grid place-items-center ring-2 ring-white dark:ring-[#0a192f]">
+                    {chatUnreadTotal > 99 ? '99+' : chatUnreadTotal}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] leading-none font-semibold truncate max-w-full">Chat</span>
+            </button>
+
+            {/* 3. Inbox */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMenu(null);
+                navigate('/inbox');
+              }}
+              aria-current={isInboxActive ? 'page' : undefined}
+              aria-label="Inbox"
+              className={cn(
+                'relative min-h-[46px] rounded-[18px] grid justify-items-center content-center gap-0.5 transition-colors cursor-pointer px-1',
+                isInboxActive
+                  ? 'bg-[#002e6d]/10 text-[#002e6d] dark:bg-sky-500/20 dark:text-sky-300 font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+              )}
+            >
+              <div className="relative grid place-items-center">
+                <Mail size={18} strokeWidth={2} />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[8.5px] font-bold grid place-items-center ring-2 ring-white dark:ring-[#0a192f]">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] leading-none font-semibold truncate max-w-full">Inbox</span>
+            </button>
+
+            {/* 4. Smart UX Slot: Nút chính đi thẳng + nút mũi tên ^ tách riêng ở mé phải */}
+            <div
+              className={cn(
+                'relative min-h-[46px] rounded-[18px] grid grid-cols-[minmax(0,1fr)_22px] items-stretch overflow-hidden transition-colors select-none',
+                isSlot4Active
+                  ? 'bg-[#002e6d]/10 text-[#002e6d] dark:bg-sky-500/20 dark:text-sky-300 font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+              )}
+            >
               <button
                 type="button"
-                onClick={() => {
-                  closeDrawer();
-                  navigate('/mobile-home');
+                onPointerDown={() => {
+                  longPressTriggeredRef.current = false;
+                  clearLongPress();
+                  longPressTimerRef.current = window.setTimeout(() => {
+                    longPressTriggeredRef.current = true;
+                    toggleMenu('more');
+                  }, 420);
                 }}
-                className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 py-1.5 px-2 rounded-[8px] bg-white dark:bg-[#0a192f] border border-slate-200/80 dark:border-slate-700 text-xs font-bold text-[#002e6d] dark:text-sky-300 hover:bg-slate-100 dark:hover:bg-[#0f1e36] shadow-2xs transition-all cursor-pointer active:scale-95"
+                onPointerUp={clearLongPress}
+                onPointerLeave={clearLongPress}
+                onPointerCancel={clearLongPress}
+                onClick={() => {
+                  if (longPressTriggeredRef.current) {
+                    longPressTriggeredRef.current = false;
+                    return;
+                  }
+                  setActiveMenu(null);
+                  if (pinnedTile.key === 'search') {
+                    openMobileSearch();
+                  } else {
+                    navigate(pinnedTile.path);
+                  }
+                }}
+                aria-current={pinnedTile.active ? 'page' : undefined}
+                aria-label={pinnedTile.shortLabel}
+                className="grid justify-items-center content-center gap-0.5 pl-1.5 pr-0.5 py-1 cursor-pointer min-w-0"
               >
-                <Home size={13} strokeWidth={2.2} />
-                <span>{lang === 'en' ? 'Home' : 'Trang chủ'}</span>
+                <span className="relative grid place-items-center">
+                  {React.cloneElement(
+                    pinnedTile.icon as React.ReactElement<{ size?: number; strokeWidth?: number }>,
+                    { size: 18, strokeWidth: 2 }
+                  )}
+                  {Boolean(pinnedTile.badgeCount && pinnedTile.badgeCount > 0) && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[8.5px] font-bold grid place-items-center ring-2 ring-white dark:ring-[#0a192f]">
+                      {pinnedTile.badgeCount && pinnedTile.badgeCount > 99 ? '99+' : pinnedTile.badgeCount}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[10px] leading-none font-semibold truncate max-w-full">
+                  {pinnedTile.shortLabel}
+                </span>
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  closeDrawer();
-                  searchInputRef.current?.focus();
-                }}
-                className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 py-1.5 px-2 rounded-[8px] bg-white dark:bg-[#0a192f] border border-slate-200/80 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#0f1e36] shadow-2xs transition-all cursor-pointer active:scale-95"
+                onClick={() => toggleMenu('more')}
+                aria-expanded={activeMenu === 'more'}
+                aria-label={isEn ? 'Switch pinned tab' : 'Đổi tab ghim'}
+                className="h-full w-full grid place-items-center pr-1 text-current opacity-80 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/15 cursor-pointer transition-colors"
               >
-                <Search size={13} strokeWidth={2.2} />
-                <span>{t('header.search')}</span>
+                <ChevronUp size={12} strokeWidth={2.4} />
               </button>
             </div>
           </div>
         </div>
-      )}
 
-      {/* Notification Sheet Popup via createPortal */}
-      <MobileNotificationSheet
-        isOpen={isNotifsOpen}
-        onClose={() => setIsNotifsOpen(false)}
-        anchor="bottom"
-      />
+        {/* Right Standalone Button: Quick Create (+) */}
+        <button
+          type="button"
+          onClick={() => toggleMenu('quickCreate')}
+          aria-expanded={activeMenu === 'quickCreate'}
+          aria-label={isEn ? 'Quick Create' : 'Tạo nhanh'}
+          className={cn(
+            'w-[58px] h-[58px] rounded-full grid place-items-center active:scale-95 transition-all cursor-pointer shrink-0',
+            activeMenu === 'quickCreate'
+              ? 'bg-gradient-to-tr from-[#002e6d] to-[#0055b8] text-white border border-transparent shadow-xl shadow-blue-900/30'
+              : 'dropdown-liquid-glass bg-white dark:bg-[#0a192f] border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 shadow-2xl'
+          )}
+        >
+          <Plus
+            size={22}
+            strokeWidth={2.4}
+            className={cn('transition-transform duration-200', activeMenu === 'quickCreate' && 'rotate-45')}
+          />
+        </button>
+      </div>
+
+      {/* Dropup 3: Quick Create Popup via createPortal */}
+      {activeMenu === 'quickCreate' &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[120] xl:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label={isEn ? 'Quick Create' : 'Tạo nhanh'}
+          >
+            <div onClick={() => setActiveMenu(null)} className="absolute inset-0 bg-transparent" />
+            <div className="dropdown-liquid-glass fixed bottom-[calc(82px+env(safe-area-inset-bottom))] right-3 w-56 max-w-[calc(100vw-24px)] p-1.5 rounded-[14px] bg-white dark:bg-[#0a192f] border border-slate-200/90 dark:border-slate-700/80 shadow-2xl grid grid-cols-1 gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveMenu(null);
+                  navigate('/tasks?action=new');
+                }}
+                className="w-full min-h-[40px] px-2.5 py-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-slate-800/80 text-xs font-semibold text-slate-800 dark:text-slate-100 grid grid-cols-[auto_1fr] items-center gap-2 text-left transition-colors cursor-pointer"
+              >
+                <Plus size={14} className="text-[#002e6d] dark:text-sky-400 shrink-0" />
+                <span className="truncate">{isEn ? 'New Task' : 'Tạo Task mới'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveMenu(null);
+                  navigate('/projects?action=new');
+                }}
+                className="w-full min-h-[40px] px-2.5 py-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-slate-800/80 text-xs font-semibold text-slate-800 dark:text-slate-100 grid grid-cols-[auto_1fr] items-center gap-2 text-left transition-colors cursor-pointer"
+              >
+                <Plus size={14} className="text-[#002e6d] dark:text-sky-400 shrink-0" />
+                <span className="truncate">{isEn ? 'New Project / Campaign' : 'Tạo Project / Campaign mới'}</span>
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 };

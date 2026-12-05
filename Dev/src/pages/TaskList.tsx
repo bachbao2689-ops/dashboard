@@ -6,6 +6,7 @@ import {calendarDay} from '../lib/profileCalendar';
 import {useTrackingAvailability} from '../hooks/useTrackingAvailability';
 import {useTaskListActions} from '../hooks/useTaskListActions';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
 import { captureAnchorRect, type AnchorRectSnapshot } from '../lib/anchoredPopoverPosition';
@@ -58,6 +59,7 @@ export const TaskList: React.FC = () => {
   const [selectedTasks, setSelectedTasks] = useState<string[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<any>(null);
+  const [commentsFocusToken, setCommentsFocusToken] = useState(0);
   const [parentDrawer, setParentDrawer] = useState<{ kind: 'project' | 'campaign'; id: string; name?: string } | null>(null);
   const lastUrlTaskIdRef = useRef<string | null>(searchParams.get('task'));
   const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
@@ -240,6 +242,9 @@ export const TaskList: React.FC = () => {
       const task = tasks.find(item => item.id === taskId);
       if (task) {
         setSelectedTask(task);
+        if (searchParams.get('focus') === 'comments') {
+          setCommentsFocusToken(n => n + 1);
+        }
         useRecentItemsStore.getState().addItem({
           id: String(task.id),
           title: task.title,
@@ -316,19 +321,31 @@ export const TaskList: React.FC = () => {
 
   const handleTaskStatusChange = async (task: any, nextStatus: string) => {
     const isPhasePic = Boolean(task?.workflow_phase_id && picPhaseIds.has(String(task.workflow_phase_id)));
-    if (!canCloseOrCancelTask(profile, { isPhasePic }) && (isRestrictedClosingStatus(nextStatus) || isRestrictedClosingStatus(task?.status) || isRestrictedClosingStatus(task?.workflow_status))) {
-      toast.error(lang === 'en' ? 'Only Admin, Manager, Leader, or Phase PIC can change Completed or Canceled status.' : 'Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Completed / Canceled.');
+    const isCreator = Boolean(profileId && task?.created_by != null && String(task.created_by) === String(profileId));
+    if (!canCloseOrCancelTask(profile, { isPhasePic, isCreator }) && (isRestrictedClosingStatus(nextStatus) || isRestrictedClosingStatus(task?.status) || isRestrictedClosingStatus(task?.workflow_status))) {
+      toast.error(lang === 'en' ? 'Only Admin, Manager, Leader, Creator, Primary PIC, or Phase PIC can change Completed or Canceled status.' : 'Chỉ Admin, Manager, Leader, Người tạo, PIC chính hoặc PIC Phase mới được thao tác trạng thái Hoàn thành / Hủy.');
       return;
     }
     try {
       await updateTrackedTask(task.id, {
         status: nextStatus,
         workflow_status: nextStatus === 'done' ? 'completed' : nextStatus === 'todo' ? 'not_started' : nextStatus,
-      }, undefined, { isPhasePic });
+      }, undefined, { isPhasePic, isCreator });
       toast.success(lang === 'en' ? 'Status updated' : 'Đã cập nhật trạng thái');
       await refetch();
     } catch (err: any) {
       toast.error(err?.message || (lang === 'en' ? 'Failed to update status' : 'Không thể cập nhật trạng thái'));
+    }
+  };
+
+  const handleQuickUpdateTask = async (task: any, patch: Record<string, unknown>, successMsg: string) => {
+    const isPhasePic = Boolean(task?.workflow_phase_id && picPhaseIds.has(String(task.workflow_phase_id)));
+    try {
+      await updateTrackedTask(task.id, patch as any, undefined, { isPhasePic });
+      toast.success(successMsg);
+      await refetch();
+    } catch (err: any) {
+      toast.error(err?.message || (lang === 'en' ? 'Failed to update task' : 'Không thể cập nhật công việc'));
     }
   };
 
@@ -449,7 +466,8 @@ export const TaskList: React.FC = () => {
     canCloseOrCancelTask(profile) ||
     (visibleSelectedTasks.length > 0 && visibleSelectedTasks.every(id => {
       const row = filteredTasks.find(t => String(t.id) === String(id)) || tasks.find(t => String(t.id) === String(id));
-      return Boolean(row?.workflow_phase_id && picPhaseIds.has(String(row.workflow_phase_id)));
+      const isRowCreator = Boolean(profileId && row?.created_by != null && String(row.created_by) === String(profileId));
+      return isRowCreator || Boolean(row?.workflow_phase_id && picPhaseIds.has(String(row.workflow_phase_id)));
     }))
   );
   useEffect(() => {
@@ -561,6 +579,8 @@ export const TaskList: React.FC = () => {
           }}
           deletingIds={deletingIds}
           onStatusChange={handleTaskStatusChange}
+          onQuickUpdateTask={handleQuickUpdateTask}
+          people={people as any}
           picPhaseIds={picPhaseIds}
         />
 
@@ -584,22 +604,41 @@ export const TaskList: React.FC = () => {
       )}
 
       {/* Persistent Right Detail Panel — synced with Projects/Campaigns (zero slide replay on Back or view switch) */}
-      <div
-        ref={detailDrawerRef}
-        inert={!detailDrawerOpen}
-        aria-hidden={!detailDrawerOpen}
-        style={{ '--panel-width': `${drawerWidth}px` } as React.CSSProperties}
-        className={`dashboard-detail-drawer bg-white dark:bg-[#0a192f] shrink-0 ${
-          detailDrawerOpen
-            ? 'w-full max-w-full xl:max-w-[min(var(--panel-width),50vw)] xl:w-[var(--panel-width)] opacity-100 pointer-events-auto border ' +
-              (parentDrawer?.kind === 'campaign'
-                ? 'shadow-drawer-campaign border-amber-500/20'
+      {typeof document !== 'undefined' && createPortal(
+        <>
+          {detailDrawerOpen && (
+            <div
+              data-drawer-backdrop="true"
+              className="fixed inset-0 bg-slate-900/35 dark:bg-slate-900/60 z-[65] xl:hidden xl:backdrop-blur-xs"
+              onClick={closeTaskAndClearParam}
+              aria-hidden="true"
+            />
+          )}
+          <div
+            ref={detailDrawerRef}
+            inert={!detailDrawerOpen}
+            aria-hidden={!detailDrawerOpen}
+            data-lg-tint={
+              parentDrawer?.kind === 'campaign'
+                ? 'campaign'
                 : parentDrawer?.kind === 'project'
-                  ? 'shadow-drawer-project border-violet-500/20'
-                  : 'shadow-drawer-task border-blue-500/20')
-            : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'
-        } z-[70] ${!drawerResizing ? 'transition-[width,opacity] duration-200 ease-out' : ''}`}
-      >
+                  ? 'project'
+                  : selectedTask?.status === 'done' || selectedTask?.status === 'completed'
+                    ? 'done'
+                    : 'task'
+            }
+            style={{ '--panel-width': `${drawerWidth}px` } as React.CSSProperties}
+            className={`dashboard-detail-drawer bg-white dark:bg-[#0a192f] shrink-0 ${
+              detailDrawerOpen
+                ? 'w-full max-w-full xl:max-w-[min(var(--panel-width),50vw)] xl:w-[var(--panel-width)] opacity-100 pointer-events-auto border ' +
+                  (parentDrawer?.kind === 'campaign'
+                    ? 'shadow-drawer-campaign border-amber-500/20'
+                    : parentDrawer?.kind === 'project'
+                      ? 'shadow-drawer-project border-violet-500/20'
+                      : 'shadow-drawer-task border-blue-500/20')
+                : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'
+            } z-[95] xl:z-[70] ${!drawerResizing ? 'transition-[width,opacity] duration-200 ease-out' : ''}`}
+          >
         {detailDrawerOpen && (
           <div
             onMouseDown={(e) => { e.preventDefault(); setDrawerResizing(true); }}
@@ -652,6 +691,7 @@ export const TaskList: React.FC = () => {
           (selectedTask.id.startsWith('ps-') || selectedTask.id.startsWith('cs-')) ? (
             <SubtaskDetailPanel
               embedded
+              commentsFocusToken={commentsFocusToken}
               subtask={{ ...selectedTask, id: selectedTask.id.slice(3) }}
               entityType={selectedTask.id.startsWith('ps-') ? 'project_subtask' : 'campaign_subtask'}
               parentName={selectedTask.project?.name || selectedTask.campaign?.name}
@@ -667,6 +707,7 @@ export const TaskList: React.FC = () => {
           ) : (
             <TaskDetailPanel
               embedded
+              commentsFocusToken={commentsFocusToken}
               task={selectedTask}
               isOpen
               onClose={closeTaskAndClearParam}
@@ -678,7 +719,10 @@ export const TaskList: React.FC = () => {
             />
           )
         ) : null}
-      </div>
+          </div>
+        </>,
+        document.body
+      )}
 
       <TaskModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSuccess={refetch} />
       <ConfirmDeleteModal

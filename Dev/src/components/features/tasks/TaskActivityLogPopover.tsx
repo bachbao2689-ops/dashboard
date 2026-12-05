@@ -367,7 +367,7 @@ export const TaskActivityLogPopover: React.FC<TaskActivityLogPopoverProps> = ({
         <div
           role="dialog"
           aria-label={lang === 'en' ? 'Activity Log' : 'Nhật ký hoạt động'}
-          className="fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-[360px] max-w-[calc(100vw-24px)] z-[100] rounded-[8px] border border-gray-200/90 bg-white/95 backdrop-blur-2xl shadow-2xl dark:border-slate-700/80 dark:bg-[#071325] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          className="fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-[360px] max-w-[calc(100vw-24px)] z-[100] rounded-[8px] border border-gray-200/90 bg-white/95 dropdown-liquid-glass shadow-2xl dark:border-slate-700/80 dark:bg-[#071325] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
         >
           {/* Header */}
           <div className="grid grid-cols-[1fr_auto] items-center px-4 py-3 border-b border-gray-100 dark:border-slate-800">

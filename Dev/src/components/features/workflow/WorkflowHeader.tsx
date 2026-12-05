@@ -5,10 +5,12 @@ import type { WorkflowModel } from "../../../hooks/useWorkflowManagement";
 import { ChevronRight, ChevronLeft, BarChart2 } from "../../common/icons";
 
 export function WorkflowHeader({ model }: { model: WorkflowModel }) {
-  const [showKpis, setShowKpis] = useState(true);
+  const [showKpis, setShowKpis] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
+  );
 
   return (
-    <div className="card-hub p-4 sm:p-5 rounded-[12px] grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_minmax(540px,1.25fr)] gap-4 lg:gap-6 items-center relative z-20">
+    <div className="pb-3 border-b border-slate-200/70 dark:border-slate-800/80 grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_minmax(540px,1.25fr)] gap-4 lg:gap-6 items-center relative z-20">
       {/* Cột trái: Scope header & Box title co dãn theo độ dài của title */}
       <div className="min-w-0 max-w-full">
         <WorkflowScopeHeader
@@ -34,7 +36,7 @@ export function WorkflowHeader({ model }: { model: WorkflowModel }) {
           </button>
         </div>
       ) : (
-        <div className="justify-self-end">
+        <div className="hidden xl:grid justify-self-end">
           <button
             type="button"
             onClick={() => setShowKpis(true)}

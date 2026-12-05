@@ -8,8 +8,42 @@ import { formatNotificationTimestamp, NotificationDetailMeta } from '../notifica
 import { useActivityContextLookup } from '../../../hooks/useActivityContextLookup';
 import { formatActivityDetail, type FormattedActivityDetail } from '../../../lib/activityDetailFormatter';
 import { entityLink } from '../../../lib/taskTracking';
-import { FileText, CheckCircle2, PlusCircle, MessageSquare, Edit3, ArrowRight, Clock } from '../../common/icons';
+import { FileText, CheckCircle2, PlusCircle, MessageSquare, Edit3, ArrowRight, Clock, Rows3 } from '../../common/icons';
 import { useNavigate } from 'react-router-dom';
+
+export type ActivityDensity = 'compact' | 'detailed';
+
+export const ActivityDensityPill: React.FC<{
+  density: ActivityDensity;
+  onToggle: () => void;
+  lang: string;
+}> = ({ density, onToggle, lang }) => (
+  <button
+    type="button"
+    onClick={onToggle}
+    title={
+      lang === 'en'
+        ? density === 'compact'
+          ? 'Switch to Detailed view'
+          : 'Switch to Compact view'
+        : density === 'compact'
+          ? 'Chuyển sang chế độ Chi tiết'
+          : 'Chuyển sang chế độ Thu gọn'
+    }
+    className="inline-grid grid-flow-col auto-cols-max items-center gap-1 px-2 py-1 rounded-full text-[10.5px] font-semibold bg-slate-100/90 hover:bg-blue-50 text-slate-600 hover:text-[#002e6d] dark:bg-slate-800/80 dark:hover:bg-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/70 transition-colors cursor-pointer"
+  >
+    <Rows3 size={12} />
+    <span className="hw-action-label">
+      {lang === 'en'
+        ? density === 'compact'
+          ? 'View: Compact'
+          : 'View: Detailed'
+        : density === 'compact'
+          ? 'Hiển thị: Thu gọn'
+          : 'Hiển thị: Chi tiết'}
+    </span>
+  </button>
+);
 
 interface ActivityItem {
   id: string;
@@ -35,16 +69,42 @@ interface DashboardActivityHistoryProps {
     departments?: { name?: string; id?: string } | null;
   }>;
   className?: string;
+  embeddedInWidget?: boolean;
+  density?: ActivityDensity;
+  onToggleDensity?: () => void;
 }
 
 export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> = ({
   users,
   className = '',
+  embeddedInWidget = false,
+  density: controlledDensity,
+  onToggleDensity,
 }) => {
   const { t, lang } = useTranslation();
   const profile = useAuthStore(state => state.profile);
   const scopeRevision = useAuthStore(state => state.scopeRevision);
   const navigate = useNavigate();
+  const [localDensity, setLocalDensity] = useState<ActivityDensity>(() => {
+    try {
+      const saved = localStorage.getItem('kcoffee.activity_history.density');
+      return saved === 'detailed' ? 'detailed' : 'compact';
+    } catch {
+      return 'compact';
+    }
+  });
+  const density = controlledDensity ?? localDensity;
+  const toggleDensity = onToggleDensity ?? (() => {
+    setLocalDensity((prev) => {
+      const next: ActivityDensity = prev === 'compact' ? 'detailed' : 'compact';
+      try {
+        localStorage.setItem('kcoffee.activity_history.density', next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  });
   const scopeKey = `${profile?.id ?? ''}:${profile?.role ?? ''}:${profile?.employment_level ?? ''}:${profile?.department_id ?? ''}:${profile?.is_active ?? ''}:${scopeRevision}`;
   const [logSnapshot, setLogSnapshot] = useState<{ scopeKey: string; items: ActivityItem[] }>({ scopeKey: '', items: [] });
   const logs = logSnapshot.scopeKey === scopeKey ? logSnapshot.items : [];
@@ -255,28 +315,26 @@ export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> =
     }
   };
 
-  return (
-    <section className={`card-hub px-4 pt-4 pb-3 grid grid-cols-1 gap-2 ${className}`}>
-      <div className="grid grid-flow-col justify-between items-center mb-1">
-        <div className="grid grid-cols-1 gap-0.5">
-          <span className="block text-xs font-semibold tracking-[1.8px] uppercase text-gray-500 dark:text-gray-400">
-            HISTORY
-          </span>
-          <h2 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
-            {t('dashboard.history')}
-          </h2>
+  const isCompact = density === 'compact';
+
+  const content = (
+    <>
+      {!embeddedInWidget && (
+        <div className="grid grid-flow-col justify-between items-center mb-1 gap-2">
+          <div className="grid grid-cols-1 gap-0.5">
+            <span className="block text-xs font-semibold tracking-[1.8px] uppercase text-gray-500 dark:text-gray-400">
+              HISTORY
+            </span>
+            <h2 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
+              {t('dashboard.history')}
+            </h2>
+          </div>
+          <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
+            <ActivityDensityPill density={density} onToggle={toggleDensity} lang={lang} />
+            <i className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+          </div>
         </div>
-        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-          <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80">
-            {isAdmin(profile) || isGlobalManager(profile)
-              ? (lang === 'en' ? 'Leader Activities' : 'Hoạt động Leader')
-              : isDepartmentLeader(profile)
-              ? (lang === 'en' ? 'Team Activities' : 'Hoạt động Team')
-              : (lang === 'en' ? 'Dept Activities' : 'Hoạt động Phòng')}
-          </span>
-          <i className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-        </div>
-      </div>
+      )}
 
       {loading ? (
         <div className="grid place-items-center py-6 text-xs text-gray-400 dark:text-slate-500">
@@ -296,7 +354,13 @@ export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> =
           </p>
         </div>
       ) : (
-        <div className="max-h-[260px] [@media(min-height:980px)]:max-h-[380px] overflow-y-auto grid grid-cols-1 gap-1.5 pr-0.5 custom-scrollbar">
+        <div
+          className={`overflow-y-auto grid grid-cols-1 gap-1.5 pr-0.5 custom-scrollbar ${
+            embeddedInWidget
+              ? 'h-full min-h-0 content-start'
+              : 'max-h-[260px] [@media(min-height:980px)]:max-h-[380px]'
+          }`}
+        >
           {visibleActivities.map(({ item, detail }) => {
             const author = userMap.get(String(item.user_id));
             const badge = getActionBadge(detail);
@@ -305,13 +369,15 @@ export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> =
               <div
                 key={item.id}
                 onClick={() => handleItemClick(item)}
-                className="w-full text-left p-2 rounded-[8px] border border-gray-100 dark:border-slate-800/90 bg-white/70 dark:bg-[#0a192f]/70 hover:bg-slate-50 dark:hover:bg-[#0f1e36] transition-all cursor-pointer grid grid-cols-[auto_1fr] items-start gap-2 shadow-2xs group"
+                className={`w-full text-left rounded-[8px] border border-gray-100 dark:border-slate-800/90 bg-white/70 dark:bg-[#0a192f]/70 hover:bg-slate-50 dark:hover:bg-[#0f1e36] transition-all cursor-pointer grid grid-cols-[auto_1fr] items-start gap-2 shadow-2xs group ${
+                  isCompact ? 'px-2.5 py-1.5' : 'p-2'
+                }`}
               >
                 <div className="pt-0.5 shrink-0">
                   <Avatar
                     name={author?.name || 'User'}
                     src={author?.avatar_url || undefined}
-                    className="w-6 h-6 rounded-full text-[9px] font-bold"
+                    className={`${isCompact ? 'w-5 h-5 text-[8px]' : 'w-6 h-6 text-[9px]'} rounded-full font-bold`}
                   />
                 </div>
                 <div className="min-w-0 grid grid-cols-1 gap-0.5">
@@ -320,25 +386,33 @@ export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> =
                       {author?.name || 'Thành viên'}
                     </span>
                     <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1 shrink-0">
-                      <span className={`px-1.5 py-px rounded-[4px] text-[9px] font-bold border ${getEntityToneClass(detail.entityTone)}`}>
-                        {detail.entityKindLabel}
-                      </span>
+                      {!isCompact && (
+                        <span className={`px-1.5 py-px rounded-[4px] text-[9px] font-bold border ${getEntityToneClass(detail.entityTone)}`}>
+                          {detail.entityKindLabel}
+                        </span>
+                      )}
                       <span className={`px-1.5 py-px rounded-[4px] text-[9px] font-semibold border grid grid-flow-col auto-cols-max items-center gap-1 ${badge.color}`}>
                         {badge.icon}
                         <span>{badge.text}</span>
                       </span>
                     </div>
                   </div>
-                  <p className="text-[11.5px] text-gray-800 dark:text-slate-100 font-semibold line-clamp-2 leading-snug">
+                  <p
+                    className={`text-[11.5px] text-gray-800 dark:text-slate-100 font-semibold leading-snug ${
+                      isCompact ? 'truncate' : 'line-clamp-2'
+                    }`}
+                  >
                     {detail.entityTitle}
                   </p>
-                  <NotificationDetailMeta detail={detail} />
+                  {!isCompact && <NotificationDetailMeta detail={detail} />}
                   <div className="grid grid-flow-col auto-cols-max justify-between items-center text-[10px] text-gray-400 dark:text-slate-500 mt-0.5">
                     <time>{formatNotificationTimestamp(item.created_at, lang)}</time>
-                    <span className="opacity-0 group-hover:opacity-100 transition-opacity text-primary dark:text-sky-400 font-semibold grid grid-flow-col auto-cols-max items-center gap-0.5">
-                      <span>{lang === 'en' ? 'View' : 'Xem'}</span>
-                      <ArrowRight size={10} />
-                    </span>
+                    {!isCompact && (
+                      <span className="opacity-0 group-hover:opacity-100 transition-opacity text-primary dark:text-sky-400 font-semibold grid grid-flow-col auto-cols-max items-center gap-0.5">
+                        <span>{lang === 'en' ? 'View' : 'Xem'}</span>
+                        <ArrowRight size={10} />
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -346,6 +420,20 @@ export const DashboardActivityHistory: React.FC<DashboardActivityHistoryProps> =
           })}
         </div>
       )}
+    </>
+  );
+
+  if (embeddedInWidget) {
+    return (
+      <div className={`grid grid-rows-[minmax(0,1fr)] h-full min-h-0 ${className}`}>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <section className={`card-hub px-4 pt-4 pb-3 grid grid-cols-1 gap-2 ${className}`}>
+      {content}
     </section>
   );
 };

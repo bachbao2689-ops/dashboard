@@ -43,6 +43,7 @@ export interface SoftwareUpdateSection {
   tag: string;
   icon: SoftwareUpdateSectionIcon;
   tone: 'sky' | 'violet' | 'indigo' | 'emerald' | 'amber' | 'blue';
+  group?: 'desktop' | 'mobile';
   summary: string;
   visualType?:
     | 'timeline-5'
@@ -50,7 +51,16 @@ export interface SoftwareUpdateSection {
     | 'filter-no-phase'
     | 'pic-rules'
     | 'scoped-kpis'
-    | 'liquid-controls';
+    | 'liquid-controls'
+    | 'mobile-dock-20'
+    | 'chat-inbox-20'
+    | 'global-search-20'
+    | 'detail-perf-20'
+    | 'filter-tap-20'
+    | 'admin-tabs-20'
+    | 'desktop-sidebar-20'
+    | 'desktop-theme-20'
+    | 'desktop-tabs-20';
   highlights: readonly string[];
 }
 
@@ -513,7 +523,279 @@ export const SOFTWARE_UPDATE_V104_SECTIONS_EN: readonly SoftwareUpdateSection[] 
   },
 ] as const;
 
+export const SOFTWARE_UPDATE_V200_SECTIONS_VI: readonly SoftwareUpdateSection[] = [
+  {
+    id: 'v200-mobile-dock',
+    title: 'Mobile Top Bar & Smart Dock 2.0',
+    tag: 'Mobile UI',
+    icon: 'smartphone',
+    tone: 'sky',
+    group: 'mobile',
+    visualType: 'mobile-dock-20',
+    summary: 'Thanh Top Bar phẳng tràn viền cùng dock 4 nút thông minh và lưới chức năng 3×3 mở nhanh.',
+    highlights: [
+      'Top Bar phẳng tràn viền hiển thị Logo vector sắc nét bên trái và Avatar 32px gọn gàng bên phải.',
+      'Thanh dock 4 nút (Recent, Chat, Inbox, Smart Button slot 4 kèm lưới 3×3) và nút tạo nhanh (+) đứng riêng.',
+    ],
+  },
+  {
+    id: 'v200-chat-inbox',
+    title: 'Chat 2 Bước & Inbox Tách Tab',
+    tag: 'Chat · Inbox',
+    icon: 'bell',
+    tone: 'violet',
+    group: 'mobile',
+    visualType: 'chat-inbox-20',
+    summary: 'Tách luồng Chat Mobile thành 2 bước tập trung và làm gọn Inbox với nút chuyển tab & tìm kiếm tại chỗ.',
+    highlights: [
+      'Chat Mobile tách 2 bước: Danh sách kênh/DM → Phòng chat full màn hình.',
+      'Inbox tách nút Inbox | Thông báo, bộ lọc tổng, tìm kiếm tại chỗ và menu thao tác (...).',
+    ],
+  },
+  {
+    id: 'v200-global-search',
+    title: 'Tìm kiếm Toàn cục từ Top Bar',
+    tag: 'Tìm kiếm',
+    icon: 'navigation',
+    tone: 'indigo',
+    group: 'mobile',
+    visualType: 'global-search-20',
+    summary: 'Bấm Tìm kiếm mở ngay Search Dropdown trượt từ Top Bar ở mọi tab và tự đóng khi chọn kết quả.',
+    highlights: [
+      'Nút Tìm kiếm mở Search Dropdown trượt từ Top Bar xuống kèm nền tối ở mọi tab và tự đóng khi chọn kết quả.',
+      'Tab Hoạt động giữ nguyên vị trí trong lưới dropup 3×3 và có thể ghim vào slot 4 bình thường.',
+    ],
+  },
+  {
+    id: 'v200-detail-perf',
+    title: 'Detail Tràn Viền & Tối Ưu Máy Yếu',
+    tag: 'Hiệu năng',
+    icon: 'layers',
+    tone: 'emerald',
+    group: 'mobile',
+    visualType: 'detail-perf-20',
+    summary: 'Detail full màn hình 100dvh, nền đặc sạch không viền/shadow và tắt animation trượt + blur trên Mobile.',
+    highlights: [
+      'Detail Task / Project / Campaign hiển thị full màn hình 100dvh, tự ẩn Top Bar & Dock, bỏ viền/shadow/rim glow với nền đặc #ffffff (Light) & #0a192f (Dark).',
+      'Tắt animation trượt và hiệu ứng blur khi mở Detail hoặc Tạo mới để giảm giật lag trên thiết bị cấu hình yếu.',
+    ],
+  },
+  {
+    id: 'v200-filter-tap',
+    title: 'Bộ Lọc Trượt Ngang & Chạm Mở Thẳng',
+    tag: 'UX Mobile',
+    icon: 'sliders',
+    tone: 'amber',
+    group: 'mobile',
+    visualType: 'filter-tap-20',
+    summary: 'Đồng bộ thanh lọc trượt ngang trên Projects/Campaigns & Tiến độ; chạm tên task trên Mobile mở thẳng Detail.',
+    highlights: [
+      'Thanh lọc trượt ngang đồng bộ giữa Projects/Campaigns & Tiến độ.',
+      'Tắt sửa nhanh inline trên danh sách Mobile (chạm tên task mở thẳng Detail), giữ nguyên sửa nhanh & phím Escape trên Desktop.',
+    ],
+  },
+  {
+    id: 'v200-admin-tabs',
+    title: 'Ẩn Tab Dành Riêng Cho Admin',
+    tag: 'Phân quyền',
+    icon: 'shield',
+    tone: 'blue',
+    group: 'mobile',
+    visualType: 'admin-tabs-20',
+    summary: 'Tạm ẩn và khóa truy cập 3 tab chỉ dành cho Admin trên thanh điều hướng, Tìm kiếm và URL trực tiếp.',
+    highlights: [
+      'Tạm ẩn & khóa truy cập 3 tab chỉ Admin thấy (Org Chart, So sánh kỳ, Tạo biểu đồ) trên Sidebar và Tìm kiếm.',
+      'Chặn truy cập qua URL trực tiếp ngoài phạm vi phân quyền Admin.',
+    ],
+  },
+  {
+    id: 'v200-desktop-sidebar',
+    title: 'Desktop Sidebar Left & Menu Cài Đặt Mới',
+    tag: 'Desktop · Sidebar',
+    icon: 'navigation',
+    tone: 'sky',
+    group: 'desktop',
+    visualType: 'desktop-sidebar-20',
+    summary: 'Global Rail + Drill-Tree Sidebar trái điều hướng theo cụm và menu Cài đặt phân tầng 3 nhóm gọn gàng.',
+    highlights: [
+      'Global Rail + Drill-Tree Sidebar trái điều hướng nhanh theo cụm (Công việc, Chat, Thiết bị, Thành viên, Báo cáo) kèm tìm kiếm nhanh ⌘K / Ctrl+K.',
+      'Menu Cài đặt phân tầng System (Âm báo, Giao diện, Ngôn ngữ, Intro), Liquid Glass và Personal (Đổi mật khẩu, Software Update) — bấm nhóm nào chỉ hiện đúng danh sách nhóm đó.',
+    ],
+  },
+  {
+    id: 'v200-desktop-theme',
+    title: 'Setting Theme & Vật Liệu Liquid Glass',
+    tag: 'Desktop · Theme',
+    icon: 'palette',
+    tone: 'violet',
+    group: 'desktop',
+    visualType: 'desktop-theme-20',
+    summary: 'Chuyển đổi nhanh Light / Dark Mode cùng 2 vật liệu Default & Liquid Metal Blue và bộ thanh trượt tinh chỉnh.',
+    highlights: [
+      'Chuyển đổi nhanh Light / Dark Mode kết hợp 2 vật liệu Default và Liquid Metal Blue đồng bộ toàn bộ Card, Dropdown và Detail Drawer.',
+      'Bộ thanh trượt tùy chỉnh trực tiếp Ánh sáng nền, Độ mờ, Bão hòa, Viền sáng, Xoay & Độ dày viền kèm nút Reset mặc định.',
+    ],
+  },
+  {
+    id: 'v200-desktop-tabs',
+    title: 'Đổi Mới Trên Các Tab Desktop',
+    tag: 'Desktop · Tabs',
+    icon: 'layers',
+    tone: 'indigo',
+    group: 'desktop',
+    visualType: 'desktop-tabs-20',
+    summary: 'Sửa nhanh tiêu đề/số lượng trực tiếp trên dòng, Detail Drawer cố định và tinh gọn luồng Chat & Inbox.',
+    highlights: [
+      'Tổng quan, Dự án & Tiến độ: Sửa nhanh tiêu đề, số lượng trực tiếp trên dòng (Enter lưu / Esc hủy) và mở Detail Drawer cố định bên phải không trượt lặp.',
+      'Chat & Inbox: Kênh Chat tách Tin nhắn | Bài đăng; Inbox gộp nút Inbox | Thông báo kèm bộ lọc nhanh; giữ quyền ẩn 3 tab Admin-only (Org Chart, So sánh kỳ, Chart Builder).',
+    ],
+  },
+] as const;
+
+export const SOFTWARE_UPDATE_V200_SECTIONS_EN: readonly SoftwareUpdateSection[] = [
+  {
+    id: 'v200-mobile-dock',
+    title: 'Mobile Top Bar & Smart Dock 2.0',
+    tag: 'Mobile UI',
+    icon: 'smartphone',
+    tone: 'sky',
+    group: 'mobile',
+    visualType: 'mobile-dock-20',
+    summary: 'Full-bleed flat Top Bar paired with a 4-slot smart dock, 3×3 quick grid, and dedicated + button.',
+    highlights: [
+      'Full-bleed flat Top Bar with crisp vector Logo on the left and a compact 32px Avatar on the right.',
+      '4-button bottom dock (Recent, Chat, Inbox, Smart Button slot 4 + 3×3 grid) with a standalone Quick Create (+) button.',
+    ],
+  },
+  {
+    id: 'v200-chat-inbox',
+    title: '2-Step Chat & Split-Tab Inbox',
+    tag: 'Chat · Inbox',
+    icon: 'bell',
+    tone: 'violet',
+    group: 'mobile',
+    visualType: 'chat-inbox-20',
+    summary: 'Focused 2-step Mobile Chat flow and streamlined Inbox with sliding tab buttons and inline search.',
+    highlights: [
+      'Mobile Chat separates Channel/DM list from full-screen conversation room.',
+      'Inbox features sliding Inbox | Notifications tabs, unified Filter, inline Search, and (...) actions menu.',
+    ],
+  },
+  {
+    id: 'v200-global-search',
+    title: 'Top Bar Global Search',
+    tag: 'Search',
+    icon: 'navigation',
+    tone: 'indigo',
+    group: 'mobile',
+    visualType: 'global-search-20',
+    summary: 'Tap Search from any tab to slide down Universal Search from the Top Bar and auto-close on selection.',
+    highlights: [
+      'Search opens a top-down Search Dropdown with dimmed backdrop across every tab and closes automatically when picking a result.',
+      'Activity (Updates) stays available in the 3×3 dropup grid and can still be pinned to slot 4.',
+    ],
+  },
+  {
+    id: 'v200-detail-perf',
+    title: 'Full-Bleed Detail & Low-End Perf',
+    tag: 'Performance',
+    icon: 'layers',
+    tone: 'emerald',
+    group: 'mobile',
+    visualType: 'detail-perf-20',
+    summary: 'True 100dvh full-screen Detail panels with solid backgrounds and zero slide/blur overhead on Mobile.',
+    highlights: [
+      'Task / Project / Campaign Details open at 100dvh full-screen, hiding Top Bar & Dock with solid #ffffff (Light) / #0a192f (Dark) and no border/shadow/rim glow.',
+      'Disabled slide animations and GPU blur on Detail & Create drawers to keep low-end mobile devices smooth.',
+    ],
+  },
+  {
+    id: 'v200-filter-tap',
+    title: 'Sliding Filter Bar & Direct Tap',
+    tag: 'Mobile UX',
+    icon: 'sliders',
+    tone: 'amber',
+    group: 'mobile',
+    visualType: 'filter-tap-20',
+    summary: 'Unified horizontal sliding filters on Projects/Campaigns & Workflow; tapping tasks on Mobile opens Detail directly.',
+    highlights: [
+      'Unified sliding filter bar across Projects/Campaigns & Workflow.',
+      'Disabled inline quick-edit on Mobile lists (tapping opens Detail directly), while preserving inline edit & Escape on Desktop.',
+    ],
+  },
+  {
+    id: 'v200-admin-tabs',
+    title: 'Admin-Only Tabs Guarded',
+    tag: 'Access',
+    icon: 'shield',
+    tone: 'blue',
+    group: 'mobile',
+    visualType: 'admin-tabs-20',
+    summary: 'Temporarily hid and guarded 3 Admin-only tabs across Sidebar, Search, and direct URLs.',
+    highlights: [
+      'Hid and locked 3 Admin-only tabs (Org Chart, Period Compare, Chart Builder) across Sidebar and Search.',
+      'Direct URL navigation is guarded outside Admin access.',
+    ],
+  },
+  {
+    id: 'v200-desktop-sidebar',
+    title: 'Desktop Left Sidebar & Grouped Settings',
+    tag: 'Desktop · Sidebar',
+    icon: 'navigation',
+    tone: 'sky',
+    group: 'desktop',
+    visualType: 'desktop-sidebar-20',
+    summary: 'Left Global Rail + Drill-Tree navigation by workspace cluster and a clean 3-group Settings menu.',
+    highlights: [
+      'Global Rail + Drill-Tree Sidebar navigates by cluster (Work, Chat, Assets, Members, Reports) with instant ⌘K / Ctrl+K universal search.',
+      'Grouped Settings menu for System (Sound, Appearance, Language, Intro), Liquid Glass, and Personal (Change Password, Software Update) — each group shows only its own items.',
+    ],
+  },
+  {
+    id: 'v200-desktop-theme',
+    title: 'Theme & Liquid Glass Material Settings',
+    tag: 'Desktop · Theme',
+    icon: 'palette',
+    tone: 'violet',
+    group: 'desktop',
+    visualType: 'desktop-theme-20',
+    summary: 'Switch Light / Dark Mode with Default & Liquid Metal Blue materials and live glass slider controls.',
+    highlights: [
+      'Fast Light / Dark Mode switching paired with Default and Liquid Metal Blue materials across every Card, Dropdown, and Detail Drawer.',
+      'Live sliders for Backdrop Light, Blur, Saturation, Specular Rim, Rim Angle & Thickness with a one-click Reset.',
+    ],
+  },
+  {
+    id: 'v200-desktop-tabs',
+    title: 'Desktop Tab Improvements',
+    tag: 'Desktop · Tabs',
+    icon: 'layers',
+    tone: 'indigo',
+    group: 'desktop',
+    visualType: 'desktop-tabs-20',
+    summary: 'Inline quick-edit with Enter/Esc, persistent right Detail Drawer, and streamlined Chat & Inbox tabs.',
+    highlights: [
+      'Overview, Projects & Workflow: Edit titles and quantities inline (Enter to save / Esc to cancel) with a persistent right Detail Drawer.',
+      'Chat & Inbox: Channels split Messages | Posts; Inbox groups Inbox | Notifications tabs with quick filters while keeping 3 Admin-only tabs guarded.',
+    ],
+  },
+] as const;
+
 export const SOFTWARE_UPDATE_VERSIONS: readonly SoftwareUpdateVersionEntry[] = [
+  {
+    version: 'Ver 2.0',
+    releaseDate: '05/12/2026',
+    titleVi: 'Desktop & Mobile UX/UI 2.0, Tìm Kiếm Toàn Cục & Tối Ưu Hiệu Năng',
+    titleEn: 'Desktop & Mobile UX/UI 2.0, Global Search & Performance',
+    scopeVi: 'Desktop Sidebar & Theme/Liquid Glass, Các Tab Desktop, Mobile Top Bar & Dock, Chat/Inbox, Tìm Kiếm Toàn Cục & Phân Quyền Admin',
+    scopeEn: 'Desktop Sidebar & Theme/Liquid Glass, Desktop Tabs, Mobile Top Bar & Dock, Chat/Inbox, Global Search & Admin Guards',
+    detailsSubtitleVi:
+      'Tổng hợp nâng cấp Ver 2.0 trên cả Desktop (Sidebar Left & Menu Cài đặt phân tầng, Setting Theme/Liquid Glass, sửa nhanh & luồng các Tab) và Mobile (Top Bar phẳng & Smart Dock, Chat 2 bước & Inbox tách tab, Tìm kiếm Toàn cục, Detail tràn viền không giật lag và khóa 3 tab Admin).',
+    detailsSubtitleEn:
+      'Summary of Ver 2.0 upgrades across Desktop (Left Sidebar & grouped Settings menu, Theme/Liquid Glass controls, inline quick-edit & Tab refinements) and Mobile (flat Top Bar & Smart Dock, 2-step Chat & split-tab Inbox, Top Bar Global Search, full-bleed Detail drawers, and Admin-only tab guards).',
+    sectionsVi: SOFTWARE_UPDATE_V200_SECTIONS_VI,
+    sectionsEn: SOFTWARE_UPDATE_V200_SECTIONS_EN,
+  },
   {
     version: 'Ver 1.04',
     releaseDate: '20/11/2026',
@@ -877,6 +1159,216 @@ const renderSectionVisual = (
     );
   }
 
+  if (visualType === 'mobile-dock-20') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="h-7 px-2.5 rounded-[7px] bg-slate-50 dark:bg-[#081326] border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-[1fr_auto] items-center">
+          <span className="text-[10px] font-extrabold tracking-tight text-[#002e6d] dark:text-sky-300">
+            PHUC SINH
+          </span>
+          <span className="w-5 h-5 rounded-full bg-[#002e6d] dark:bg-sky-500 text-white text-[9px] font-bold grid place-items-center">
+            K
+          </span>
+        </div>
+        <div className="grid grid-cols-[1fr_auto] items-center gap-1.5">
+          <div className="p-1 rounded-full bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 grid grid-cols-4 gap-1 text-center">
+            <span className="py-1 rounded-full text-[9px] font-semibold text-slate-600 dark:text-slate-300">Recent</span>
+            <span className="py-1 rounded-full text-[9px] font-semibold text-slate-600 dark:text-slate-300">Chat</span>
+            <span className="py-1 rounded-full text-[9px] font-semibold text-slate-600 dark:text-slate-300">Inbox</span>
+            <span className="py-1 rounded-full text-[9px] font-bold bg-[#002e6d] dark:bg-sky-500 text-white">Smart ^</span>
+          </div>
+          <span className="w-7 h-7 rounded-full bg-[#002e6d] dark:bg-sky-500 text-white text-xs font-bold grid place-items-center">
+            +
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'chat-inbox-20') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 text-[10px] font-bold">
+          <span className="px-2 py-1 rounded-[6px] bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/70 text-slate-700 dark:text-slate-200 text-center truncate">
+            {isEn ? 'Channels / DM' : 'Kênh / DM'}
+          </span>
+          <span className="text-violet-600 dark:text-violet-300">→</span>
+          <span className="px-2 py-1 rounded-[6px] bg-violet-600 text-white text-center truncate">
+            {isEn ? 'Chat Room' : 'Phòng chat'}
+          </span>
+        </div>
+        <div className="p-0.5 rounded-[8px] bg-slate-200/80 dark:bg-slate-800/90 grid grid-cols-2 gap-1 text-[10px] font-bold">
+          <span className="py-1 rounded-[6px] bg-white dark:bg-slate-900 text-[#002e6d] dark:text-[#85df7d] text-center shadow-2xs">
+            Inbox
+          </span>
+          <span className="py-1 rounded-[6px] text-slate-600 dark:text-slate-300 text-center">
+            {isEn ? 'Notifications' : 'Thông báo'}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'global-search-20') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="h-7 px-2.5 rounded-[8px] bg-slate-100/90 dark:bg-slate-800/90 border border-indigo-200/80 dark:border-indigo-700/60 grid grid-cols-[1fr_auto] items-center gap-2">
+          <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+            {isEn ? 'Search tasks, projects...' : 'Tìm việc, dự án...'}
+          </span>
+          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-300">X</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 text-[10px] font-bold text-center">
+          <span className="py-1 rounded-[6px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-700/60 text-indigo-700 dark:text-indigo-300">
+            Tasks
+          </span>
+          <span className="py-1 rounded-[6px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-700/60 text-indigo-700 dark:text-indigo-300">
+            Projects
+          </span>
+          <span className="py-1 rounded-[6px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-700/60 text-indigo-700 dark:text-indigo-300">
+            Members
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'detail-perf-20') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="py-1.5 px-2.5 rounded-[7px] bg-emerald-50/80 dark:bg-[#0a192f] border border-emerald-300/70 dark:border-emerald-700/60 text-center text-[10.5px] font-extrabold text-emerald-700 dark:text-emerald-300">
+          100dvh Fullscreen
+        </div>
+        <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold text-center">
+          <span className="py-1 px-1.5 rounded-[6px] bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 truncate">
+            0ms Slide · No Blur
+          </span>
+          <span className="py-1 px-1.5 rounded-[6px] bg-slate-100/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/70 truncate">
+            #ffffff / #0a192f
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'filter-tap-20') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="px-2 py-1 rounded-[7px] bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/70 grid grid-cols-4 divide-x divide-slate-200 dark:divide-slate-700 text-[9.5px] font-semibold text-center text-slate-700 dark:text-slate-200">
+          <span className="truncate px-1">{isEn ? '+ New' : '+ Tạo'}</span>
+          <span className="truncate px-1">{isEn ? 'Dept' : 'Phòng ban'}</span>
+          <span className="truncate px-1">PIC</span>
+          <span className="truncate px-1">{isEn ? 'Status' : 'Trạng thái'}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold text-center">
+          <span className="py-1 px-1.5 rounded-[6px] bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-400/40 truncate">
+            {isEn ? 'Mobile: Open Detail' : 'Mobile: Mở Detail'}
+          </span>
+          <span className="py-1 px-1.5 rounded-[6px] bg-slate-100/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/70 truncate">
+            {isEn ? 'Desktop: Quick Edit' : 'Desktop: Sửa nhanh'}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'admin-tabs-20') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="grid grid-cols-3 gap-1 text-[9.5px] font-semibold text-center">
+          <span className="py-1 px-1 rounded-[6px] bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 text-slate-600 dark:text-slate-300 truncate">
+            Org Chart
+          </span>
+          <span className="py-1 px-1 rounded-[6px] bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 text-slate-600 dark:text-slate-300 truncate">
+            {isEn ? 'Compare' : 'So sánh kỳ'}
+          </span>
+          <span className="py-1 px-1 rounded-[6px] bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 text-slate-600 dark:text-slate-300 truncate">
+            Chart Builder
+          </span>
+        </div>
+        <div className="py-1 px-2 rounded-[6px] bg-blue-600/12 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-center text-[10px] font-bold">
+          Admin Only · Guarded
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'desktop-sidebar-20') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="grid grid-cols-[auto_1fr] items-center gap-2">
+          <div className="w-6 py-1.5 rounded-[7px] bg-[#002e6d] dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 grid justify-items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-white/90" />
+            <span className="w-2.5 h-1 rounded-full bg-white/45" />
+            <span className="w-2.5 h-1 rounded-full bg-white/45" />
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-[9.5px] font-bold text-center">
+            <span className="py-1 px-1 rounded-[6px] bg-sky-500/12 text-[#002e6d] dark:text-sky-300 border border-sky-300/60 dark:border-sky-500/40 truncate">
+              System &gt;
+            </span>
+            <span className="py-1 px-1 rounded-[6px] bg-slate-100/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/70 truncate">
+              Liquid &gt;
+            </span>
+            <span className="py-1 px-1 rounded-[6px] bg-slate-100/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/70 truncate">
+              Personal &gt;
+            </span>
+          </div>
+        </div>
+        <div className="py-1 px-2 rounded-[6px] bg-sky-500/12 text-[#002e6d] dark:text-sky-300 border border-sky-400/35 text-center text-[10px] font-bold">
+          {'← System · Intro'}
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'desktop-theme-20') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="grid grid-cols-[1fr_auto] items-center gap-1.5">
+          <div className="p-0.5 rounded-[7px] bg-slate-200/80 dark:bg-slate-800/90 grid grid-cols-2 gap-0.5 text-[9.5px] font-bold text-center">
+            <span className="py-1 px-1.5 rounded-[5px] text-slate-600 dark:text-slate-300 truncate">Default</span>
+            <span className="py-1 px-1.5 rounded-[5px] bg-[#002e6d] dark:bg-sky-500 text-white truncate">Metal Blue</span>
+          </div>
+          <span className="px-2 py-1 rounded-[6px] bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-violet-400/35 text-[9.5px] font-bold whitespace-nowrap">
+            Light / Dark
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-[9.5px] font-semibold text-slate-600 dark:text-slate-300">
+          <div className="grid gap-1">
+            <span>Blur</span>
+            <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div className="h-full w-3/4 rounded-full bg-violet-500" />
+            </div>
+          </div>
+          <div className="grid gap-1">
+            <span>Rim</span>
+            <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div className="h-full w-2/3 rounded-full bg-sky-500" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (visualType === 'desktop-tabs-20') {
+    return (
+      <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
+        <div className="grid grid-cols-2 gap-1.5 text-[9.5px] font-bold text-center">
+          <span className="py-1 px-1.5 rounded-[6px] bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-700/60 text-indigo-700 dark:text-indigo-300 truncate">
+            {isEn ? 'Quick Edit · Enter/Esc' : 'Sửa nhanh · Enter/Esc'}
+          </span>
+          <span className="py-1 px-1.5 rounded-[6px] bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 text-slate-700 dark:text-slate-200 truncate">
+            {isEn ? 'Inbox | Notifications' : 'Inbox | Thông báo'}
+          </span>
+        </div>
+        <div className="py-1 px-2 rounded-[6px] bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-400/35 text-center text-[10px] font-bold truncate">
+          {isEn ? 'Chat: Messages | Posts' : 'Chat: Tin nhắn | Bài đăng'}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-[10px] p-3 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 grid gap-2">
       <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
@@ -922,6 +1414,7 @@ export const SoftwareUpdate: React.FC = () => {
   const [statusPhase, setStatusPhase] = useState<UpdateStatusPhase>('checking');
   const [showMechanismInline, setShowMechanismInline] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [downloadPhase, setDownloadPhase] = useState<'idle' | 'downloading' | 'ready'>('idle');
   const [selectedVersion, setSelectedVersion] = useState<string>(SOFTWARE_RELEASE_LABEL);
   const [versionDropdownOpen, setVersionDropdownOpen] = useState(false);
   const versionAnchorRef = useRef<HTMLDivElement>(null);
@@ -1000,10 +1493,30 @@ export const SoftwareUpdate: React.FC = () => {
   }, [runUpdateCheck]);
 
   const handleUpdateAction = async () => {
-    if (isUpdating || statusPhase === 'checking') return;
+    if (isUpdating || statusPhase === 'checking' || downloadPhase === 'downloading') return;
 
-    if (statusPhase === 'up_to_date') {
+    if (!hasAvailableUpdate) {
       await runUpdateCheck();
+      return;
+    }
+
+    if (downloadPhase === 'idle') {
+      setDownloadPhase('downloading');
+      try {
+        await Promise.all([
+          appUpdateService.prepareUpdate(),
+          new Promise<void>((resolve) => setTimeout(resolve, 500)),
+        ]);
+        setDownloadPhase('ready');
+        toast.success(
+          isEn
+            ? 'Update downloaded. Review the release notes below and click Update now.'
+            : 'Đã tải xong bản cập nhật mới. Xem chi tiết bên dưới và bấm Update now để cập nhật.',
+          { id: 'app-update-action' }
+        );
+      } catch {
+        setDownloadPhase('ready');
+      }
       return;
     }
 
@@ -1048,11 +1561,19 @@ export const SoftwareUpdate: React.FC = () => {
         ? 'Verifying latest release'
         : 'Đang đối chiếu phiên bản'
       : hasAvailableUpdate
-        ? updateInfo?.version
-          ? `${isEn ? 'Build' : 'Bản'} ${updateInfo.version}`
-          : isEn
-            ? 'Ready via Update now'
-            : 'Bấm Update now để tải'
+        ? downloadPhase === 'ready'
+          ? isEn
+            ? 'Downloaded · Click Update now'
+            : 'Đã tải xong · Bấm Update now'
+          : downloadPhase === 'downloading'
+            ? isEn
+              ? 'Downloading latest update...'
+              : 'Đang tải bản cập nhật...'
+            : updateInfo?.version
+              ? `${isEn ? 'Build' : 'Bản'} ${updateInfo.version}`
+              : isEn
+                ? 'Click Download latest update'
+                : 'Bấm Tải bản cập nhật mới nhất'
         : isEn
           ? 'Workspace is synced'
           : 'Đang ở bản mới nhất';
@@ -1060,7 +1581,7 @@ export const SoftwareUpdate: React.FC = () => {
   return (
     <div className="w-full max-w-6xl mx-auto space-y-5 pb-16 pt-1">
       {/* Page Header: Title + Version + Update badge on left; Cơ chế + Action button on right */}
-      <header className="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-start sm:items-center gap-4 px-1">
+      <header className="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-start sm:items-center gap-4">
         <div className="grid grid-flow-row sm:grid-flow-col auto-cols-max items-start sm:items-center gap-2.5">
           <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">
@@ -1142,9 +1663,9 @@ export const SoftwareUpdate: React.FC = () => {
           {hasAvailableUpdate && statusPhase !== 'checking' && (
             <span
               role="status"
-              className="inline-grid place-items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/12 text-[#002e6d] border border-sky-300/60 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/35"
+              className="inline-grid place-items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-600 border border-rose-300/80 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40"
             >
-              {isEn ? 'New update available' : 'Có bản cập nhật mới'}
+              {isEn ? 'New' : 'Mới'} · {isEn ? 'Update available' : 'Có bản cập nhật mới'}
             </span>
           )}
         </div>
@@ -1170,30 +1691,42 @@ export const SoftwareUpdate: React.FC = () => {
 
           <button
             type="button"
-            disabled={isUpdating || statusPhase === 'checking'}
+            disabled={isUpdating || statusPhase === 'checking' || downloadPhase === 'downloading'}
             onClick={() => void handleUpdateAction()}
             className={`h-9 px-4 rounded-[8px] text-xs font-bold transition-all cursor-pointer inline-grid grid-flow-col auto-cols-max items-center gap-1.5 disabled:opacity-75 disabled:cursor-wait ${
               hasAvailableUpdate && statusPhase !== 'checking'
-                ? 'btn-add-new text-white shadow-sm'
+                ? downloadPhase === 'ready'
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                  : 'btn-add-new text-white shadow-sm'
                 : 'border border-slate-200/90 dark:border-slate-700/80 bg-white/90 dark:bg-[#0f1e36] text-gray-800 dark:text-slate-100 hover:text-[#002e6d] hover:border-blue-300/80 hover:bg-blue-50/70 dark:hover:bg-slate-800 shadow-2xs'
             }`}
           >
             <RefreshCw
               size={13}
-              className={isUpdating || statusPhase === 'checking' ? 'animate-spin' : ''}
+              className={isUpdating || statusPhase === 'checking' || downloadPhase === 'downloading' ? 'animate-spin' : ''}
             />
             <span>
               {statusPhase === 'checking'
-                ? 'Checking for update...'
-                : isUpdating
+                ? isEn
+                  ? 'Checking for update...'
+                  : 'Đang kiểm tra...'
+                : downloadPhase === 'downloading'
                   ? isEn
-                    ? 'Updating...'
-                    : 'Đang cập nhật...'
-                  : hasAvailableUpdate
-                    ? 'Update now'
-                    : isEn
-                      ? 'Up to date'
-                      : 'Đang ở bản mới nhất'}
+                    ? 'Downloading latest update...'
+                    : 'Đang tải bản cập nhật...'
+                  : isUpdating
+                    ? isEn
+                      ? 'Updating...'
+                      : 'Đang cập nhật...'
+                    : hasAvailableUpdate
+                      ? downloadPhase === 'ready'
+                        ? 'Update now'
+                        : isEn
+                          ? 'Download latest update'
+                          : 'Tải bản cập nhật mới nhất'
+                      : isEn
+                        ? 'Up to date'
+                        : 'Đang ở bản mới nhất'}
             </span>
           </button>
         </div>
@@ -1282,7 +1815,31 @@ export const SoftwareUpdate: React.FC = () => {
         </div>
       </section>
 
-      {/* Release Details Card */}
+      {/* Release Details Card: only reveal pending latest release details after download completes */}
+      {isLatestRelease && hasAvailableUpdate && downloadPhase !== 'ready' ? (
+        <section
+          aria-live="polite"
+          className="card-hub rounded-[14px] p-5 sm:p-6 border border-white/90 dark:border-slate-800/80 grid justify-items-center text-center gap-2.5"
+        >
+          <span className="w-10 h-10 rounded-[10px] grid place-items-center bg-rose-500/12 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300 border border-rose-300/70 dark:border-rose-500/40">
+            <RefreshCw size={18} className={downloadPhase === 'downloading' ? 'animate-spin' : ''} />
+          </span>
+          <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
+            {downloadPhase === 'downloading'
+              ? isEn
+                ? 'Downloading the latest update package...'
+                : 'Đang tải gói cập nhật mới nhất...'
+              : isEn
+                ? 'New version is ready to download'
+                : 'Đã có bản cập nhật mới sẵn sàng tải về'}
+          </h2>
+          <p className="text-xs sm:text-[13px] text-gray-600 dark:text-slate-300 max-w-xl">
+            {isEn
+              ? 'Click "Download latest update" above to fetch the release package and review full Desktop & Mobile changes before clicking "Update now".'
+              : 'Bấm "Tải bản cập nhật mới nhất" ở trên để tải gói cập nhật; sau khi tải xong, chi tiết thay đổi sẽ hiển thị bên dưới để bạn xem trước khi bấm "Update now".'}
+          </p>
+        </section>
+      ) : (
       <section
         aria-labelledby="software-update-details-title"
         className="card-hub rounded-[14px] p-5 sm:p-6 border border-white/90 dark:border-slate-800/80 space-y-5"
@@ -1306,8 +1863,8 @@ export const SoftwareUpdate: React.FC = () => {
           </span>
         </div>
 
-        <div className={`grid grid-cols-1 gap-4 ${sections.some((s) => Boolean(s.visualType)) ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2'}`}>
-          {sections.map((section) => {
+        {(() => {
+          const renderSectionCard = (section: SoftwareUpdateSection) => {
             const tone = SECTION_TONE_CLASSES[section.tone];
             return (
               <article
@@ -1354,9 +1911,58 @@ export const SoftwareUpdate: React.FC = () => {
                 </ul>
               </article>
             );
-          })}
-        </div>
+          };
+
+          if (sections.some((s) => Boolean(s.group))) {
+            const desktopSections = sections.filter((s) => s.group === 'desktop');
+            const mobileSections = sections.filter((s) => s.group === 'mobile');
+            return (
+              <div className="space-y-6">
+                {desktopSections.length > 0 && (
+                  <div className="grid gap-3">
+                    <div className="grid grid-flow-col auto-cols-max items-center gap-2">
+                      <MonitorSmartphone size={15} className="text-[#002e6d] dark:text-sky-400" aria-hidden="true" />
+                      <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-gray-900 dark:text-white">
+                        Desktop
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-sky-500/12 text-[#002e6d] dark:text-sky-300 border border-sky-300/60 dark:border-sky-500/40">
+                        {desktopSections.length} {isEn ? 'items' : 'hạng mục'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                      {desktopSections.map(renderSectionCard)}
+                    </div>
+                  </div>
+                )}
+
+                {mobileSections.length > 0 && (
+                  <div className="grid gap-3">
+                    <div className="grid grid-flow-col auto-cols-max items-center gap-2">
+                      <Smartphone size={15} className="text-[#002e6d] dark:text-sky-400" aria-hidden="true" />
+                      <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-gray-900 dark:text-white">
+                        Mobile
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-sky-500/12 text-[#002e6d] dark:text-sky-300 border border-sky-300/60 dark:border-sky-500/40">
+                        {mobileSections.length} {isEn ? 'items' : 'hạng mục'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                      {mobileSections.map(renderSectionCard)}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          return (
+            <div className={`grid grid-cols-1 gap-4 ${sections.some((s) => Boolean(s.visualType)) ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2'}`}>
+              {sections.map(renderSectionCard)}
+            </div>
+          );
+        })()}
       </section>
+      )}
 
       {/* Inline Mechanism Guide inside Software Update tab (no fullscreen popup) */}
       <div ref={mechanismSectionRef} className="scroll-mt-4">

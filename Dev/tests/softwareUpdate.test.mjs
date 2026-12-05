@@ -89,6 +89,8 @@ test('Software Update tab uses checking default state, Sparkles-free badge, inli
     'utf8'
   );
   const sidebarSrc = fs.readFileSync(path.join(DEV_SRC_ROOT, 'components/layouts/Sidebar.tsx'), 'utf8');
+  const topBarSrc = fs.readFileSync(path.join(DEV_SRC_ROOT, 'components/layouts/TopGlobalBar.tsx'), 'utf8');
+  const shellSrc = `${sidebarSrc}\n${topBarSrc}`;
 
   // 1. Route registered & Software Update UX matches feedback
   assert.equal(appSrc.includes('path="software-update"'), true);
@@ -231,11 +233,11 @@ test('Software Update tab uses checking default state, Sparkles-free badge, inli
   assert.equal(popupStackSrc.includes('APP UPDATE NOTIFICATION POPUP'), false);
   assert.equal(popupStackSrc.includes('Tải lại ngay'), false);
 
-  // 4. Read me / Cơ chế moved out of Sidebar footer, Software Update menu item & Profile red dot added to Sidebar, and sw.js supports SKIP_WAITING
+  // 4. Read me / Cơ chế moved out of Sidebar footer, Software Update menu item & Profile red dot live in TopGlobalBar/Sidebar, and sw.js supports SKIP_WAITING
   assert.equal(sidebarSrc.includes('Read me / Cơ chế'), false);
-  assert.equal(sidebarSrc.includes("navigate('/software-update')"), true);
-  assert.equal(sidebarSrc.includes('New software update available'), true);
-  assert.equal(sidebarSrc.includes('bg-rose-500 ring-2 ring-white dark:ring-slate-900'), true);
+  assert.equal(shellSrc.includes("navigate('/software-update')"), true);
+  assert.equal(shellSrc.includes('New software update available'), true);
+  assert.equal(shellSrc.includes('bg-rose-500 ring-2 ring-white dark:ring-slate-900'), true);
 
   const swSrc = fs.readFileSync(path.resolve(DEV_SRC_ROOT, '../public/sw.js'), 'utf8');
   assert.equal(swSrc.includes('SKIP_WAITING'), true);

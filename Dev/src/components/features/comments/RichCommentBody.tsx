@@ -1,4 +1,8 @@
-import React, { useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+import { supabase } from '../../../services/supabase';
+import React, { useMemo, useRef, useState } from 'react';
+import { useWorkspaceDirectory } from '../../../hooks/useWorkspaceData';
+import { StaffProfilePopover, type StaffProfilePopoverUser } from '../../common/StaffProfilePopover';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -61,9 +65,9 @@ export const CommentImagePreviewModal: React.FC<{
         className="modal-liquid-glass relative max-w-3xl w-full rounded-2xl border border-white/95 dark:border-slate-700/80 overflow-hidden"
       >
         {/* Header with Image Info */}
-        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-200 dark:border-slate-800 bg-gray-50/80 dark:bg-slate-800/60">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 inline-flex items-center justify-center shrink-0">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 border-b border-gray-200 dark:border-slate-800 bg-gray-50/80 dark:bg-slate-800/60">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 inline-grid place-items-center shrink-0">
               <ImageIcon size={16} />
             </span>
             <div className="min-w-0">
@@ -78,13 +82,13 @@ export const CommentImagePreviewModal: React.FC<{
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
             {image.url && !image.url.startsWith('#') && (
               <a
                 href={image.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700 transition-colors"
+                className="inline-grid grid-flow-col auto-cols-max items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700 transition-colors"
               >
                 <ExternalLink size={13} />
                 <span>Mở ảnh gốc</span>
@@ -102,7 +106,7 @@ export const CommentImagePreviewModal: React.FC<{
         </div>
 
         {/* Image Body */}
-        <div className="p-4 flex items-center justify-center bg-slate-100/70 dark:bg-slate-950/60 max-h-[75vh] overflow-auto">
+        <div className="p-4 grid place-items-center bg-slate-100/70 dark:bg-slate-950/60 max-h-[75vh] overflow-auto">
           <img
             src={image.url}
             alt={image.name}
@@ -153,29 +157,29 @@ const DateReminderPill: React.FC<{
   const toneClasses =
     kind === 'today'
       ? isMineBubble
-        ? 'bg-amber-400/25 text-amber-200 border-amber-300/40'
+        ? 'bg-amber-500/15 text-amber-800 border-amber-500/35 dark:bg-amber-400/25 dark:text-amber-200 dark:border-amber-300/40'
         : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
       : kind === 'tomorrow'
       ? isMineBubble
-        ? 'bg-sky-400/25 text-sky-100 border-sky-300/40'
+        ? 'bg-blue-500/15 text-blue-800 border-blue-500/35 dark:bg-sky-400/25 dark:text-sky-100 dark:border-sky-300/40'
         : 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30'
       : isMineBubble
-      ? 'bg-violet-400/25 text-violet-100 border-violet-300/40'
+      ? 'bg-violet-500/15 text-violet-800 border-violet-500/35 dark:bg-violet-400/25 dark:text-violet-100 dark:border-violet-300/40'
       : 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30';
 
   const icon =
     kind === 'today' ? (
-      <Clock size={12} className={isMineBubble ? 'text-amber-300' : 'text-amber-500'} />
+      <Clock size={12} className={isMineBubble ? 'text-amber-600 dark:text-amber-300' : 'text-amber-500'} />
     ) : (
       <Calendar
         size={12}
         className={
           kind === 'tomorrow'
             ? isMineBubble
-              ? 'text-sky-300'
+              ? 'text-blue-600 dark:text-sky-300'
               : 'text-blue-500'
             : isMineBubble
-            ? 'text-violet-300'
+            ? 'text-violet-600 dark:text-violet-300'
             : 'text-violet-500'
         }
       />
@@ -185,7 +189,7 @@ const DateReminderPill: React.FC<{
     <span
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`relative inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-md border text-xs font-bold align-baseline cursor-default select-none transition-transform hover:scale-[1.02] ${toneClasses}`}
+      className={`relative inline-grid grid-flow-col auto-cols-max items-center gap-1 px-2 py-0.5 mx-0.5 rounded-md border text-xs font-bold align-baseline cursor-default select-none transition-transform hover:scale-[1.02] ${toneClasses}`}
     >
       {icon}
       <span>@{label}</span>
@@ -193,7 +197,7 @@ const DateReminderPill: React.FC<{
       {hovered && (
         <span
           role="tooltip"
-          className="smart-inline-hover-card bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-xl border border-white/15 z-[90] pointer-events-none"
+          className="smart-inline-hover-card popup-liquid-glass bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1 rounded-lg text-slate-900 dark:text-slate-100 text-[11px] font-semibold whitespace-nowrap shadow-xl border z-[90] pointer-events-none"
         >
           📅 {dateStr}
         </span>
@@ -208,6 +212,8 @@ const DateReminderPill: React.FC<{
  * - Hovering an image shows a compact mini thumbnail preview
  * - Clicking an image opens the full Image Info Popup Modal
  */
+const chatFileBlobUrlCache = new Map<string, string>();
+
 const AttachmentInlineChip: React.FC<{
   rawLabel: string;
   url: string;
@@ -225,7 +231,29 @@ const AttachmentInlineChip: React.FC<{
     .replace(/^(?:📎|🖼️|🖼|\uFE0F|\uFFFD|[\uD800-\uDFFF])+\s*/u, '')
     .replace(/\uFFFD/g, '')
     .trim();
+  const isChatFile = url.startsWith('chat-file:');
+  const [resolvedUrl, setResolvedUrl] = useState<string>(() =>
+    isChatFile ? chatFileBlobUrlCache.get(url) || '' : url
+  );
   const isImg = isImageAttachment(cleanName, url);
+
+  const ensureChatFileUrl = async (): Promise<string> => {
+    if (!isChatFile) return url;
+    const cached = chatFileBlobUrlCache.get(url);
+    if (cached) {
+      if (resolvedUrl !== cached) setResolvedUrl(cached);
+      return cached;
+    }
+    const { data, error } = await supabase.storage.from('dashboard-chat').download(url.slice(10));
+    if (error || !data) {
+      toast.error('Chưa tải được tệp chat.');
+      return '';
+    }
+    const objUrl = URL.createObjectURL(data);
+    chatFileBlobUrlCache.set(url, objUrl);
+    setResolvedUrl(objUrl);
+    return objUrl;
+  };
 
   const handleMouseEnter = () => {
     if (chipRef.current) {
@@ -235,6 +263,9 @@ const AttachmentInlineChip: React.FC<{
       const placeAbove = rect.top >= 175;
       const top = placeAbove ? rect.top - 8 : rect.bottom + 8;
       setHoverPos({ top, left, placeAbove });
+    }
+    if (isChatFile && isImg && !resolvedUrl) {
+      void ensureChatFileUrl();
     }
     setHovered(true);
   };
@@ -246,6 +277,20 @@ const AttachmentInlineChip: React.FC<{
       onMouseLeave={() => setHovered(false)}
       onClick={e => {
         e.stopPropagation();
+        if (isChatFile) {
+          void ensureChatFileUrl().then((objUrl) => {
+            if (!objUrl) return;
+            if (isImg) {
+              onOpenImage({ name: cleanName, url: objUrl });
+            } else {
+              const link = document.createElement('a');
+              link.href = objUrl;
+              link.download = cleanName;
+              link.click();
+            }
+          });
+          return;
+        }
         if (isImg) {
           onOpenImage({ name: cleanName, url });
         } else if (url && !url.startsWith('#')) {
@@ -255,23 +300,23 @@ const AttachmentInlineChip: React.FC<{
           }
         }
       }}
-      className={`relative inline-flex items-center gap-1.5 px-2.5 py-0.5 my-0.5 mx-0.5 rounded-lg border text-xs cursor-pointer transition-all ${
+      className={`relative inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-0.5 my-0.5 mx-0.5 rounded-lg border text-xs cursor-pointer transition-all ${
         isMineBubble
-          ? 'bg-white/15 hover:bg-white/25 text-white border-white/25'
+          ? 'bg-[#002e6d]/10 hover:bg-[#002e6d]/16 text-[#002e6d] border-[#002e6d]/25 dark:bg-white/15 dark:hover:bg-white/25 dark:text-white dark:border-white/25'
           : 'bg-white dark:bg-slate-800 hover:bg-blue-50/80 dark:hover:bg-slate-700 text-gray-900 dark:text-white border-gray-200 dark:border-slate-600 shadow-2xs'
       }`}
     >
       {isImg ? (
-        <ImageIcon size={13} className={isMineBubble ? 'text-sky-200' : 'text-blue-600 dark:text-blue-400'} />
+        <ImageIcon size={13} className={isMineBubble ? 'text-[#002e6d] dark:text-sky-200' : 'text-blue-600 dark:text-blue-400'} />
       ) : (
-        <FileText size={13} className={isMineBubble ? 'text-sky-200' : 'text-blue-600 dark:text-blue-400'} />
+        <FileText size={13} className={isMineBubble ? 'text-[#002e6d] dark:text-sky-200' : 'text-blue-600 dark:text-blue-400'} />
       )}
       <strong className="font-bold truncate max-w-[210px]">{cleanName}</strong>
 
       {/* Hover Image Preview (portaled outside scroll/popover clip, image-only without dark frame/text) */}
-      {hovered && isImg && url && !url.startsWith('#') && typeof document !== 'undefined' && createPortal(
+      {hovered && isImg && resolvedUrl && !resolvedUrl.startsWith('#') && typeof document !== 'undefined' && createPortal(
         <img
-          src={url}
+          src={resolvedUrl}
           alt={cleanName}
           style={{
             position: 'fixed',
@@ -289,10 +334,10 @@ const AttachmentInlineChip: React.FC<{
       {hovered && !isImg && url && (
         <span
           role="tooltip"
-          className="smart-inline-hover-card bottom-full left-0 mb-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 text-white text-[11px] shadow-xl border border-white/15 z-[95] pointer-events-none max-w-xs break-all"
+          className="smart-inline-hover-card popup-liquid-glass bottom-full left-0 mb-1.5 px-2.5 py-1.5 rounded-lg text-slate-900 dark:text-slate-100 text-[11px] shadow-xl border z-[95] pointer-events-none max-w-xs break-all"
         >
-          <span className="block font-bold text-zinc-200 mb-0.5">{cleanName}</span>
-          <span className="block text-[10px] text-zinc-400">{url}</span>
+          <span className="block font-bold text-slate-900 dark:text-slate-100 mb-0.5">{cleanName}</span>
+          <span className="block text-[10px] text-slate-500 dark:text-slate-400">{url}</span>
         </span>
       )}
     </span>
@@ -332,7 +377,7 @@ const InteractiveCommentLink: React.FC<{
   const isInternalProject =
     safeHref.startsWith('/projects') || safeHref.startsWith('/workflow') || safeHref.startsWith('/tasks');
   const isCampaign = safeHref.includes('campaign=');
-  const cleanLabel = label.replace(/^[📂🎯🔗]\s*/, '').trim();
+  const cleanLabel = label.replace(/^(?:📎|🖼️|🖼|📂|🎯|🔗|\uFE0F|\uFFFD|[\uD800-\uDFFF])+\s*/u, '').trim();
 
   const handleClick = (e: React.MouseEvent) => {
     if (safeHref === '#') {
@@ -358,16 +403,18 @@ const InteractiveCommentLink: React.FC<{
       onMouseLeave={() => setHovered(false)}
       className={
         isInternalProject
-          ? `relative inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-md border text-xs font-bold no-underline transition-transform hover:scale-[1.02] ${
+          ? `relative inline-grid grid-flow-col auto-cols-max items-center gap-1 px-2 py-0.5 mx-0.5 rounded-md border text-xs font-bold no-underline transition-transform hover:scale-[1.02] ${
               isMineBubble
-                ? 'bg-white/15 text-white border-white/30 hover:bg-white/25'
+                ? isCampaign
+                  ? 'bg-amber-500/15 text-amber-900 border-amber-500/35 hover:bg-amber-500/25 dark:bg-white/15 dark:text-white dark:border-white/30 dark:hover:bg-white/25'
+                  : 'bg-violet-500/15 text-violet-900 border-violet-500/35 hover:bg-violet-500/25 dark:bg-white/15 dark:text-white dark:border-white/30 dark:hover:bg-white/25'
                 : isCampaign
                 ? 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/20'
                 : 'bg-violet-500/12 text-violet-800 dark:text-violet-300 border-violet-500/30 hover:bg-violet-500/20'
             }`
-          : `relative inline-flex items-center gap-1 font-semibold underline underline-offset-2 break-all ${
+          : `relative inline-grid grid-flow-col auto-cols-max items-center gap-1 font-semibold underline underline-offset-2 break-all ${
               isMineBubble
-                ? 'text-sky-200 hover:text-white'
+                ? 'text-[#002e6d] hover:text-blue-900 dark:text-sky-200 dark:hover:text-white'
                 : 'text-blue-600 dark:text-blue-400 hover:text-blue-800'
             }`
       }
@@ -386,12 +433,12 @@ const InteractiveCommentLink: React.FC<{
       {hovered && (
         <span
           role="tooltip"
-          className="smart-inline-hover-card bottom-full left-0 mb-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 text-white text-[11px] font-normal shadow-xl border border-white/15 z-[95] pointer-events-none min-w-[180px] max-w-[320px] break-all leading-snug"
+          className="smart-inline-hover-card popup-liquid-glass bottom-full left-0 mb-1.5 px-2.5 py-1.5 rounded-lg text-slate-900 dark:text-slate-100 text-[11px] font-normal shadow-xl border z-[95] pointer-events-none min-w-[180px] max-w-[320px] break-all leading-snug"
         >
-          <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">
+          <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
             {isInternalProject ? 'Liên kết dự án / trang' : 'Đường dẫn liên kết'}
           </span>
-          <span className="text-sky-300 font-mono text-[11px] break-all">
+          <span className="text-[#002e6d] dark:text-sky-300 font-mono text-[11px] break-all">
             {href.startsWith('/') && typeof window !== 'undefined'
               ? `${window.location.origin}${href}`
               : href}
@@ -420,14 +467,31 @@ export const RichCommentBody: React.FC<{
   renderDirectImages?: boolean;
 }> = ({ body, isMineBubble = false, className = '', renderDirectImages = false }) => {
   const [previewImage, setPreviewImage] = useState<ImagePopupState | null>(null);
+  const [staffPopover, setStaffPopover] = useState<{ user: StaffProfilePopoverUser; anchorEl: HTMLElement } | null>(null);
+  const staffAnchorRef = useRef<HTMLElement | null>(null);
+  const { data: directoryData } = useWorkspaceDirectory();
+  const mentionPattern = useMemo(() => {
+    const names = Array.from(
+      new Set(
+        (directoryData?.users || [])
+          .map((u: any) => String(u?.name || '').trim())
+          .filter((n) => n.includes(' ') && n.length >= 2)
+      )
+    ).sort((a, b) => b.length - a.length);
+    if (names.length === 0) return '(?:^|\\s)@[A-Za-zÀ-ỹ0-9_.-]+';
+    const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    return '(?:^|\\s)@(?:(?:' + escaped + ')(?=$|[\\s.,!?;:)])|[A-Za-zÀ-ỹ0-9_.-]+)';
+  }, [directoryData?.users]);
 
   if (!body) return null;
 
   const renderInlineTokens = (text: string, keyPrefix: string): React.ReactNode[] => {
     const nodes: React.ReactNode[] = [];
     // Combined regex matching the earliest special token in `text`
-    const tokenRegex =
-      /(\[color:([a-zA-Z0-9#]+)\]([\s\S]*?)\[\/color\])|(<u>([\s\S]*?)<\/u>)|(\*\*\*([^\n*]+?)\*\*\*)|(\*\*([^\n*]+?)\*\*)|(\*([^\n*]+?)\*)|(@(?:Today|Hôm_nay|Hom_nay)\((\d{1,2}\/\d{1,2}\/\d{4})\))|(@(?:Tomorrow|Ngày_mai|Ngay_mai)\((\d{1,2}\/\d{1,2}\/\d{4})\))|(@(?:NextWeek|Tuần_tới|Tuan_toi)\((\d{1,2}\/\d{1,2}\/\d{4})\))|(!?\[([^\]]+)\]\(([^)]+)\))|(https?:\/\/[^\s<)]+)|((?:^|\s)@[A-Za-zÀ-ỹ0-9_.-]+)/g;
+    const tokenRegex = new RegExp(
+      '(\\[color:([a-zA-Z0-9#]+)\\]([\\s\\S]*?)\\[/color\\])|(<u>([\\s\\S]*?)<\\/u>)|(\\*\\*\\*([^\\n*]+?)\\*\\*\\*)|(\\*\\*([^\\n*]+?)\\*\\*)|(\\*([^\\n*]+?)\\*)|(@(?:Today|Hôm_nay|Hom_nay)\\((\\d{1,2}\\/\\d{1,2}\\/\\d{4})\\))|(@(?:Tomorrow|Ngày_mai|Ngay_mai)\\((\\d{1,2}\\/\\d{1,2}\\/\\d{4})\\))|(@(?:NextWeek|Tuần_tới|Tuan_toi)\\((\\d{1,2}\\/\\d{1,2}\\/\\d{4})\\))|(!?\\[([^\\]]+)\\]\\(([^)]+)\\))|(https?:\\/\\/[^\\s<)]+)|(' + mentionPattern + ')|(~~([^\\n~]+?)~~)|(`([^\\n`]+?)`)',
+      'g'
+    );
 
     let lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -537,7 +601,17 @@ export const RichCommentBody: React.FC<{
           const isImg = displayLabel.startsWith('🖼️') || isImageAttachment(label, url);
           const cleanName = displayLabel.replace(/^[\s🖼️📎\uFE0F]+/u, '') || 'image.png';
 
-          if (renderDirectImages && isImg) {
+          if (url.startsWith('chat-file:')) {
+            nodes.push(
+              <AttachmentInlineChip
+                key={key}
+                rawLabel={displayLabel}
+                url={url}
+                isMineBubble={isMineBubble}
+                onOpenImage={img => setPreviewImage(img)}
+              />
+            );
+          } else if (renderDirectImages && isImg) {
             nodes.push(
               <div key={key} className="my-2 block max-w-full">
                 <img
@@ -558,7 +632,7 @@ export const RichCommentBody: React.FC<{
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 dark:bg-slate-800 dark:text-blue-200 dark:border-slate-700 transition-colors my-1"
+                className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 dark:bg-slate-800 dark:text-blue-200 dark:border-slate-700 transition-colors my-1"
               >
                 <FileText size={13} className="text-blue-500 shrink-0" />
                 <span className="font-semibold truncate max-w-[200px]">{cleanName}</span>
@@ -625,23 +699,71 @@ export const RichCommentBody: React.FC<{
             />
           );
         }
+      } else if (match[23]) {
+        // ~~strikethrough~~
+        nodes.push(
+          <del key={key} className="line-through opacity-80">
+            {renderInlineTokens(match[24], `${key}-s`)}
+          </del>
+        );
+      } else if (match[25]) {
+        // `inline code`
+        nodes.push(
+          <code
+            key={key}
+            className={`px-1.5 py-0.5 rounded-[5px] font-mono text-[0.9em] ${
+              isMineBubble
+                ? 'bg-[#002e6d]/10 text-[#002e6d] dark:bg-white/15 dark:text-white'
+                : 'bg-slate-200/75 dark:bg-slate-800 text-rose-600 dark:text-sky-300 border border-slate-300/60 dark:border-slate-700/70'
+            }`}
+          >
+            {match[26]}
+          </code>
+        );
       } else if (match[22]) {
-        // @PersonMention — Bold high-contrast PIC tag
+        // @PersonMention — Bold high-contrast PIC tag (clickable -> StaffProfilePopover)
         const fullMatch = match[22];
         const leadingSpace = fullMatch.startsWith(' ') ? ' ' : '';
         const handle = fullMatch.trim();
+        const mentionName = handle.slice(1).trim().toLowerCase();
+        const matchedUser = (directoryData?.users || []).find(
+          (u: any) => String(u?.name || '').trim().toLowerCase() === mentionName
+        ) as StaffProfilePopoverUser | undefined;
+
         nodes.push(
           <React.Fragment key={key}>
             {leadingSpace}
-            <strong
-              className={`font-extrabold px-1 py-0.2 rounded ${
-                isMineBubble
-                  ? 'text-white bg-white/15'
-                  : 'text-gray-950 dark:text-white bg-blue-500/10 dark:bg-blue-400/15'
-              }`}
-            >
-              {handle}
-            </strong>
+            {matchedUser ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  staffAnchorRef.current = e.currentTarget;
+                  setStaffPopover((cur) =>
+                    cur && String(cur.user.id) === String(matchedUser.id)
+                      ? null
+                      : { user: matchedUser, anchorEl: e.currentTarget }
+                  );
+                }}
+                className={`inline font-extrabold px-1 py-0.2 rounded cursor-pointer transition-colors ${
+                  isMineBubble
+                    ? 'text-[#002e6d] bg-[#002e6d]/12 hover:bg-[#002e6d]/20 dark:text-white dark:bg-white/20 dark:hover:bg-white/30'
+                    : 'text-gray-950 dark:text-white bg-blue-500/12 hover:bg-blue-500/20 dark:bg-blue-400/15 dark:hover:bg-blue-400/25'
+                }`}
+              >
+                {handle}
+              </button>
+            ) : (
+              <strong
+                className={`font-extrabold px-1 py-0.2 rounded ${
+                  isMineBubble
+                    ? 'text-[#002e6d] bg-[#002e6d]/12 dark:text-white dark:bg-white/20'
+                    : 'text-gray-950 dark:text-white bg-blue-500/10 dark:bg-blue-400/15'
+                }`}
+              >
+                {handle}
+              </strong>
+            )}
           </React.Fragment>
         );
       }
@@ -656,23 +778,125 @@ export const RichCommentBody: React.FC<{
     return nodes;
   };
 
-  const lines = body.split('\n');
+  const renderFormattedBlocks = (): React.ReactNode[] => {
+    const rawLines = body.split('\n');
+    const out: React.ReactNode[] = [];
+    let i = 0;
+
+    while (i < rawLines.length) {
+      const line = rawLines[i];
+      if (line.trim().startsWith('```')) {
+        const codeLines: string[] = [];
+        i += 1;
+        while (i < rawLines.length && !rawLines[i].trim().startsWith('```')) {
+          codeLines.push(rawLines[i]);
+          i += 1;
+        }
+        if (i < rawLines.length) i += 1;
+        out.push(
+          <pre
+            key={`cb-${i}`}
+            className={`my-1 p-2.5 rounded-[8px] font-mono text-[12px] overflow-x-auto custom-scrollbar ${
+              isMineBubble
+                ? 'bg-slate-950/35 text-white border border-white/15'
+                : 'bg-slate-900/95 text-slate-100 dark:bg-slate-950 border border-slate-700/70'
+            }`}
+          >
+            <code>{codeLines.join('\n')}</code>
+          </pre>
+        );
+        continue;
+      }
+
+      if (/^>\s?/.test(line)) {
+        const quoteLines: string[] = [];
+        const startIdx = i;
+        while (i < rawLines.length && /^>\s?/.test(rawLines[i])) {
+          quoteLines.push(rawLines[i].replace(/^>\s?/, ''));
+          i += 1;
+        }
+        out.push(
+          <blockquote
+            key={`bq-${startIdx}`}
+            className={`my-1 pl-2.5 py-0.5 border-l-2 ${
+              isMineBubble
+                ? 'border-white/55 text-white/90'
+                : 'border-primary/60 dark:border-sky-400/60 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            {quoteLines.map((ql, qi) => (
+              <div key={qi}>{renderInlineTokens(ql, `Q${startIdx}-${qi}`)}</div>
+            ))}
+          </blockquote>
+        );
+        continue;
+      }
+
+      if (/^[-*]\s+/.test(line)) {
+        const listLines: string[] = [];
+        const startIdx = i;
+        while (i < rawLines.length && /^[-*]\s+/.test(rawLines[i])) {
+          listLines.push(rawLines[i].replace(/^[-*]\s+/, ''));
+          i += 1;
+        }
+        out.push(
+          <ul key={`ul-${startIdx}`} className="my-1 pl-4 list-disc space-y-0.5">
+            {listLines.map((item, li) => (
+              <li key={li}>{renderInlineTokens(item, `U${startIdx}-${li}`)}</li>
+            ))}
+          </ul>
+        );
+        continue;
+      }
+
+      if (/^\d+\.\s+/.test(line)) {
+        const listLines: string[] = [];
+        const startIdx = i;
+        while (i < rawLines.length && /^\d+\.\s+/.test(rawLines[i])) {
+          listLines.push(rawLines[i].replace(/^\d+\.\s+/, ''));
+          i += 1;
+        }
+        out.push(
+          <ol key={`ol-${startIdx}`} className="my-1 pl-4 list-decimal space-y-0.5">
+            {listLines.map((item, li) => (
+              <li key={li}>{renderInlineTokens(item, `O${startIdx}-${li}`)}</li>
+            ))}
+          </ol>
+        );
+        continue;
+      }
+
+      out.push(
+        <React.Fragment key={`L${i}`}>
+          {renderInlineTokens(line, `L${i}`)}
+          {i < rawLines.length - 1 && '\n'}
+        </React.Fragment>
+      );
+      i += 1;
+    }
+
+    return out;
+  };
 
   return (
     <>
       <div className={`whitespace-pre-wrap break-words leading-relaxed ${className}`}>
-        {lines.map((line, lineIdx) => (
-          <React.Fragment key={lineIdx}>
-            {renderInlineTokens(line, `L${lineIdx}`)}
-            {lineIdx < lines.length - 1 && '\n'}
-          </React.Fragment>
-        ))}
+        {renderFormattedBlocks()}
       </div>
 
       <CommentImagePreviewModal
         image={previewImage}
         onClose={() => setPreviewImage(null)}
       />
+
+      {staffPopover && (
+        <StaffProfilePopover
+          anchorRef={staffAnchorRef}
+          user={staffPopover.user}
+          align={isMineBubble ? 'right' : 'left'}
+          onClose={() => setStaffPopover(null)}
+        />
+      )}
     </>
   );
 };

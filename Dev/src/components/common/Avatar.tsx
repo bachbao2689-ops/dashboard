@@ -9,7 +9,7 @@ interface AvatarProps {
 
 export const Avatar: React.FC<AvatarProps> = ({ src, name, className }) => {
   return (
-    <div className={cn("h-8 w-8 rounded-full bg-gray-200 overflow-hidden flex items-center justify-center text-gray-500 font-bold", className)}>
+    <div className={cn("h-8 w-8 rounded-full bg-gray-200 overflow-hidden grid place-items-center text-gray-500 font-bold", className)}>
       {src ? (
         <img src={src} alt={name} className="w-full h-full object-cover" />
       ) : (

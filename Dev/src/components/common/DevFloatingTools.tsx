@@ -143,7 +143,7 @@ export const DevFloatingTools: React.FC<DevFloatingToolsProps> = ({
       x: typeof window !== 'undefined' ? Math.max(16, window.innerWidth - 76) : 20,
       y:
         typeof window !== 'undefined'
-          ? Math.max(16, window.innerHeight - (window.innerWidth < 1280 ? 144 : 80))
+          ? Math.max(16, window.innerHeight - (window.innerWidth < 1280 ? 144 : 172))
           : 20,
     };
   });
@@ -327,13 +327,10 @@ export const DevFloatingTools: React.FC<DevFloatingToolsProps> = ({
       {/* Floating Draggable Gear Button */}
       <div
         style={{
-          position: 'fixed',
-          left: `${pos.x}px`,
-          top: `${pos.y}px`,
-          zIndex: 9500,
-          touchAction: 'none',
-        }}
-        className="select-none"
+          '--dev-x': `${pos.x}px`,
+          '--dev-y': `${pos.y}px`,
+        } as React.CSSProperties}
+        className="fixed left-[var(--dev-x)] top-[var(--dev-y)] z-[9500] touch-none select-none"
       >
         <button
           type="button"
@@ -373,14 +370,11 @@ export const DevFloatingTools: React.FC<DevFloatingToolsProps> = ({
       {isOpen && (
         <div
           style={{
-            position: 'fixed',
-            left: `${popoverLeft}px`,
-            top: `${popoverTop}px`,
-            width: `${panelWidth}px`,
-            maxWidth: 'calc(100vw - 20px)',
-            zIndex: 9550,
-          }}
-          className="dashboard-frosted-glass rounded-2xl p-4 animate-in fade-in zoom-in-95 duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] text-slate-800 dark:text-slate-100 max-h-[85vh] overflow-y-auto"
+            '--dev-pop-x': `${popoverLeft}px`,
+            '--dev-pop-y': `${popoverTop}px`,
+            '--dev-pop-w': `${panelWidth}px`,
+          } as React.CSSProperties}
+          className="fixed left-[var(--dev-pop-x)] top-[var(--dev-pop-y)] w-[var(--dev-pop-w)] max-w-[calc(100vw-20px)] z-[9550] dashboard-frosted-glass rounded-2xl p-4 animate-in fade-in zoom-in-95 duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] text-slate-800 dark:text-slate-100 max-h-[85vh] overflow-y-auto"
         >
           {/* Header */}
           <div className="grid grid-cols-[1fr_auto] items-center pb-3 border-b border-slate-200 dark:border-slate-800/80">

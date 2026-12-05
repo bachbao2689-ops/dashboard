@@ -8,18 +8,21 @@ import { workflowDateError } from '../../../lib/workflowCalendar';
 import { TaskComments } from '../comments/TaskComments';
 import { Avatar } from '../../common/Avatar';
 
-import { AlignLeft, Calendar, Edit3, ImagePlus, User, X, Clock, Save, ListTodo, Trash2, Plus, Check, ArrowLeft, ChevronDown, ChevronRight } from '../../common/icons';
+import { AlignLeft, Calendar, Edit3, ImagePlus, User, X, Clock, Save, ListTodo, Trash2, Plus, ArrowLeft, ChevronDown, ChevronRight } from '../../common/icons';
 import toast from 'react-hot-toast';
 import {useMobileReadOnly} from '../../../hooks/useMobileReadOnly';
 import { supabase } from '../../../services/supabase';
 import { canCompleteTrackedTask, completeTrackedTask, updateTrackedTask } from '../../../services/workspaceTasks';
+import { useEntityAttachments } from '../../../hooks/useEntityAttachments';
+import { EntityAttachmentsSection } from '../../common/EntityAttachmentsSection';
+import { InlineDirectText, InlineDatePopover, InlinePeoplePopover } from '../../common/QuickEditPopovers';
 import { taskKey } from '../../../lib/taskTracking';
 import { TaskDescriptionViewer } from '../tasks/TaskDescriptionViewer';
 import { TaskDescriptionEditor } from '../tasks/TaskDescriptionEditor';
 import { useTranslation } from '../../../i18n/translations';
 import { canonicalWorkflowStatus, workflowStage, type WorkflowTaskStatus } from '../tasks/WorkflowStatusPicker';
 import { logTaskActivity } from '../../../services/taskActivityLogger';
-import { isGlobalManager, isDepartmentLeader, canCloseOrCancelTask, isRestrictedClosingStatus, type RoleProfile } from '../../../lib/roleScope';
+import { isGlobalManager, canCloseOrCancelTask, isRestrictedClosingStatus, type RoleProfile } from '../../../lib/roleScope';
 import { workAssignmentPeople } from '../../../lib/workAccessScope';
 import { displayDate as formatHubDate, displayDateTime, inputDate } from '../../../lib/workflowHub';
 import { saveTaskDeliverables, computeDeliverableQuantity, fetchTaskDeliverableMeta } from '../../../lib/taskDeliverables';
@@ -379,11 +382,15 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
     toast.success('Đã lưu subtask');
   };
 
-  const isLeaderOrHigher = Boolean(profile && (isGlobalManager(profile as RoleProfile) || isDepartmentLeader(profile as RoleProfile)));
+  const isCreator = Boolean(profile?.id && (subtask as any)?.created_by != null && String((subtask as any).created_by) === String(profile.id));
   const isAssignee = Boolean(profile?.id && subtask?.assignee_id && String(profile.id) === String(subtask.assignee_id));
-  const canManage = canEdit || isLeaderOrHigher || isAssignee;
+  const canManage = canEdit || Boolean(profile && isGlobalManager(profile as RoleProfile)) || isCreator;
   const canAddSubtaskItem = canManage;
-  const canOperateClosing = canCloseOrCancelTask(profile as RoleProfile, { isPhasePic: canCompleteTask });
+  const canOperateClosing = canCompleteTask || canCloseOrCancelTask(profile as RoleProfile, {
+    isPhasePic: canCompleteTask,
+    isCreator,
+    isSubPicOnly: !canManage && isAssignee,
+  });
 
   const handleAddChecklistItem = async () => {
     if (!newItemTitle.trim() || !subtask || !profile?.id) return;
@@ -910,7 +917,31 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
     finally { setSaving(false); }
   };
 
-  const handlePriorityChange = async (newPriority: string) => {
+  const subtaskAttachments = useEntityAttachments(entityType, subtask?.id ? String(subtask.id) : undefined, (subtask as any)?.attachment_url);
+  const handleQuickUpdateSubtaskDetail = async (patch: Record<string, unknown>, successMsg: string) => {
+    if (!subtask || !canManage || readOnly) return;
+    setSaving(true);
+    try {
+      const mutation = await updateTrackedTask(
+        taskKey(entityType, subtask.id),
+        patch as any,
+        currentUpdatedAt || subtask.updated_at,
+        { isPhasePic: canCompleteTask }
+      );
+      if (mutation?.updated_at) setCurrentUpdatedAt(mutation.updated_at);
+      onUpdated({ ...subtask, ...patch });
+      toast.success(successMsg);
+    } catch (err: any) {
+      toast.error(err?.message || (lang === 'en' ? 'Failed to update subtask' : 'Không thể cập nhật subtask'));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const [detailQuickEdit, setDetailQuickEdit] = useState<null | 'assignee' | 'due_date'>(null);
+  const detailAssigneeRef = useRef<HTMLButtonElement>(null);
+  const detailDueRef = useRef<HTMLButtonElement>(null);
+
+    const handlePriorityChange = async (newPriority: string) => {
     if (readOnly || !canManage || !subtask || saving) return;
     setSaving(true);
     const nowIso = new Date().toISOString();
@@ -1025,6 +1056,8 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
       />}
       <aside 
         ref={panelRef}
+        data-task-detail={embedded ? undefined : 'true'}
+        data-lg-tint={embedded ? undefined : (['done', 'completed', 'complete'].includes(String(subtask?.status || '').toLowerCase()) ? 'done' : 'task')}
         style={{ '--panel-width': `${width}px` } as React.CSSProperties} 
         className={embedded ? 'grid grid-rows-[auto_minmax(0,1fr)] h-full min-h-0 w-full bg-white dark:bg-[#0a192f]' : `dashboard-detail-drawer opacity-100 bg-white dark:bg-[#0a192f] shrink-0 w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--panel-width)] xl:max-w-[min(var(--panel-width),50vw)] shadow-drawer-subtask border border-blue-500/20 z-[90] drawer-slide-in ${!resizing ? 'transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]' : ''}`}
       >
@@ -1084,15 +1117,22 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
       <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-6 md:px-8 space-y-7">
         <section>
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight line-clamp-2">{subtask.title}</h2>
+            <InlineDirectText
+              value={subtask.title || ''}
+              canEdit={canManage && !readOnly}
+              className="text-2xl font-bold text-gray-900 dark:text-white leading-tight break-words"
+              inputClassName="text-2xl font-bold"
+              onSave={(nextTitle) => handleQuickUpdateSubtaskDetail({ title: nextTitle }, lang === 'en' ? 'Subtask title updated' : 'Đã cập nhật tên công việc')}
+            />
           </div>
           <div className="mt-4">
             <EntityActionBadges
               priority={priority}
               status={subtask.status || 'planning'}
-              allowClosingOverride={canCompleteTask}
+              allowClosingOverride={canOperateClosing}
+              qaOnly={!canManage && isAssignee}
               onPriorityChange={canManage && !readOnly ? handlePriorityChange : undefined}
-              onStatusChange={canManage && !readOnly && (canOperateClosing || !isRestrictedClosingStatus(subtask.status)) ? handleStatusChange : undefined}
+              onStatusChange={(canManage || isAssignee) && !readOnly && (canOperateClosing || !isRestrictedClosingStatus(subtask.status)) ? handleStatusChange : undefined}
               canManage={canManage && !readOnly}
               onEdit={canManage && !readOnly ? () => setEditingTask(v => !v) : undefined}
               entityType={entityType}
@@ -1254,7 +1294,88 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
                     <User className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                     <span>{allAssignees.length > 1 ? (lang === 'en' ? 'Assignees' : 'Người thực hiện') : t('common.assignee')}</span>
                   </p>
-                  {primaryAssignee ? (
+                  {canManage && !readOnly ? (
+                    <>
+                      <button
+                        ref={detailAssigneeRef}
+                        type="button"
+                        onClick={() => setDetailQuickEdit(detailQuickEdit === 'assignee' ? null : 'assignee')}
+                        title={lang === 'en' ? 'Click to change assignee' : 'Bấm để đổi người thực hiện'}
+                        className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 rounded-[8px] p-1 -m-1 hover:bg-blue-100/55 dark:hover:bg-sky-400/15 transition-colors cursor-pointer text-left"
+                      >
+                        {primaryAssignee ? (
+                          <>
+                            <div
+                              title={`${primaryAssignee.name || t('common.unassigned')} (${lang === 'en' ? 'Primary' : 'Chính'})`}
+                              className="w-7 h-7 max-w-[28px] max-h-[28px] rounded-full border-2 border-blue-500 shadow-2xs overflow-hidden shrink-0 relative group"
+                            >
+                              <Avatar
+                                name={primaryAssignee.name || t('common.unassigned')}
+                                src={primaryAssignee.avatar_url || undefined}
+                                className="w-full h-full text-[10px] rounded-full shrink-0"
+                              />
+                            </div>
+                            {coAssignees.length > 0 && (
+                              <div className="inline-grid grid-flow-col auto-cols-max items-center -space-x-1.5 pl-0.5">
+                                {coAssignees.slice(0, 4).map((sub: any, sIdx: number) => (
+                                  <div
+                                    key={sub.id || sIdx}
+                                    title={`${sub.name || `User #${sub.id}`} (${lang === 'en' ? 'Co-PIC' : 'Làm chung'})`}
+                                    className="w-6 h-6 max-w-[24px] max-h-[24px] rounded-full border-2 border-white dark:border-slate-800 shadow-2xs overflow-hidden shrink-0"
+                                  >
+                                    <Avatar
+                                      name={sub.name || `User #${sub.id}`}
+                                      src={sub.avatar_url || undefined}
+                                      className="w-full h-full text-[8px] rounded-full shrink-0"
+                                    />
+                                  </div>
+                                ))}
+                                {coAssignees.length > 4 && (
+                                  <span className="w-6 h-6 max-w-[24px] max-h-[24px] rounded-full border-2 border-white dark:border-slate-800 bg-slate-200 dark:bg-slate-700 text-[8.5px] font-bold text-slate-700 dark:text-slate-200 grid place-items-center shadow-2xs shrink-0">
+                                    +{coAssignees.length - 4}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <div className="grid grid-flow-col auto-cols-max items-center gap-2 px-3 py-1.5 rounded-[6px] bg-slate-100/60 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400 dark:text-slate-500 italic">
+                            <span>{t('common.unassigned')}</span>
+                          </div>
+                        )}
+                      </button>
+                      {detailQuickEdit === 'assignee' && (
+                        <InlinePeoplePopover
+                          anchorRef={detailAssigneeRef}
+                          title={t('common.assignee')}
+                          multiple
+                          showPrimarySubRoles
+                          people={assigneeOptions.map((person: any) => ({
+                            id: person.value,
+                            name: person.label,
+                            avatar_url: person.avatarUrl,
+                            departmentName: person.subtitle,
+                          }))}
+                          selectedIds={primaryAssignee?.id ? [String(primaryAssignee.id)] : []}
+                          subSelectedIds={coAssignees.map((c: any) => String(c.id))}
+                          onSave={() => {}}
+                          onSaveRoles={async (picIds, subIds) => {
+                            const nextPrimary = picIds[0] ? Number(picIds[0]) : null;
+                            const allIds = Array.from(new Set([...picIds, ...subIds].map(String)));
+                            const customFields = {
+                              ...((subtask as any)?.custom_fields || {}),
+                              assignee_ids: allIds.map((id) => Number(id)).filter(Boolean),
+                            };
+                            await handleQuickUpdateSubtaskDetail(
+                              { assignee_id: nextPrimary, custom_fields: customFields },
+                              lang === 'en' ? 'Assignee updated' : 'Đã cập nhật người thực hiện'
+                            );
+                          }}
+                          onClose={() => setDetailQuickEdit(null)}
+                        />
+                      )}
+                    </>
+                  ) : primaryAssignee ? (
                     <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
                       {/* Avatar người thực hiện chính */}
                       <div
@@ -1308,7 +1429,35 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
                 <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                 <span>{t('common.dueDate')}</span>
               </p>
-              <b className="text-sm font-bold text-red-600 dark:text-red-400">{subtask.due_date ? displayDate(subtask.due_date) : t('common.noDueDate')}</b>
+              {canManage && !readOnly ? (
+                <>
+                  <button
+                    ref={detailDueRef}
+                    type="button"
+                    onClick={() => setDetailQuickEdit(detailQuickEdit === 'due_date' ? null : 'due_date')}
+                    title={lang === 'en' ? 'Click to edit due date' : 'Bấm để sửa hạn chót'}
+                    className="rounded-[6px] px-1.5 py-0.5 -mx-1.5 hover:bg-blue-100/55 dark:hover:bg-sky-400/15 transition-colors cursor-pointer text-left"
+                  >
+                    <b className="text-sm font-bold text-red-600 dark:text-red-400">{subtask.due_date ? displayDate(subtask.due_date) : t('common.noDueDate')}</b>
+                  </button>
+                  {detailQuickEdit === 'due_date' && (
+                    <InlineDatePopover
+                      anchorRef={detailDueRef}
+                      mode="single"
+                      endDate={subtask.due_date || ''}
+                      onSave={(_s, nextDue) =>
+                        handleQuickUpdateSubtaskDetail(
+                          { due_date: nextDue || null },
+                          lang === 'en' ? 'Due date updated' : 'Đã cập nhật hạn chót'
+                        )
+                      }
+                      onClose={() => setDetailQuickEdit(null)}
+                    />
+                  )}
+                </>
+              ) : (
+                <b className="text-sm font-bold text-red-600 dark:text-red-400">{subtask.due_date ? displayDate(subtask.due_date) : t('common.noDueDate')}</b>
+              )}
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
@@ -1400,59 +1549,25 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
                 <div
                   key={item.id}
                     id={`checklist-item-${item.id}`}
-                  className={`p-3 rounded-[8px] border text-sm group relative transition-all min-w-0 overflow-hidden ${
-                    focusChecklistItemId === item.id
-                      ? 'ring-2 ring-violet-500 bg-violet-50/70 dark:bg-violet-950/40 border-violet-400 dark:border-violet-600 shadow-sm'
-                      : item.completed
-                      ? 'border-emerald-400/70 dark:border-emerald-500/50 bg-emerald-50/50 dark:bg-emerald-950/20 hover:bg-emerald-100/60'
-                      : 'border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0a192f]/50 hover:bg-gray-100/60 dark:hover:bg-slate-800/70'
-                  }`}
+                  onClick={() => {
+                    if (editingItemId !== item.id && canAddSubtaskItem && !readOnly) {
+                      handleStartEditChecklistItem(item);
+                    }
+                  }}
+                  className={
+                    editingItemId === item.id
+                      ? 'p-3 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0a192f]/50 transition-all space-y-2 text-sm min-w-0 overflow-hidden'
+                      : `p-2.5 rounded-[8px] border transition-all grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center justify-between gap-2 group group/task relative ${
+                          canAddSubtaskItem && !readOnly ? 'cursor-pointer' : ''
+                        } ${
+                          focusChecklistItemId === item.id
+                            ? 'ring-2 ring-violet-500 bg-violet-50/70 dark:bg-violet-950/40 border-violet-400 dark:border-violet-600 shadow-sm'
+                            : item.completed
+                            ? 'border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/20'
+                            : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-blue-400/60 dark:hover:border-blue-500/60'
+                        }`
+                  }
                 >
-                  {/* Hover action buttons in top-right */}
-                  {editingItemId !== item.id && (
-                    <div
-                      className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity grid grid-flow-col auto-cols-max items-center gap-1 z-10"
-                      onClick={e => e.stopPropagation()}
-                    >
-                      {!readOnly && canManage && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleToggleChecklistItem(item.id);
-                          }}
-                          title={item.completed ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark done' : 'Hoàn thành nhanh')}
-                          aria-label={item.completed ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark done' : 'Hoàn thành nhanh')}
-                          className="p-1 rounded-lg text-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
-                        >
-                          <Check size={13} strokeWidth={2.5} />
-                        </button>
-                      )}
-                      {canAddSubtaskItem && !readOnly && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditChecklistItem(item)}
-                            title={lang === 'en' ? 'Edit item' : 'Chỉnh sửa'}
-                            aria-label={lang === 'en' ? 'Edit item' : 'Chỉnh sửa'}
-                            className="p-1 rounded-lg text-gray-400 hover:text-primary hover:bg-gray-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                          >
-                            <Edit3 size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteChecklistItem(item.id)}
-                            title={lang === 'en' ? 'Delete item' : 'Xóa'}
-                            aria-label={lang === 'en' ? 'Delete item' : 'Xóa'}
-                            className="p-1 rounded-lg text-gray-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-gray-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-
                   {/* Inline edit form if active */}
                   {editingItemId === item.id ? (
                     <div className="space-y-3 pt-1">
@@ -1552,55 +1667,78 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-[auto_1fr] items-start gap-2.5 min-w-0 pr-14 select-text">
-                      <button
-                        type="button"
-                        disabled={readOnly || !canManage}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleToggleChecklistItem(item.id);
-                        }}
-                        className={`w-5 h-5 rounded-full grid place-items-center transition-colors cursor-pointer mt-0.5 shrink-0 ${
-                          item.completed
-                            ? 'bg-emerald-500 border border-emerald-500 text-white hover:bg-emerald-600'
-                            : 'border-2 border-gray-300 dark:border-slate-600 hover:border-emerald-500 text-transparent hover:text-emerald-500 bg-transparent'
-                        } disabled:cursor-not-allowed disabled:opacity-50`}
-                        title={item.completed ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark complete' : 'Hoàn thành')}
-                        aria-label={item.completed ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark complete' : 'Hoàn thành')}
-                      >
-                        <Check size={11} strokeWidth={3} className={item.completed ? 'block' : 'opacity-0 hover:opacity-100'} />
-                      </button>
-                      <div className="min-w-0">
-                        {/* Row 1: Title */}
-                        <span className={`text-sm font-semibold inline-block break-words line-clamp-2 ${item.completed ? 'line-through text-gray-400 dark:text-slate-500' : 'text-gray-900 dark:text-white'}`}>
-                          {item.title}
-                        </span>
-
-                        {/* Row 2: Badges */}
-                        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 overflow-x-auto scrollbar-none text-xs mt-1">
-                          <span className={`px-2 py-0.5 rounded-[6px] text-[11px] font-semibold lowercase ${priorityClass(item.priority || 'medium')}`}>
-                            {t(`common.${item.priority || 'medium'}`).toLowerCase()}
-                          </span>
+                    <>
+                      {/* Left: Checkbox + SL + Title (+ subtle single-line description) */}
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-w-0 overflow-hidden">
+                        <div onClick={(e) => e.stopPropagation()} className="inline-grid grid-flow-col auto-cols-max items-center gap-2 shrink-0">
+                          <input
+                            type="checkbox"
+                            disabled={readOnly || !canManage}
+                            checked={Boolean(item.completed)}
+                            onChange={() => void handleToggleChecklistItem(item.id)}
+                            className="rounded text-blue-600 focus:ring-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+                            title={item.completed ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark complete' : 'Hoàn thành')}
+                            aria-label={item.completed ? (lang === 'en' ? 'Reopen' : 'Mở lại') : (lang === 'en' ? 'Mark complete' : 'Hoàn thành')}
+                          />
                           {Boolean(item.quantity) && (
-                            <span className="px-2 py-0.5 rounded-[6px] text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                            <span className="text-[11px] font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400 shrink-0">
                               SL: {item.quantity}
-                            </span>
-                          )}
-                          {item.due_date && (
-                            <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-[6px] border border-red-200/80 dark:border-red-800/60 bg-red-50/80 text-red-600 dark:bg-red-950/30 dark:text-red-400">
-                              <Calendar size={11} /> {displayDate(item.due_date)}
                             </span>
                           )}
                         </div>
 
-                        {/* Description if present */}
-                        {item.description && (
-                          <p className="text-[11px] text-gray-600 dark:text-gray-300 bg-white/70 dark:bg-[#071325]/50 p-2 rounded-[6px] border border-gray-100 dark:border-slate-700/60 leading-relaxed whitespace-pre-wrap break-words min-w-0 mt-1.5">
-                            {item.description}
-                          </p>
+                        <div className="min-w-0 grid gap-0.5">
+                          <span className={`text-xs truncate min-w-0 max-w-full ${item.completed ? 'line-through text-gray-400 dark:text-gray-500' : 'font-medium text-gray-900 dark:text-white'}`} title={item.title}>
+                            {item.title}
+                          </span>
+                          {item.description && (
+                            <span className="text-[11px] text-gray-400 dark:text-slate-400 truncate min-w-0 max-w-full" title={item.description}>
+                              {item.description}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Right: Priority + Due date + Hover Actions */}
+                      <div onClick={(e) => e.stopPropagation()} className="grid grid-flow-col auto-cols-max items-center shrink-0 self-end sm:self-auto ml-6 sm:ml-0 gap-1.5">
+                        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
+                          <span className={`px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold capitalize select-none shrink-0 ${priorityClass(item.priority || 'medium')}`}>
+                            {t(`common.${item.priority || 'medium'}`)}
+                          </span>
+                          {item.due_date && (
+                            <span className="hidden sm:grid grid-flow-col auto-cols-max items-center gap-0.5 text-[9px] text-gray-400 rounded-[5px] px-1 py-0.5">
+                              <Calendar size={10} />
+                              <span>{displayDate(item.due_date)}</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {canAddSubtaskItem && !readOnly && (
+                          <div className="grid grid-flow-col auto-cols-max items-center overflow-hidden transition-all duration-300 ease-in-out shrink-0 max-w-0 opacity-0 pl-0 group-hover:max-w-[90px] group-hover:opacity-100 group-hover:pl-1.5 group-hover/task:max-w-[90px] group-hover/task:opacity-100 group-hover/task:pl-1.5 focus-within:max-w-[90px] focus-within:opacity-100 focus-within:pl-1.5">
+                            <div className="grid grid-flow-col auto-cols-max items-center gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); handleStartEditChecklistItem(item); }}
+                                title={lang === 'en' ? 'Edit item' : 'Chỉnh sửa'}
+                                aria-label={lang === 'en' ? 'Edit item' : 'Chỉnh sửa'}
+                                className="p-1 rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors cursor-pointer shrink-0"
+                              >
+                                <Edit3 size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); void handleDeleteChecklistItem(item.id); }}
+                                title={lang === 'en' ? 'Delete item' : 'Xóa'}
+                                aria-label={lang === 'en' ? 'Delete item' : 'Xóa'}
+                                className="p-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </div>
                         )}
                       </div>
-                    </div>
+                    </>
                   )}
                 </div>
               ))}
@@ -1615,33 +1753,38 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
             )
           )}
 
-          {/* Trigger button: full-width dashed button matching Projects.tsx */}
-          {canAddSubtaskItem && !readOnly && !showAddItemForm && (
-            <button
-              type="button"
-              onClick={() => setShowAddItemForm(true)}
-              className="mt-3 px-4 py-2 text-sm font-semibold text-primary bg-primary/10 hover:bg-primary/20 rounded-[8px] transition-colors border border-primary/20 w-full text-center border-dashed cursor-pointer"
-            >
-              <Plus size={16} className="inline mr-1" />
-              <span>{lang === 'en' ? '+ Add Subtask' : '+ Thêm Subtask'}</span>
-            </button>
-          )}
+          {/* Trigger + morphing dropdown form matching ProjectCampaignDetailPanel.tsx */}
+          {canAddSubtaskItem && !readOnly && (
+            <div className="grid grid-cols-1 mt-2">
+              {!showAddItemForm && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddItemForm(true)}
+                  className="justify-self-start inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-primary dark:text-sky-300 rounded-[8px] border border-transparent hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30 transition-all cursor-pointer"
+                >
+                  <Plus size={14} />
+                  <span>{lang === 'en' ? 'Add Subtask' : 'Thêm Subtask'}</span>
+                </button>
+              )}
 
-          {/* Form thêm đầu việc */}
-          {showAddItemForm && (
-            <div className="mt-3 p-3.5 bg-gray-50 dark:bg-[#0a192f] rounded-[8px] border border-gray-200 dark:border-slate-700 space-y-3 animate-in fade-in duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                {lang === 'en' ? 'Subtask Title' : 'Tên subtask'} <span className="text-red-500">*</span>
-                <input
-                  type="text"
-                  value={newItemTitle}
-                  onChange={(e) => setNewItemTitle(e.target.value)}
-                  placeholder={lang === 'en' ? 'Enter subtask title...' : 'Nhập tên subtask cần giao...'}
-                  maxLength={500}
-                  className="mt-1 w-full rounded-[8px] border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-slate-700 dark:bg-[#071325] dark:text-white outline-none focus:border-primary"
-                  autoFocus
-                />
-              </label>
+              <div
+                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  showAddItemForm ? 'grid-rows-[1fr] opacity-100 mt-2' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                }`}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div className="p-3.5 bg-gray-50 dark:bg-[#0a192f] rounded-[8px] border border-gray-200 dark:border-slate-700 space-y-3">
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                      {lang === 'en' ? 'Subtask Title' : 'Tên subtask'} <span className="text-red-500">*</span>
+                      <input
+                        type="text"
+                        value={newItemTitle}
+                        onChange={(e) => setNewItemTitle(e.target.value)}
+                        placeholder={lang === 'en' ? 'Enter subtask title...' : 'Nhập tên subtask cần giao...'}
+                        maxLength={500}
+                        className="mt-1 w-full rounded-[8px] border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-slate-700 dark:bg-[#071325] dark:text-white outline-none focus:border-primary"
+                      />
+                    </label>
 
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
                 {lang === 'en' ? 'Description / Brief' : 'Mô tả / Brief nội dung'}
@@ -1738,6 +1881,9 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
                   {addingItem ? (lang === 'en' ? 'Adding…' : 'Đang thêm…') : (lang === 'en' ? 'Add item' : 'Thêm việc phát sinh')}
                 </button>
               </div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
             </>
@@ -1778,7 +1924,31 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
             />
           ) : (
             <>
-              <TaskDescriptionViewer description={description} />
+              {!readOnly && canEdit ? (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setDraftDescription(description);
+                    setDraftImageUrl(imageUrl);
+                    setEditing(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setDraftDescription(description);
+                      setDraftImageUrl(imageUrl);
+                      setEditing(true);
+                    }
+                  }}
+                  title={lang === 'en' ? 'Click to quick-edit description' : 'Bấm để sửa nhanh mô tả'}
+                  className="cursor-pointer rounded-[8px] p-1.5 -m-1.5 hover:bg-blue-100/45 dark:hover:bg-sky-400/10 transition-colors"
+                >
+                  <TaskDescriptionViewer description={description} />
+                </div>
+              ) : (
+                <TaskDescriptionViewer description={description} />
+              )}
               {imageUrl && (
                 <a
                   href={imageUrl}
@@ -1792,6 +1962,16 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
             </>
           )}
         </section>
+
+        <EntityAttachmentsSection
+          attachments={subtaskAttachments.attachments}
+          loading={subtaskAttachments.loading}
+          uploading={subtaskAttachments.uploading}
+          canManage={canManage && !readOnly}
+          lang={lang}
+          onUploadFiles={subtaskAttachments.uploadFiles}
+          onRemoveAttachment={subtaskAttachments.removeAttachment}
+        />
 
         <TaskComments key={`${profile?.id}:${entityType}:${subtask.id}`} target={{kind:entityType,id:subtask.id}} people={people} collaboratorIds={subtaskCollaborators} allowMobileEditing focusRequest={commentsFocusToken || commentFocus ? `${commentsFocusToken}:${commentFocus}` : undefined} onSent={async (body,mentions) => { onUpdated(); await notifyMentionedPeople(body,mentions); }} onDeleted={() => { onUpdated(); }}/>
 

@@ -699,7 +699,7 @@ const AttachmentChipItem: React.FC<{
           window.open(att.url, '_blank', 'noopener,noreferrer');
         }
       }}
-      className="relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-blue-50/90 hover:bg-blue-100/80 text-blue-800 border border-blue-200 dark:bg-slate-800 dark:text-blue-200 dark:border-slate-700 cursor-pointer transition-colors max-w-full shrink-0 my-0.5"
+      className="relative inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-blue-50/90 hover:bg-blue-100/80 text-blue-800 border border-blue-200 dark:bg-slate-800 dark:text-blue-200 dark:border-slate-700 cursor-pointer transition-colors max-w-full my-0.5"
     >
       <FileText size={12} className="text-blue-600 dark:text-blue-400 shrink-0" />
       <strong className="font-bold truncate max-w-[140px] text-[11.5px]">{att.name}</strong>
@@ -1370,10 +1370,20 @@ export const TaskDescriptionEditor: React.FC<TaskDescriptionEditorProps> = ({
                     )}
                     <textarea
                       id={`desc-txt-${bIdx}`}
+                      ref={el => {
+                        if (el) {
+                          el.style.height = 'auto';
+                          el.style.height = `${el.scrollHeight}px`;
+                        }
+                      }}
                       autoFocus={autoFocus && bIdx === 0}
                       value={block.text || ''}
-                      rows={Math.max(2, Math.min(6, (block.text || '').split('\n').length))}
-                      onChange={e => handleTextChange(bIdx, e.target.value, e)}
+                      rows={Math.max(2, (block.text || '').split('\n').length)}
+                      onChange={e => {
+                        e.currentTarget.style.height = 'auto';
+                        e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
+                        handleTextChange(bIdx, e.target.value, e);
+                      }}
                       onSelect={e => syncSelection(e, bIdx)}
                       onKeyUp={e => syncSelection(e, bIdx)}
                       onMouseUp={e => syncSelection(e, bIdx)}

@@ -41,8 +41,8 @@
 }
 .dark body { background: var(--surface-base); color: #eef5ff; }
 .dark .liquid-bg-container {
-  background: radial-gradient(ellipse at 85% 0%, #153043 0%, transparent 48%),
-    radial-gradient(ellipse at 10% 90%, #182239 0%, transparent 55%), #090f1b;
+  background: radial-gradient(ellipse at var(--lg-light-x, 82%) var(--lg-light-y, 16%), rgb(21 48 67 / calc(0.95 * var(--lg-bg-glow-strength, 1))) 0%, transparent 48%),
+    radial-gradient(ellipse at var(--lg-light-x-opp, 18%) var(--lg-light-y-opp, 84%), rgb(56 189 248 / calc(0.12 * var(--lg-bg-glow-strength, 1))) 0%, transparent 55%), #090f1b;
 }
 .dark .liquid-blob-1 { background: #4eb6480a; }
 .dark .liquid-blob-2 { background: #38bdf80c; }
@@ -71,7 +71,7 @@
 .dark .text-primary { color: #8ad5ff; }
 .dark .hover\:bg-gray-100:hover, .dark .hover\:bg-gray-50:hover { background-color: #263b53; }
 .dark .hover\:text-gray-900:hover { color: #fff; }
-.dark :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea) {
+.dark :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea:not(.smart-comment-textarea)) {
   background-color: #0d1a2c;
   color: #edf5ff;
   border-color: #3b506a;
@@ -102,8 +102,8 @@ html:not(.dark) .app-sidebar.card-hub {
               inset 0 0 14px 0 rgba(255, 255, 255, 0.35),
               0 2px 8px -2px rgba(0, 0, 0, 0.03),
               0 1px 2px 0 rgba(0, 0, 0, 0.02) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
 }
 
 /* Light mode navigation links */
@@ -356,4 +356,24 @@ html:not(.dark) :is(
   button[role="option"]
 ):is([class*="border-"], [class~="border"]):not(:disabled):not([aria-disabled="true"]):not(.has-sliding-pill > button):not(.has-sliding-pill > a):not(.has-sliding-pill > [role="button"]):not(.has-sliding-pill > .mobile-filter-control > button):not(.has-sliding-pill > div > button):not(.app-sidebar nav button):not(.app-sidebar nav *):not(.sidebar-link):not(.btn-add-new):not(.btn-new-task):not([type="submit"]):not([class~="bg-primary"]):not([class*="bg-[#002e6d]"]):not([class*="bg-blue-6"]):not([class*="bg-blue-7"]):not([class*="bg-violet-"]):not([class*="bg-amber-"]):not([class*="bg-emerald-"]):not([class*="bg-green-"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not([class*="bg-gray-9"]):not([class*="bg-slate-9"]):not([class*="bg-gradient-"]):not(.sidebar-link-active):not([aria-selected="true"]):not([aria-current="page"]):not([aria-pressed="true"]):not([data-filtered="true"]):not([aria-expanded="true"]):not([class*="bg-sky-50"]):not([class*="bg-primary/5"]):not([class*="bg-primary/10"]):not([class*="bg-primary/15"]):not([class*="hover:bg-red"]):not([class*="hover:bg-rose"]):not([class*="hover:text-red"]):not([class*="hover:text-rose"]):not([class*="text-red-"]):not([class*="text-rose-"]):not(.hover-magnetic-card):not(.hover-board-card):not([data-board-card="true"]):not(.hover-row-effect):not([class*="card-status-"]):not([role="switch"]):hover {
   border-color: rgba(191, 219, 254, 0.72) !important;
+}
+
+/* Light Mode Metallic Bezel harmony on nested rows, filter triggers & KPI cards */
+html:not(.dark) :is(.hw-task-row, .hw-member-row) {
+  border-color: rgb(0 113 255 / 14%);
+}
+html:not(.dark) :is(.hw-task-row, .hw-member-row):hover {
+  border-color: rgb(0 113 255 / 26%);
+}
+html:not(.dark) .filter-dropdown-trigger {
+  border-color: rgb(0 113 255 / 16%);
+}
+html:not(.dark) .kpi-card {
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgb(255 255 255 / calc(0.76 + 0.24 * var(--lg-metal-intensity, 0.77))),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 10px -2px rgb(56 152 255 / calc(0.15 * var(--lg-bg-glow-strength, 1) * (0.45 + 0.75 * var(--lg-metal-intensity, 0.77)))),
+    inset var(--lg-bevel-x-neg, 0.9px) var(--lg-bevel-y-neg, -0.9px) 1px rgb(0 72 168 / calc(0.06 + 0.13 * var(--lg-metal-intensity, 0.77))),
+    var(--lg-shadow-x, -3.5px) var(--lg-shadow-y, 9.5px) 22px -10px rgb(0 46 109 / calc(0.11 + 0.10 * var(--lg-metal-intensity, 0.77))),
+    0 2px 6px -1px rgba(15, 23, 42, 0.05);
 }

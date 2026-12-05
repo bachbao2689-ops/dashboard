@@ -54,10 +54,12 @@ export const LUCIDE_ICON_MANIFEST = [
   { lucideName: 'columns-2', aliases: [] },
   { lucideName: 'columns-3', aliases: [] },
   { lucideName: 'compass', aliases: [] },
+  { lucideName: 'network', aliases: [] },
   { lucideName: 'navigation', aliases: [] },
   { lucideName: 'maximize-2', aliases: [] },
   { lucideName: 'ellipsis', aliases: ['MoreHorizontal'] },
   { lucideName: 'grip', aliases: [] },
+  { lucideName: 'grip-vertical', aliases: [] },
 
   // Arrows & Chevrons
   { lucideName: 'arrow-left', aliases: [] },
@@ -93,6 +95,9 @@ export const LUCIDE_ICON_MANIFEST = [
   { lucideName: 'refresh-ccw', aliases: [] },
   { lucideName: 'rotate-ccw', aliases: [] },
   { lucideName: 'archive', aliases: [] },
+  { lucideName: 'bookmark', aliases: [] },
+  { lucideName: 'list-filter', aliases: [] },
+  { lucideName: 'rows-3', aliases: [] },
   { lucideName: 'eye', aliases: [] },
   { lucideName: 'eye-off', aliases: [] },
   { lucideName: 'scan-eye', aliases: [] },

@@ -22,7 +22,7 @@ export const MultiSelect = ({ options, value, onChange, placeholder, maxSelected
         })}
       </button>
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl shadow-xl z-[100] p-2">
+        <div className="absolute top-full left-0 right-0 mt-1 dropdown-liquid-glass bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl shadow-xl z-[100] p-2">
           <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tìm kiếm PIC..." className="w-full p-2 text-sm border-b border-gray-100 dark:border-slate-700 outline-none bg-transparent mb-2 text-gray-900 dark:text-white"/>
           <div className="max-h-48 overflow-y-auto custom-scrollbar">
              {filtered.map((o: any) => (

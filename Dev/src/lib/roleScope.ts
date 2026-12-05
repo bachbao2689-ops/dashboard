@@ -24,17 +24,45 @@ export function isDepartmentLeader(profile: RoleProfile): boolean {
   return normalized(profile?.role) === 'leader' || normalized(profile?.employment_level) === 'leader';
 }
 
-/** Only Admin, Manager, Leader, or the assigned Phase PIC (not Sub-PIC) can transition/operate Completed or Canceled statuses. */
+export interface TaskClosePermissionOptions {
+  isPhasePic?: boolean;
+  isCreator?: boolean;
+  isParentPic?: boolean;
+  isOwnTeamLeader?: boolean;
+  isSubPicOnly?: boolean;
+}
+
+/**
+ * Aligned with dashboard-permissions.md & 20261202080200_work_assignment_permissions.sql:
+ * Admin, Global Manager, Creator, Parent Primary PIC, Phase PIC, or Leader of owning team
+ * can transition/operate Completed or Canceled statuses. Sub-PIC only CANNOT.
+ */
 export function canCloseOrCancelTask(
   profile: RoleProfile,
-  options?: { isPhasePic?: boolean }
+  options?: TaskClosePermissionOptions
 ): boolean {
-  return (
-    isAdmin(profile) ||
-    isGlobalManager(profile) ||
-    isDepartmentLeader(profile) ||
-    Boolean(options?.isPhasePic)
-  );
+  if (isAdmin(profile) || isGlobalManager(profile)) return true;
+  if (options?.isCreator || options?.isParentPic || options?.isPhasePic) return true;
+  if (options?.isSubPicOnly) return false;
+  if (isDepartmentLeader(profile) && options?.isOwnTeamLeader !== false) return true;
+  return false;
+}
+
+/** True when actor only holds Sub-PIC/Assignee role (can only submit to QA, cannot edit business fields or close). */
+export function isSubPicOnlyTask(
+  profile: RoleProfile,
+  options: {
+    isCreator?: boolean;
+    isParentPic?: boolean;
+    isPhasePic?: boolean;
+    isOwnTeamLeader?: boolean;
+    isAssignee?: boolean;
+  }
+): boolean {
+  if (isAdmin(profile) || isGlobalManager(profile)) return false;
+  if (options.isCreator || options.isParentPic || options.isPhasePic) return false;
+  if (isDepartmentLeader(profile) && options.isOwnTeamLeader !== false) return false;
+  return Boolean(options.isAssignee);
 }
 
 /** Status values restricted to Admin / Manager / Leader (Completed & Canceled variants). */
@@ -43,8 +71,9 @@ export function isRestrictedClosingStatus(status?: string | null): boolean {
   return ['completed', 'complete', 'done', 'canceled', 'cancelled'].includes(norm);
 }
 
+/** Aligned with dashboard-permissions.md & dashboard_asset_approver(): ONLY Admin and Leader Design. */
 export function isAssetApprover(profile: RoleProfile): boolean {
-  return isAdmin(profile) || isGlobalManager(profile) || (isDepartmentLeader(profile) && normalized(profile?.department_name) === 'design');
+  return isAdmin(profile) || (isDepartmentLeader(profile) && normalized(profile?.department_name) === 'design');
 }
 
 export function canSubmitAssetRequest(profile: RoleProfile): boolean {

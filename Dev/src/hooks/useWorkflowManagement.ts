@@ -6,7 +6,7 @@ import {useTranslation} from '../i18n/translations';
 import {useRememberedState} from './useRememberedState';
 import type {Task} from './useTasks';
 import {isTaskActive, taskState} from '../lib/taskStatus';
-import {gateScore,gateReady,taskProgress,workflowMetrics,displayDate,inputDate,parentTasks,daysUntil,isDone,type HubPhase,type GateCriterion} from '../lib/workflowHub';
+import {gateScore,gateReady,taskProgress,workflowMetrics,displayDate,inputDate,parentTasks,daysUntil,isDone,resolveWorkflowEntityPeople,type HubPhase,type GateCriterion} from '../lib/workflowHub';
 import {workflowCalendarWindow,workflowDateError,taskContributors} from '../lib/workflowCalendar';
 import {canonicalWorkflowStatus,workflowStage,WORKFLOW_STATUS_CONFIG,type WorkflowTaskStatus} from '../components/features/tasks/WorkflowStatusPicker';
 import {supabase} from '../services/supabase';
@@ -27,7 +27,7 @@ interface Phase extends HubPhase {
 }
 interface WorkflowSubtask {
   id: string; phaseId?: string; title: string; assignee: string; assignee_id?: string;
-  status: WorkflowTaskStatus; due_date?: string; record: Task; canEdit: boolean; canComplete: boolean;
+  status: WorkflowTaskStatus; due_date?: string; record: Task; canEdit: boolean; canComplete: boolean; canSubmitQa?: boolean;
 }
 const toWorkflowStage = (task: Task) => workflowStage(task.status, task.workflow_status);
 const pct = (value: number | null | undefined) => value == null ? '—' : value + '%';
@@ -234,25 +234,21 @@ export function useWorkflowManagement() {
   };
 
   const allTasks = useMemo(() => {
-    if (isFullAccess || isLeader) return rawTasks;
+    if (canManagePhases) return rawTasks;
 
-    const myAssignedPhaseIds = new Set(
-      rawTasks.filter(isAssignedToTask).map(t => t.workflow_phase_id).filter(Boolean)
+    // Only Phase PIC (role === 'pic') sees all tasks in their Phase; Sub-PIC only sees tasks assigned to them.
+    const myPicPhaseIds = new Set(
+      (currentEntity?.phases || [])
+        .filter(ph => (ph.members || []).some(m => String(m.id) === actorId && m.role === 'pic'))
+        .map(ph => ph.id)
     );
-
-    const myPhaseIds = new Set([
-      ...(currentEntity?.phases || [])
-        .filter(ph => (ph.members || []).some(m => String(m.id) === actorId))
-        .map(ph => ph.id),
-      ...myAssignedPhaseIds
-    ]);
 
     return rawTasks.filter(t => {
       if (isAssignedToTask(t)) return true;
-      if (t.workflow_phase_id && myPhaseIds.has(t.workflow_phase_id)) return true;
+      if (t.workflow_phase_id && myPicPhaseIds.has(t.workflow_phase_id)) return true;
       return false;
     });
-  }, [rawTasks, isFullAccess, isLeader, actorId, currentEntity?.phases]);
+  }, [rawTasks, canManagePhases, actorId, currentEntity?.phases]);
 
   const teamMemberIds = useMemo(() => {
     const ids = new Set<string>();
@@ -294,7 +290,7 @@ export function useWorkflowManagement() {
       ? rawPhases
       : rawPhases.filter(p => actorId && ((p.members || []).some(m => String(m.id) === actorId) || isPhaseAssigned(p.id)));
 
-    return visiblePhases.map(p => {
+    return [...visiblePhases].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(p => {
       const isPhasePic = Boolean(actorId && (p.members || []).some(m => String(m.id) === actorId && m.role === 'pic'));
       const canEditPhaseTasks = isFullAccess || p.can_edit_tasks;
       const rows = allTasks.filter(t => t.workflow_phase_id === p.id);
@@ -309,7 +305,7 @@ export function useWorkflowManagement() {
       return {
         ...p,
         can_edit_tasks: canEditPhaseTasks,
-        name: p.title,
+        name: `${p.position}. ${String(p.title || '').replace(/^\s*\d+\.\s*/, '').trim() || p.title}`,
         desc: p.description || '',
         progress,
         gateChance: p.opportunity ?? (score != null && progress != null ? Math.round(score * .65 + progress * .35) : null),
@@ -325,16 +321,28 @@ export function useWorkflowManagement() {
 
   // Shared business data comes from the phase, never per-user UI preferences.
   const criteria = activePhase?.gate_criteria || [];
-  const subtasks: WorkflowSubtask[] = allTasks.filter(t => t.workflow_phase_id).map(t => ({
-    id: t.id, phaseId: t.workflow_phase_id, title: t.title, assignee: t.assignee?.name || 'Chưa giao PIC',
-    assignee_id: t.assignee_id, status: toWorkflowStage(t), due_date: t.due_date, record: t,
-    canEdit: Boolean(isFullAccess
-      || phases.find(p => p.id === t.workflow_phase_id)?.can_edit_tasks
-      || (actorId && (String(t.assignee_id) === actorId || (t.created_by != null && String(t.created_by) === actorId)))),
-    canComplete: Boolean(canCloseOrCancelTask(hub.profile, { isPhasePic: Boolean(phases.find(p => p.id === t.workflow_phase_id)?.isPhasePic) }) && (isFullAccess
-      || phases.find(p => p.id === t.workflow_phase_id)?.can_edit_tasks
-      || (actorId && (String(t.assignee_id) === actorId || (t.created_by != null && String(t.created_by) === actorId))))),
-  }));
+  const subtasks: WorkflowSubtask[] = allTasks.filter(t => t.workflow_phase_id).map(t => {
+    const phase = phases.find(p => p.id === t.workflow_phase_id);
+    const isTaskCreator = Boolean(actorId && t.created_by != null && String(t.created_by) === actorId);
+    const isAssigned = isAssignedToTask(t);
+    const canEdit = Boolean(canManagePhases || phase?.isPhasePic || isTaskCreator);
+    const canComplete = Boolean(
+      canCloseOrCancelTask(hub.profile, {
+        isPhasePic: Boolean(phase?.isPhasePic),
+        isCreator: isTaskCreator,
+        isParentPic: Boolean(isEntityPic || currentEntity?.root),
+        isOwnTeamLeader: Boolean(currentEntity?.root),
+        isSubPicOnly: !canEdit && isAssigned,
+      })
+    );
+    return {
+      id: t.id, phaseId: t.workflow_phase_id, title: t.title, assignee: t.assignee?.name || 'Chưa giao PIC',
+      assignee_id: t.assignee_id, status: toWorkflowStage(t), due_date: t.due_date, record: t,
+      canEdit,
+      canComplete,
+      canSubmitQa: Boolean(canEdit || isAssigned),
+    };
+  });
   const currentPhaseSubtasks = subtasks.filter(t => t.phaseId === activePhase?.id);
   const doneSubtasksCount = currentPhaseSubtasks.filter(t => t.status === 'completed').length;
   const totalSubtasksCount = currentPhaseSubtasks.filter(t => t.status !== 'canceled').length;
@@ -342,51 +350,24 @@ export function useWorkflowManagement() {
   const gatePassChancePct = activePhase?.gateChance ?? null;
   const criteriaScore = gateScore(criteria);
   const readyToApprove = gateReady(currentPhaseSubtasks.map(task => task.record), criteria);
-  const readinessLabel = readyToApprove ? (isEn ? '🟢 Ready for approval' : '🟢 Sẵn sàng duyệt') : doneSubtasksCount !== totalSubtasksCount || !totalSubtasksCount ? (isEn ? '🟡 Complete phase tasks' : '🟡 Cần hoàn thành task') : (isEn ? '🟡 Complete gate checklist' : '🟡 Cần đạt checklist');
+  const readinessLabel = readyToApprove ? (isEn ? 'Ready for approval' : 'Sẵn sàng duyệt') : doneSubtasksCount !== totalSubtasksCount || !totalSubtasksCount ? (isEn ? 'Complete phase tasks' : 'Cần hoàn thành task') : (isEn ? 'Complete gate checklist' : 'Cần đạt checklist');
   const metrics = workflowMetrics(allTasks);
   const overallProjectProgressPct = metrics.progress;
   const daysRemaining = daysUntil(currentEntity?.due_date);
   const entityTimeline = displayDate(currentEntity?.start_date || currentEntity?.created_at) + ' – ' + displayDate(currentEntity?.due_date);
-  const subTeamMembers = useMemo(() => {
-    const memberMap = new Map<string, { id: string | number; name: string; avatar_url?: string | null }>();
-    const lead = (currentEntity as any)?.lead || currentEntity?.pics?.[0];
-    const isLead = (id: string | number) => Boolean(lead && String(id) === String(lead.id));
-
-    // 1. Entity Sub-PICs
-    for (const p of currentEntity?.sub_pics || []) {
-      if (!isLead(p.id)) memberMap.set(String(p.id), { id: p.id, name: p.name, avatar_url: p.avatar_url });
-    }
-    // 2. Phase Sub-PICs from all phases
-    for (const phase of currentEntity?.phases || []) {
-      for (const m of phase.members || []) {
-        if (m.role === 'sub_pic' && !isLead(m.id)) {
-          memberMap.set(String(m.id), { id: m.id, name: m.name, avatar_url: m.avatar_url });
-        }
-      }
-    }
-    // 3. Task contributors
-    for (const p of taskContributors(allTasks, hub.people)) {
-      if (!isLead(p.id) && !memberMap.has(String(p.id))) {
-        memberMap.set(String(p.id), p);
-      }
-    }
-    // 4. Secondary PICs
-    for (const p of currentEntity?.pics?.slice(1) || []) {
-      if (!isLead(p.id) && !memberMap.has(String(p.id))) {
-        memberMap.set(String(p.id), { id: p.id, name: p.name, avatar_url: p.avatar_url });
-      }
-    }
-    return Array.from(memberMap.values());
-  }, [allTasks, currentEntity, hub.people]);
+  const { primaryLeads, subMembers: subTeamMembers } = useMemo(
+    () => resolveWorkflowEntityPeople(currentEntity as any, taskContributors(allTasks, hub.people)),
+    [allTasks, currentEntity, hub.people]
+  );
   const parentCalendar = workflowCalendarWindow(currentEntity);
   const taskCalendar = workflowCalendarWindow(currentEntity, activePhase);
   const leadInfo = useMemo(() => {
-    const lead = (currentEntity as any)?.lead || currentEntity?.pics?.[0];
+    const lead = primaryLeads[0];
     const name = lead?.name || (isEn ? 'Unassigned PIC' : 'Chưa giao PIC');
     const role = isCampaign ? (isEn ? 'Campaign Lead' : 'Lead Chiến dịch') : (isEn ? 'Project Lead' : 'Lead Dự án');
     const avatar = lead?.avatar_url;
     return { name, role, avatar };
-  }, [currentEntity, isCampaign, isEn]);
+  }, [primaryLeads, isCampaign, isEn]);
   const activeScopedTasks = (isDetailOpen && activePhase) ? currentPhaseSubtasks.map(t => t.record) : allTasks;
   const taskCountsByStatus = Object.fromEntries(Object.keys(WORKFLOW_STATUS_CONFIG).map(s => [s, activeScopedTasks.filter(t => toWorkflowStage(t) === s).length])) as Record<WorkflowTaskStatus,number>;
   const currentMonthTaskStats = useMemo(() => {
@@ -440,12 +421,27 @@ export function useWorkflowManagement() {
   const taskPeople = workflowTaskAssigneePeople(hub.profile, hub.people, currentEntity, activePhase);
   const personOptions = workAssignmentPeople(hub.profile,hub.people).map(p => ({value:String(p.id),label:p.name}));
   const taskOptions = taskPeople.map(p => ({value:String(p.id),label:p.name}));
-  useEffect(() => { setIsDetailOpen(false); setActivePhaseId(params.get('phase') || ''); setShowAddTask(false); setShowAddPhaseModal(false); setSelectedTask(null); }, [currentEntity?.id, hub.profile?.id]);
+  useEffect(() => { setIsDetailOpen(false); setActivePhaseId(params.get('phase') || ''); setShowAddTask(false); setShowAddPhaseModal(false); if (!params.get('task')) setSelectedTask(null); }, [currentEntity?.id, hub.profile?.id]);
   useEffect(() => { setActivePhaseId(params.get('phase') || ''); }, [params.get('phase')]);
+  const urlTaskId = params.get('task');
+  const urlFocus = params.get('focus');
+  useEffect(() => {
+    if (!urlTaskId || !hub.tasks.length) return;
+    const matched = hub.tasks.find(t => String(t.id) === urlTaskId || String(t.id) === `ps-${urlTaskId}` || String(t.id) === `cs-${urlTaskId}`);
+    if (!matched) return;
+    if (matched.workflow_phase_id) {
+      setActivePhaseId(String(matched.workflow_phase_id));
+      setIsDetailOpen(true);
+    }
+    setSelectedTask(matched);
+    if (urlFocus === 'comments') {
+      setCommentsFocusToken(n => n + 1);
+    }
+  }, [urlTaskId, urlFocus, hub.tasks]);
   useEffect(() => {
     if (activePhaseId && !phases.some(p => p.id === activePhaseId)) { setActivePhaseId(''); setIsDetailOpen(false); }
     if (selectedTask && !hub.tasks.some(t => t.id === selectedTask.id)) setSelectedTask(null);
-    if (!canManagePhases) setShowAddPhaseModal(false);
+    if (!canManagePhases && !editingPhase?.isPhasePic) setShowAddPhaseModal(false);
     if (!activePhase?.can_edit_tasks) { setShowAddTask(false); setShowAddCriteria(false); }
   }, [hub.tasks, phases, isFullAccess, canManagePhases]);
   const attempt = async (action: () => Promise<unknown>, success: string) => {
@@ -600,7 +596,7 @@ export function useWorkflowManagement() {
   };
   const handleOpenAddPhaseModal = (index: number, e?: React.MouseEvent, phase?: Phase) => {
     e?.stopPropagation();
-    if (!canManagePhases) {
+    if (!canManagePhases && !(phase && phase.isPhasePic)) {
       if (isStaff && !isEntityPic) {
         toast.error(isEn ? 'You are not assigned as PIC of this Project/Campaign' : 'Bạn không phải PIC của Dự án / Chiến dịch này');
       } else {
@@ -733,6 +729,61 @@ export function useWorkflowManagement() {
     return hub.mutate(() => supabase.rpc('workflow_link_task', { p_phase: phaseId, p_task: target.id, p_kind: target.kind }));
   }, isEn ? 'Task assigned to phase' : 'Đã gắn task vào chặng');
 
-  return { hub, lang, isEn, params, setParams, entityFilter, setEntityFilter, isTitleDropdownOpen, setIsTitleDropdownOpen, searchEntityQuery, setSearchEntityQuery, entities, selectedKey, currentEntity, selectedEntityId, isCampaign, activeEntities, isSearchingEntities, filteredEntities, handleFilterChange, handleSelectEntity, handleBackToHub, toggleStarCriterion, activePhaseId, setActivePhaseId, isDetailOpen, setIsDetailOpen, selectedTask, setSelectedTask, commentsFocusToken, openTaskComments, openTaskDetails, activeTooltip, setActiveTooltip, pinnedTooltip, setPinnedTooltip, tooltipTimeoutRef, cancelCloseTooltip, openTooltip, scheduleCloseTooltip, togglePinTooltip, closeAllTooltips, allTasks, phases, requestedPhaseIndex, activePhaseIndex, activePhase, criteria, subtasks, currentPhaseSubtasks, doneSubtasksCount, totalSubtasksCount, phaseProgressPct, gatePassChancePct, criteriaScore, readyToApprove, readinessLabel, metrics, overallProjectProgressPct, daysRemaining, entityTimeline, subTeamMembers, parentCalendar, taskCalendar, leadInfo, taskCountsByStatus, currentMonthTaskStats, totalMonthTasks, performanceTrendData, unplanned, showAddCriteria, setShowAddCriteria, newCriteriaLabel, setNewCriteriaLabel, newCriteriaWeight, setNewCriteriaWeight, showAddTask, setShowAddTask, newTaskTitle, setNewTaskTitle, newTaskAssignee, setNewTaskAssignee, newTaskAssignees, setNewTaskAssignees, newTaskStatus, setNewTaskStatus, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskStart, setNewTaskStart, newTaskQuantity, setNewTaskQuantity, showAddPhaseModal, setShowAddPhaseModal, editingPhaseId, setEditingPhaseId, insertPhaseIndex, setInsertPhaseIndex, newPhaseName, setNewPhaseName, newPhaseDesc, setNewPhaseDesc, phasePicIds, setPhasePicIds, phaseSubIds, setPhaseSubIds, phaseStart, setPhaseStart, phaseDue, setPhaseDue, phaseStatus, setPhaseStatus, phaseOpportunity, setPhaseOpportunity, phaseReason, setPhaseReason, editingPhase, taskPeople, personOptions, taskOptions, attempt, saveGate, toggleCriterion, handleAddCriteria, stageValues, toggleSubtask, handleAddTask, handleDeleteTask, handleQuickChangeStatus, handleOpenAddPhaseModal, handleCreatePhase, phaseToDelete, setPhaseToDelete, taskToDelete, setTaskToDelete, confirmDeleteTask, timelineScrollRef, canScrollLeft, setCanScrollLeft, canScrollRight, setCanScrollRight, checkScrollBounds, scrollTimeline, handleDeletePhase, confirmDeletePhase, handleAdvancePhase, handlePhaseClick, linkTask, pct, field, toWorkflowStage, canManagePhases, isPhaseCreationAllowed, isStaff, isEntityPic, canApproveReviewTask, handleQuickApproveTask, kpiTasks, kpiScopeRole };
+  const handleReorderPhases = async (orderedPhaseIds: string[]) => {
+    if (!currentEntity || !canManagePhases) return false;
+    return attempt(
+      () => hub.mutate(() => supabase.rpc('workflow_reorder_phases', { p_workflow: currentEntity.id, p_phase_ids: orderedPhaseIds })),
+      isEn ? 'Phase order updated' : 'Đã cập nhật thứ tự Phase'
+    );
+  };
+
+  const handleQuickPatchPhase = async (
+    phase: Phase,
+    patch: { title?: string; description?: string; status?: string; start_date?: string | null; due_date?: string | null; pic_ids?: string[]; sub_pic_ids?: string[] },
+    successMsg?: string
+  ) => {
+    if (!currentEntity) return false;
+    const nextStart = patch.start_date !== undefined ? (patch.start_date || '') : (phase.start_date || '');
+    const nextDue = patch.due_date !== undefined ? (patch.due_date || '') : (phase.due_date || '');
+    if ((patch.start_date !== undefined || patch.due_date !== undefined) && workflowDateError(nextStart, nextDue, parentCalendar)) {
+      toast.error(isEn ? 'Phase dates must fit the Project/Campaign calendar.' : 'Lịch chặng phải nằm trong lịch Project/Campaign.');
+      return false;
+    }
+    const nextPics = (patch.pic_ids ?? phase.members.filter((m) => m.role === 'pic').map((m) => String(m.id))).map(String);
+    if (!nextPics.length) {
+      toast.error(isEn ? 'Select at least one Phase PIC' : 'Cần ít nhất 1 PIC cho Phase');
+      return false;
+    }
+    const nextSubs = (patch.sub_pic_ids ?? phase.members.filter((m) => m.role === 'sub_pic').map((m) => String(m.id)))
+      .map(String)
+      .filter((id) => !nextPics.includes(id));
+
+    return attempt(
+      () =>
+        hub.mutate(() =>
+          supabase.rpc('workflow_configure_phase', {
+            p_workflow: currentEntity.id,
+            p_phase: phase.id,
+            p_expected: phase.version,
+            p_data: {
+              title: patch.title !== undefined ? ((patch.title.trim().replace(/^\s*\d+\.\s*/, '').trim()) || phase.title) : phase.title,
+              description: patch.description !== undefined ? patch.description : (phase.description || ''),
+              position: phase.position,
+              status: patch.status ?? phase.status,
+              start_date: nextStart || null,
+              due_date: nextDue || null,
+              pic_ids: nextPics.map(Number),
+              sub_pic_ids: nextSubs.map(Number),
+              gate_criteria: phase.gate_criteria || [],
+              opportunity: phase.opportunity ?? null,
+              opportunity_note: phase.opportunity_note ?? null,
+            },
+          })
+        ),
+      successMsg || (isEn ? 'Phase updated' : 'Đã cập nhật Phase')
+    );
+  };
+
+  return { hub, lang, isEn, params, setParams, entityFilter, setEntityFilter, isTitleDropdownOpen, setIsTitleDropdownOpen, searchEntityQuery, setSearchEntityQuery, entities, selectedKey, currentEntity, selectedEntityId, isCampaign, activeEntities, isSearchingEntities, filteredEntities, handleFilterChange, handleSelectEntity, handleBackToHub, toggleStarCriterion, activePhaseId, setActivePhaseId, isDetailOpen, setIsDetailOpen, selectedTask, setSelectedTask, commentsFocusToken, openTaskComments, openTaskDetails, activeTooltip, setActiveTooltip, pinnedTooltip, setPinnedTooltip, tooltipTimeoutRef, cancelCloseTooltip, openTooltip, scheduleCloseTooltip, togglePinTooltip, closeAllTooltips, allTasks, phases, requestedPhaseIndex, activePhaseIndex, activePhase, criteria, subtasks, currentPhaseSubtasks, doneSubtasksCount, totalSubtasksCount, phaseProgressPct, gatePassChancePct, criteriaScore, readyToApprove, readinessLabel, metrics, overallProjectProgressPct, daysRemaining, entityTimeline, primaryLeads, subTeamMembers, parentCalendar, taskCalendar, leadInfo, taskCountsByStatus, currentMonthTaskStats, totalMonthTasks, performanceTrendData, unplanned, showAddCriteria, setShowAddCriteria, newCriteriaLabel, setNewCriteriaLabel, newCriteriaWeight, setNewCriteriaWeight, showAddTask, setShowAddTask, newTaskTitle, setNewTaskTitle, newTaskAssignee, setNewTaskAssignee, newTaskAssignees, setNewTaskAssignees, newTaskStatus, setNewTaskStatus, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskStart, setNewTaskStart, newTaskQuantity, setNewTaskQuantity, showAddPhaseModal, setShowAddPhaseModal, editingPhaseId, setEditingPhaseId, insertPhaseIndex, setInsertPhaseIndex, newPhaseName, setNewPhaseName, newPhaseDesc, setNewPhaseDesc, phasePicIds, setPhasePicIds, phaseSubIds, setPhaseSubIds, phaseStart, setPhaseStart, phaseDue, setPhaseDue, phaseStatus, setPhaseStatus, phaseOpportunity, setPhaseOpportunity, phaseReason, setPhaseReason, editingPhase, taskPeople, personOptions, taskOptions, attempt, saveGate, toggleCriterion, handleAddCriteria, stageValues, toggleSubtask, handleAddTask, handleDeleteTask, handleQuickChangeStatus, handleOpenAddPhaseModal, handleCreatePhase, phaseToDelete, setPhaseToDelete, taskToDelete, setTaskToDelete, confirmDeleteTask, timelineScrollRef, canScrollLeft, setCanScrollLeft, canScrollRight, setCanScrollRight, checkScrollBounds, scrollTimeline, handleDeletePhase, confirmDeletePhase, handleAdvancePhase, handlePhaseClick, linkTask, handleReorderPhases, handleQuickPatchPhase, pct, field, toWorkflowStage, canManagePhases, isPhaseCreationAllowed, isStaff, isEntityPic, canApproveReviewTask, handleQuickApproveTask, kpiTasks, kpiScopeRole };
 }
 export type WorkflowModel = ReturnType<typeof useWorkflowManagement>;

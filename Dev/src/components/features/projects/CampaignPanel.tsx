@@ -5,7 +5,10 @@ import { useWorkspaceRealtime } from '../../../hooks/useWorkspaceRealtime';
 import {workspaceChangeRelevant} from '../../../lib/workspaceInvalidation';
 import { useResizableColumns } from '../../../hooks/useResizableColumns';
 import { Avatar } from '../../common/Avatar';
-import { ChevronDown, ChevronRight, Megaphone, Trash2, EyeOff, ListTodo, Plus, X, Eye, Pencil, Check, FileText } from '../../common/icons';
+import { ChevronDown, ChevronRight, Megaphone, Trash2, ListTodo, Plus, X, Eye, Pencil, Check, FileText } from '../../common/icons';
+import { InlineDirectText, InlineDatePopover, InlinePeoplePopover, InlinePriorityPopover } from '../../common/QuickEditPopovers';
+import { saveParentPicAndSubRoles } from '../../../services/parentRoles';
+import { workAssignmentPeople } from '../../../lib/workAccessScope';
 import { ConfirmDeleteModal } from '../../common/ConfirmDeleteModal';
 import { ConfirmHideModal } from '../../common/ConfirmHideModal';
 import { captureAnchorRect, type AnchorRectSnapshot } from '../../../lib/anchoredPopoverPosition';
@@ -18,7 +21,7 @@ import { useWorkspaceDirectory } from '../../../hooks/useWorkspaceData';
 import {isTaskDone} from '../../../lib/taskTracking';
 import { EntityInfoPopover } from './EntityInfoPopover';
 import { CommentPreviewPopover } from '../../common/CommentPreviewPopover';
-import { getCampaignPriority, priorityClass } from './projectPresentation';
+import { getCampaignPriority, setCachedCampaignPriority, priorityClass } from './projectPresentation';
 import { displayDate, type HubTrack } from '../../../lib/workflowHub';
 
 export interface CampaignFilters {
@@ -157,6 +160,11 @@ export const CampaignPanel: React.FC<{
     minWidth: 95,
   });
   const profile = useAuthStore(s => s.profile);
+  const [editingTitleId, setEditingTitleId] = useState<string | null>(null);
+  const [inlineTaskParentId, setInlineTaskParentId] = useState<string | null>(null);
+  const [inlineTaskDraft, setInlineTaskDraft] = useState('');
+  const [inlineChecklistSubtaskId, setInlineChecklistSubtaskId] = useState<string | null>(null);
+  const [inlineChecklistDraft, setInlineChecklistDraft] = useState('');
   const directory = useWorkspaceDirectory();
   const departments = useMemo(() => directory.data?.departments || [], [directory.data]);
   const rawDeptId = profile?.department_id ? String(profile.department_id) : null;
@@ -206,6 +214,13 @@ export const CampaignPanel: React.FC<{
   const [expandedCampaigns, setExpandedCampaigns] = useState<Record<string, boolean>>({});
   const [expandedSubtasks, setExpandedSubtasks] = useState<Record<string, boolean>>({});
   const [openNoteEntityIds, setOpenNoteEntityIds] = useState<Record<string, boolean>>({});
+  const [quickEditCell, setQuickEditCell] = useState<{
+    id: string;
+    field: 'name' | 'owner' | 'dates' | 'priority';
+    anchorEl: HTMLElement | null;
+  } | null>(null);
+  const quickEditAnchorRef = useRef<HTMLElement | null>(null);
+  quickEditAnchorRef.current = quickEditCell?.anchorEl || null;
   const [campaignSubtasksMap, setCampaignSubtasksMap] = useState<Record<string, any[]>>({});
   const [subtaskChecklistMap, setSubtaskChecklistMap] = useState<Record<string, any[]>>({});
   const [subtaskCommentMap, setSubtaskCommentMap] = useState<Record<string, number>>({});
@@ -596,7 +611,7 @@ export const CampaignPanel: React.FC<{
     setConfirmAnchor(null);
   };
 
-  const archive = (campaign: any, anchorEl?: HTMLElement | null) => {
+  void 0; const _archive = (campaign: any, anchorEl?: HTMLElement | null) => {
     if (!canHideOrDelete) return toast.error('Chỉ Quản lý hoặc Trưởng bộ phận mới có quyền ẩn Campaign.');
     setConfirmAnchor(anchorEl ? { el: anchorEl, rect: captureAnchorRect(anchorEl) } : null);
     setCampaignToHide(campaign);
@@ -625,7 +640,7 @@ export const CampaignPanel: React.FC<{
     }, 300);
   };
 
-  const remove = (campaign: any, anchorEl?: HTMLElement | null) => {
+  const _remove = (campaign: any, anchorEl?: HTMLElement | null) => {
     if (!canHideOrDelete) return toast.error('Chỉ Quản lý hoặc Trưởng bộ phận mới có quyền xóa Campaign.');
     setConfirmAnchor(anchorEl ? { el: anchorEl, rect: captureAnchorRect(anchorEl) } : null);
     setCampaignToDelete(campaign);
@@ -725,6 +740,7 @@ export const CampaignPanel: React.FC<{
 
   const activeCampaignsCount = useMemo(() => (visibleCampaigns || []).filter(c => !isTaskDone(c.status) && c.status !== 'deleted').length, [visibleCampaigns]);
 
+  void _archive; void _remove;
   return (
     <section className="card-hub rounded-[8px] overflow-hidden shrink-0 min-w-0 max-w-full">
       <div className="grid grid-cols-[1fr_auto] items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-slate-700">
@@ -751,8 +767,8 @@ export const CampaignPanel: React.FC<{
 
           return (
             <article key={c.id} className={`min-w-0 rounded-[8px] border border-gray-200/90 bg-white/90 p-3 dark:border-slate-800 dark:bg-[#071325]/70 shadow-xs ${deletingIds.includes(c.id) ? 'animate-fade-out' : ''}`}>
-              {/* Hàng 1: Expand chevron, (i) icon, Title + subtask count + note icon, Status ở góc phải */}
-              <div className={`grid ${hasPhases ? 'grid-cols-[auto_auto_minmax(0,1fr)_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto]'} items-center gap-1.5`}>
+              {/* Hàng 1: Expand chevron, Title + subtask count + note icon, Status ở góc phải */}
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => toggleCampaignExpand(c.id)}
@@ -761,24 +777,7 @@ export const CampaignPanel: React.FC<{
                 >
                   <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isCampaignExpanded ? 'rotate-90 text-amber-500' : ''}`} />
                 </button>
-                {hasPhases && (
-                  <EntityInfoPopover
-                    entityType="campaign"
-                    entity={c}
-                    track={campaignTrack}
-                    leadPerson={leadPerson}
-                    subPersons={(() => {
-                      const primaryPicIds = new Set(campaignPics.map((p: any) => String(p.id)));
-                      const primaryPicNames = new Set(campaignPics.map((p: any) => String(p.name || '').trim().toLowerCase()));
-                      return (subtaskMap[c.id] || []).filter((assignee: any) => {
-                        if (primaryPicIds.has(String(assignee.id))) return false;
-                        if (primaryPicNames.has(String(assignee.name || '').trim().toLowerCase())) return false;
-                        return true;
-                      });
-                    })()}
-                  />
-                )}
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 min-w-0 overflow-hidden">
+                <div className="grid grid-cols-[minmax(0,auto)_auto] justify-start items-center gap-1.5 min-w-0 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => onSelect?.(c)}
@@ -849,17 +848,36 @@ export const CampaignPanel: React.FC<{
                     {c.end_date ? `${t('common.due')} ${formatDate(c.end_date)}` : t('common.noDueDate')}
                   </span>
                   {c.end_date && getDueStatusLabel(c.end_date, c.status, lang === 'en')}
+                  {hasPhases && (
+                    <EntityInfoPopover
+                      entityType="campaign"
+                      entity={c}
+                      track={campaignTrack}
+                      leadPerson={leadPerson}
+                      subPersons={(() => {
+                        const primaryPicIds = new Set(campaignPics.map((p: any) => String(p.id)));
+                        const primaryPicNames = new Set(campaignPics.map((p: any) => String(p.name || '').trim().toLowerCase()));
+                        return (subtaskMap[c.id] || []).filter((assignee: any) => {
+                          if (primaryPicIds.has(String(assignee.id))) return false;
+                          if (primaryPicNames.has(String(assignee.name || '').trim().toLowerCase())) return false;
+                          return true;
+                        });
+                      })()}
+                    />
+                  )}
                 </div>
                 {campaignPics.length > 0 && (
                   <div className="grid grid-flow-col auto-cols-max items-center gap-1 shrink-0">
                     <div className="grid grid-flow-col auto-cols-max -space-x-1.5">
                       {campaignPics.slice(0, 3).map((pic: any, picIdx: number) => (
-                        <Avatar key={pic.id ? `pic-${pic.id}-${picIdx}` : `pic-${picIdx}`} name={pic.name} src={pic.avatar_url} className="w-4 h-4 text-[8px] border border-white dark:border-slate-900" />
+                        <Avatar key={pic.id ? `pic-${pic.id}-${picIdx}` : `pic-${picIdx}`} name={pic.name} src={pic.avatar_url} className="w-5 h-5 text-[8.5px] border border-white dark:border-slate-900" />
                       ))}
                     </div>
-                    <span className="text-xs text-gray-600 dark:text-gray-300 font-medium truncate max-w-[120px]">
-                      {campaignPics.map((p: any) => p.name).join(', ')}
-                    </span>
+                    {campaignPics.length > 3 && (
+                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                        +{campaignPics.length - 3}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -911,9 +929,11 @@ export const CampaignPanel: React.FC<{
                             />
                           </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                          <div>PIC: <span className="font-medium text-slate-700 dark:text-slate-200">{st.assignee?.name || '—'}</span></div>
-                          <div>Hạn: <span className="font-medium text-slate-700 dark:text-slate-200">{st.due_date ? formatDate(st.due_date) : '—'}</span></div>
+                        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          {st.assignee?.name && (
+                            <Avatar name={st.assignee.name} src={st.assignee.avatar_url} className="w-4 h-4 text-[7.5px]" />
+                          )}
+                          <span>{st.due_date ? formatDate(st.due_date) : '—'}</span>
                         </div>
 
                         {/* Mobile Checklist Items (KHÔNG có gạch phân cấp, tick hình tròn) */}
@@ -941,38 +961,112 @@ export const CampaignPanel: React.FC<{
                               </div>
                             ))}
                             {/* Mobile Thêm subtask */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const title = prompt(lang === 'en' ? 'Subtask title:' : 'Tiêu đề subtask:');
-                                if (title && title.trim()) {
+                            {inlineChecklistSubtaskId === st.id ? (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  const title = inlineChecklistDraft.trim();
+                                  if (!title) return;
                                   void handleQuickCreateChecklistItem(st.id, title);
-                                }
-                              }}
-                              className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-3 py-1 rounded-[8px] border border-dashed border-slate-300/80 dark:border-slate-700/80 bg-transparent text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-400 dark:hover:border-amber-500 hover:bg-amber-50/60 dark:hover:bg-amber-950/30 text-[11px] font-semibold transition-all cursor-pointer mt-1"
-                            >
-                              <Plus size={11} />
-                              <span>{lang === 'en' ? '+ Add Subtask' : '+ Thêm Subtask'}</span>
-                            </button>
+                                  setInlineChecklistDraft('');
+                                  setInlineChecklistSubtaskId(null);
+                                }}
+                                className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5 mt-1"
+                              >
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={inlineChecklistDraft}
+                                  onChange={(e) => setInlineChecklistDraft(e.target.value)}
+                                  placeholder={lang === 'en' ? 'Subtask title...' : 'Nhập tên Subtask...'}
+                                  className="h-7 px-2 rounded-[7px] border border-amber-300 dark:border-amber-500/50 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none min-w-0"
+                                />
+                                <button
+                                  type="submit"
+                                  className="h-7 px-2 rounded-[7px] bg-[#002e6d] text-white dark:bg-sky-500 dark:text-slate-950 text-[11px] font-bold cursor-pointer"
+                                >
+                                  <Check size={12} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setInlineChecklistSubtaskId(null);
+                                    setInlineChecklistDraft('');
+                                  }}
+                                  className="h-7 w-7 rounded-[7px] grid place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </form>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setInlineChecklistSubtaskId(st.id);
+                                  setInlineChecklistDraft('');
+                                }}
+                                className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-3 py-1 rounded-[8px] border border-dashed border-slate-300/80 dark:border-slate-700/80 bg-transparent text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-400 dark:hover:border-amber-500 hover:bg-amber-50/60 dark:hover:bg-amber-950/30 text-[11px] font-semibold transition-all cursor-pointer mt-1"
+                              >
+                                <Plus size={11} />
+                                <span>{lang === 'en' ? 'Add Subtask' : 'Thêm Subtask'}</span>
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
                     );
                   })}
                   {/* Mobile Thêm task */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const title = prompt(lang === 'en' ? 'Task title:' : 'Tiêu đề task:');
-                      if (title && title.trim()) {
+                  {inlineTaskParentId === c.id ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const title = inlineTaskDraft.trim();
+                        if (!title) return;
                         void handleQuickCreateSubtask(c.id, title);
-                      }
-                    }}
-                    className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] border border-dashed border-slate-300/80 dark:border-slate-700/80 bg-transparent text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-400 dark:hover:border-amber-500 hover:bg-amber-50/60 dark:hover:bg-amber-950/30 text-xs font-semibold transition-all cursor-pointer"
-                  >
-                    <Plus size={13} />
-                    <span>{lang === 'en' ? '+ Add Task' : '+ Thêm Task'}</span>
-                  </button>
+                        setInlineTaskDraft('');
+                        setInlineTaskParentId(null);
+                      }}
+                      className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={inlineTaskDraft}
+                        onChange={(e) => setInlineTaskDraft(e.target.value)}
+                        placeholder={lang === 'en' ? 'Task title...' : 'Nhập tên Task...'}
+                        className="h-8 px-2.5 rounded-[8px] border border-amber-300 dark:border-amber-500/50 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none min-w-0"
+                      />
+                      <button
+                        type="submit"
+                        className="h-8 px-2.5 rounded-[8px] bg-[#002e6d] text-white dark:bg-sky-500 dark:text-slate-950 text-xs font-bold cursor-pointer"
+                      >
+                        <Check size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInlineTaskParentId(null);
+                          setInlineTaskDraft('');
+                        }}
+                        className="h-8 w-8 rounded-[8px] grid place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                      >
+                        <X size={13} />
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInlineTaskParentId(c.id);
+                        setInlineTaskDraft('');
+                      }}
+                      className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] border border-dashed border-slate-300/80 dark:border-slate-700/80 bg-transparent text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-400 dark:hover:border-amber-500 hover:bg-amber-50/60 dark:hover:bg-amber-950/30 text-xs font-semibold transition-all cursor-pointer"
+                    >
+                      <Plus size={13} />
+                      <span>{lang === 'en' ? 'Add Task' : 'Thêm Task'}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </article>
@@ -1038,7 +1132,7 @@ export const CampaignPanel: React.FC<{
         >
           {/* Cột 1: Title có icon dropdown trước title */}
           <td className="p-4 relative overflow-hidden">
-            <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 overflow-hidden max-w-full crop-blur-edge">
+            <div className={`grid ${editingTitleId === String(c.id) ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[auto_minmax(0,auto)_auto] justify-start'} items-center gap-1.5 min-w-0 max-w-full`}>
               <button
                 type="button"
                 onClick={(e) => {
@@ -1051,7 +1145,24 @@ export const CampaignPanel: React.FC<{
               >
                 <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isCampaignExpanded ? 'rotate-90 text-amber-500' : ''}`} />
               </button>
-              <b className="block truncate text-gray-900 dark:text-white">{c.name}</b>
+              <InlineDirectText
+                value={c.name}
+                canEdit={canManage(c)}
+                disableOnMobile
+                title={canManage(c) ? (lang === 'en' ? 'Click to edit name (Enter = Save, Esc = Cancel)' : 'Bấm để sửa nhanh tên (Enter = Lưu, Esc = Hủy)') : c.name}
+                className="font-bold truncate text-gray-900 dark:text-white max-w-full"
+                inputClassName="text-sm font-bold"
+                onEditingChange={(editing) => setEditingTitleId(editing ? String(c.id) : null)}
+                onSave={async (nextName) => {
+                  const { data: updatedRow, error } = await supabase.from('campaigns').update({ name: nextName }).eq('id', c.id).select('id').single();
+                  if (error || !updatedRow) return toast.error(lang === 'en' ? 'Failed to update campaign' : 'Lỗi cập nhật chiến dịch');
+                  setCampaigns((items) => items.map((item) => (String(item.id) === String(c.id) ? { ...item, name: nextName } : item)));
+                  window.dispatchEvent(new Event('campaigns:changed'));
+                  toast.success(lang === 'en' ? 'Campaign name updated' : 'Đã cập nhật tên chiến dịch');
+                }}
+              />
+              {editingTitleId !== String(c.id) && (
+              <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
               {(() => {
                 const track = workflowTracks?.find(t => t.entity_type === 'campaign' && String(t.entity_id).trim() === String(c.id).trim());
                 const phases = track?.phases || [];
@@ -1082,46 +1193,49 @@ export const CampaignPanel: React.FC<{
                   hasUnreadDot={Boolean(Number(c.lead_id) === Number(profile?.id) || hasUnread[c.id])}
                 />
               )}
+              </div>
+              )}
             </div>
             {c.objective?.trim() ? <p className="text-xs text-gray-500 truncate mt-1 pl-6">{c.objective}</p> : null}
-            {canHideOrDelete && (
-              <div 
-                onClick={(e) => e.stopPropagation()}
-                className={`absolute right-2 top-1/2 -translate-y-1/2 ${(campaignToHide?.id === c.id || campaignToDelete?.id === c.id) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} focus-within:opacity-100 transition-opacity bg-white/95 dark:bg-[#0a192f]/95 shadow-sm rounded-lg px-1 py-0.5 border border-gray-200/80 dark:border-slate-700/80 z-10 grid grid-flow-col auto-cols-max items-center gap-0.5`}
-              >
-                <button 
-                  type="button" 
-                  onClick={(e) => { e.stopPropagation(); void archive(c, e.currentTarget); }} 
-                  className="p-1 text-gray-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-md transition-colors cursor-pointer" 
-                  title={t('common.hide')}
-                >
-                  <EyeOff size={14}/>
-                </button>
-                <button 
-                  type="button" 
-                  onClick={(e) => { e.stopPropagation(); void remove(c, e.currentTarget); }} 
-                  className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md transition-colors cursor-pointer" 
-                  title={t('common.delete')}
-                >
-                  <Trash2 size={14}/>
-                </button>
-              </div>
-            )}
+
           </td>
 
           {/* Cột 2: OWNER / PIC */}
           <td className="p-4 overflow-hidden text-center">
-            <div className="grid place-content-center">
-              <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-2 overflow-hidden max-w-full mx-auto crop-blur-edge">
+            <div className="grid place-items-center min-w-0 max-w-full w-full">
+              <button
+                type="button"
+                disabled={!canManage(c)}
+                onClick={(e) => {
+                  if (!canManage(c)) return;
+                  e.stopPropagation();
+                  const anchorEl = e.currentTarget;
+                  setQuickEditCell((prev) =>
+                    prev?.id === String(c.id) && prev?.field === 'owner'
+                      ? null
+                      : { id: String(c.id), field: 'owner', anchorEl }
+                  );
+                }}
+                title={canManage(c) ? (lang === 'en' ? 'Click to change Owner / Sub-PIC' : 'Bấm để đổi Owner / Sub-PIC') : undefined}
+                className={`grid grid-flow-col auto-cols-max items-center justify-center gap-2 overflow-hidden max-w-full mx-auto crop-blur-edge rounded-full p-0.5 ${canManage(c) ? 'cursor-pointer hover:ring-2 hover:ring-primary/25 transition-all' : 'cursor-default'}`}
+              >
                 {(() => {
                   const cTrack = (workflowTracks || []).find((t: any) => t.entity_type === 'campaign' && String(t.entity_id).trim() === String(c.id).trim());
                   const campaignPics = (cTrack?.pics && cTrack.pics.length > 0) ? cTrack.pics : (c.lead ? [c.lead] : []);
                   const primaryPicIds = new Set(campaignPics.map((p: any) => String(p.id)));
                   const primaryPicNames = new Set(campaignPics.map((p: any) => String(p.name || '').trim().toLowerCase()));
 
-                  const filteredSubs = (subtaskMap[c.id] || []).filter((assignee: any) => {
-                    if (primaryPicIds.has(String(assignee.id))) return false;
+                  const rawSubs = [
+                    ...(cTrack?.sub_pics || []),
+                    ...(subtaskMap[c.id] || []),
+                  ];
+                  const seenSubIds = new Set<string>();
+                  const filteredSubs = rawSubs.filter((assignee: any) => {
+                    const idStr = String(assignee.id);
+                    if (seenSubIds.has(idStr)) return false;
+                    if (primaryPicIds.has(idStr)) return false;
                     if (primaryPicNames.has(String(assignee.name || '').trim().toLowerCase())) return false;
+                    seenSubIds.add(idStr);
                     return true;
                   });
 
@@ -1166,7 +1280,7 @@ export const CampaignPanel: React.FC<{
                     </>
                   );
                 })()}
-              </div>
+              </button>
             </div>
           </td>
 
@@ -1193,22 +1307,54 @@ export const CampaignPanel: React.FC<{
                     />
                   ) : null;
                 })()}
-                <span className="whitespace-normal break-words leading-snug text-xs sm:text-sm">{formatDate(c.start_date)} – {formatDate(c.end_date)}</span>
-              </div>
-              {c.end_date && (
-                <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 max-w-full">
-                  {getDueStatusLabel(c.end_date, c.status, lang === 'en')}
+                <div className="inline-grid grid-flow-col auto-cols-max items-center justify-center gap-2 whitespace-nowrap max-w-full">
+                  <div className="min-w-0">
+                    {canManage(c) ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setQuickEditCell({ id: String(c.id), field: 'dates', anchorEl: e.currentTarget });
+                        }}
+                        title={lang === 'en' ? 'Click to quick-edit dates' : 'Bấm để sửa nhanh ngày'}
+                        className="whitespace-nowrap leading-snug text-xs sm:text-sm hover:text-primary dark:hover:text-amber-300 transition-colors cursor-pointer rounded-[5px] px-1.5 py-0.5 hover:bg-slate-100/80 dark:hover:bg-slate-800/70"
+                      >
+                        {formatDate(c.start_date)} – {formatDate(c.end_date)}
+                      </button>
+                    ) : (
+                      <span className="whitespace-nowrap leading-snug text-xs sm:text-sm">{formatDate(c.start_date)} – {formatDate(c.end_date)}</span>
+                    )}
+                  </div>
+                  {c.end_date && (
+                    <div className="inline-grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 shrink-0">
+                      {getDueStatusLabel(c.end_date, c.status, lang === 'en')}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
           </td>
 
           {/* Cột 4: PRIORITY */}
-          <td className="p-4 overflow-hidden text-center">
+          <td className="p-4 overflow-hidden text-center" onClick={(e) => { if (canManage(c)) e.stopPropagation(); }}>
             <div className="grid place-items-center">
-              <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold capitalize whitespace-nowrap ${priorityClass(campaignPriority(c))}`}>
-                {campaignPriority(c)}
-              </span>
+              {canManage(c) ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setQuickEditCell({ id: String(c.id), field: 'priority', anchorEl: e.currentTarget });
+                  }}
+                  title={lang === 'en' ? 'Click to change priority' : 'Bấm để đổi độ ưu tiên'}
+                  className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold capitalize whitespace-nowrap cursor-pointer hover:ring-2 hover:ring-primary/25 transition-all ${priorityClass(campaignPriority(c))}`}
+                >
+                  {campaignPriority(c)}
+                </button>
+              ) : (
+                <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold capitalize whitespace-nowrap ${priorityClass(campaignPriority(c))}`}>
+                  {campaignPriority(c)}
+                </span>
+              )}
             </div>
           </td>
 
@@ -1375,8 +1521,8 @@ export const CampaignPanel: React.FC<{
                     {/* Cột 3: DATES */}
                     <td className="p-3 overflow-hidden text-center text-xs text-slate-600 dark:text-slate-300">
                       <div className="grid place-content-center">
-                        <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 truncate mx-auto">
-                          <span>{st.start_date ? formatDate(st.start_date) : '—'} – {st.due_date ? formatDate(st.due_date) : '—'}</span>
+                        <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 mx-auto">
+                          <span className="truncate">{st.start_date ? formatDate(st.start_date) : '—'} – {st.due_date ? formatDate(st.due_date) : '—'}</span>
                           {st.due_date && getDueStatusLabel(st.due_date, st.status, lang === 'en')}
                         </div>
                       </div>
@@ -1517,8 +1663,8 @@ export const CampaignPanel: React.FC<{
                           {/* Cột 3: DATES */}
                           <td className="py-2 px-4 overflow-hidden text-center text-[11px] text-slate-500 dark:text-slate-400">
                             <div className="grid place-content-center">
-                              <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 truncate mx-auto">
-                                <span>{item.due_date ? formatDate(item.due_date) : (item.created_at ? formatDate(item.created_at) : '—')}</span>
+                              <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 mx-auto">
+                                <span className="truncate">{item.due_date ? formatDate(item.due_date) : (item.created_at ? formatDate(item.created_at) : '—')}</span>
                                 {item.due_date && getDueStatusLabel(item.due_date, item.completed ? 'completed' : 'todo', lang === 'en')}
                               </div>
                             </div>
@@ -1753,6 +1899,100 @@ export const CampaignPanel: React.FC<{
           </p>
         )}
       </div></>}
+    {(() => {
+      if (!quickEditCell) return null;
+      const camp = campaigns.find((item) => String(item.id) === quickEditCell.id);
+      if (!camp) return null;
+      const closePopover = () => setQuickEditCell(null);
+      const applyCampaignPatch = async (patch: Record<string, unknown>, successMsg: string) => {
+        const { data: updatedRow, error } = await supabase.from('campaigns').update(patch).eq('id', camp.id).select('id').single();
+        if (error || !updatedRow) {
+          toast.error(lang === 'en' ? 'Failed to update campaign' : 'Lỗi cập nhật chiến dịch');
+          return;
+        }
+        setCampaigns((items) => items.map((item) => (String(item.id) === String(camp.id) ? { ...item, ...patch } : item)));
+        window.dispatchEvent(new Event('campaigns:changed'));
+        toast.success(successMsg);
+      };
+
+      if (quickEditCell.field === 'priority') {
+        return (
+          <InlinePriorityPopover
+            key={`${quickEditCell.id}-${quickEditCell.field}`}
+            anchorRef={quickEditAnchorRef}
+            value={campaignPriority(camp)}
+            onSelect={async (nextPriority) => {
+              setCachedCampaignPriority(camp.id, nextPriority);
+              setCampaigns((items) => items.map((item) => (String(item.id) === String(camp.id) ? { ...item, priority: nextPriority } : item)));
+              window.dispatchEvent(new Event('campaigns:changed'));
+              toast.success(lang === 'en' ? 'Priority updated' : 'Đã cập nhật mức ưu tiên');
+            }}
+            onClose={closePopover}
+          />
+        );
+      }
+      if (quickEditCell.field === 'dates') {
+        return (
+          <InlineDatePopover
+            key={`${quickEditCell.id}-${quickEditCell.field}`}
+            anchorRef={quickEditAnchorRef}
+            startDate={camp.start_date}
+            endDate={camp.end_date}
+            mode="range"
+            onSave={(nextStart, nextEnd) =>
+              applyCampaignPatch(
+                { start_date: nextStart || null, end_date: nextEnd || null },
+                lang === 'en' ? 'Dates updated' : 'Đã cập nhật thời gian'
+              )
+            }
+            onClose={closePopover}
+          />
+        );
+      }
+      if (quickEditCell.field === 'owner') {
+        const cTrack = (workflowTracks || []).find((tr: any) => tr.entity_type === 'campaign' && String(tr.entity_id).trim() === String(camp.id).trim());
+        const existingPicIds = Array.from(new Set([
+          ...(camp.lead_id ? [String(camp.lead_id)] : []),
+          ...((cTrack?.pics || []).map((p: any) => String(p.id))),
+        ]));
+        const existingSubIds = Array.from(new Set(
+          (cTrack?.sub_pics || []).map((sp: any) => String(sp.id)).filter(id => !existingPicIds.includes(id))
+        ));
+        return (
+          <InlinePeoplePopover
+            key={`${quickEditCell.id}-${quickEditCell.field}`}
+            anchorRef={quickEditAnchorRef}
+            title={t('common.owner')}
+            multiple
+            showPrimarySubRoles
+            entityKind="campaign"
+            people={workAssignmentPeople(profile, people, camp.department_id).map((person: any) => ({
+              id: person.id,
+              name: person.name,
+              avatar_url: person.avatar_url,
+              departmentName: person.departments?.name,
+            }))}
+            selectedIds={existingPicIds}
+            subSelectedIds={existingSubIds}
+            onSave={() => {}}
+            onSaveRoles={async (picIds, subIds) => {
+              const { error } = await saveParentPicAndSubRoles('campaign', String(camp.id), picIds, subIds);
+              if (error) {
+                toast.error(lang === 'en' ? 'Failed to update PIC / Sub-PIC' : 'Lỗi cập nhật PIC / Sub-PIC');
+                return;
+              }
+              const nextLeadId = picIds[0] ? Number(picIds[0]) : null;
+              const nextLeadObj = people.find((person: any) => String(person.id) === String(nextLeadId)) || null;
+              setCampaigns((items) => items.map((item) => (String(item.id) === String(camp.id) ? { ...item, lead_id: nextLeadId, lead: nextLeadObj } : item)));
+              window.dispatchEvent(new Event('campaigns:changed'));
+              toast.success(lang === 'en' ? 'PIC & Sub-PIC updated' : 'Đã cập nhật PIC & Sub-PIC');
+            }}
+            onClose={closePopover}
+          />
+        );
+      }
+      return null;
+    })()}
     <ConfirmDeleteModal isOpen={!!campaignToDelete} title="Xóa Chiến dịch" message={`Bạn có chắc muốn xóa "${campaignToDelete?.name}"? Tất cả subtask thuộc chiến dịch này cũng sẽ bị xóa.`} anchorEl={confirmAnchor?.el} anchorRect={confirmAnchor?.rect} onConfirm={executeRemove} onCancel={() => { setCampaignToDelete(null); setConfirmAnchor(null); }} />
     <ConfirmHideModal isOpen={!!campaignToHide} title="Ẩn Chiến dịch" message={`Bạn có chắc muốn ẩn chiến dịch "${campaignToHide?.name}"? Chiến dịch sẽ được đưa vào lưu trữ và có thể khôi phục sau.`} anchorEl={confirmAnchor?.el} anchorRect={confirmAnchor?.rect} onConfirm={executeHide} onCancel={() => { setCampaignToHide(null); setConfirmAnchor(null); }} />
     </section>

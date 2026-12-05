@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Edit3, Settings, History, Lock } from '../../common/icons';
+import { ChevronDown, Edit3, Settings, History, Lock, EyeOff, Trash2 } from '../../common/icons';
+import { FilterPopover } from '../../common/filters/FilterPopover';
 import { useTranslation } from '../../../i18n/translations';
-import { getStatusLabel, getStatusBadgeVisual } from '../../../utils/statusTheme';
+import { getStatusLabel, getStatusBadgeVisual, getStatusTextClass } from '../../../utils/statusTheme';
 import { priorityClass } from './projectPresentation';
 import { TaskActivityLogPopover } from '../tasks/TaskActivityLogPopover';
 import { StylizedPinIcon } from '../../common/StylizedPinIcon';
@@ -22,6 +23,8 @@ interface EntityActionBadgesProps {
   onPriorityChange?: (newPriority: string) => unknown;
   onStatusChange?: (newStatus: string) => unknown;
   onEdit?: () => void;
+  onHide?: () => void;
+  onDelete?: () => void;
   canManage?: boolean;
   statusOptions?: StatusOption[];
   children?: React.ReactNode;
@@ -31,6 +34,7 @@ interface EntityActionBadgesProps {
   workspaceId?: string;
   hideStatus?: boolean;
   allowClosingOverride?: boolean;
+  qaOnly?: boolean;
 }
 
 export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
@@ -39,6 +43,8 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
   onPriorityChange,
   onStatusChange,
   onEdit,
+  onHide,
+  onDelete,
   canManage = true,
   statusOptions: statusOptionsProp,
   children,
@@ -48,6 +54,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
   workspaceId,
   hideStatus = false,
   allowClosingOverride = false,
+  qaOnly = false,
 }) => {
   const { lang, t } = useTranslation();
   const isEn = lang === 'en';
@@ -58,7 +65,12 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
   const [isLogOpen, setIsLogOpen] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const priorityAnchorRef = useRef<HTMLDivElement>(null);
+  const priorityPanelRef = useRef<HTMLDivElement>(null);
+  const statusAnchorRef = useRef<HTMLDivElement>(null);
+  const statusPanelRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
+  const settingsPanelRef = useRef<HTMLDivElement>(null);
 
   const profile = useAuthStore(s => s.profile);
   const profileId = profile?.id;
@@ -90,31 +102,6 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
       togglePin(taskKey(entityType, String(entityId)), profileId);
     }
   };
-
-  // Close dropdowns on click outside or Escape
-  useEffect(() => {
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setPriorityOpen(false);
-        setStatusOpen(false);
-        setSettingsOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setPriorityOpen(false);
-        setStatusOpen(false);
-        setSettingsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
 
   const currentPriority = (priority || 'medium').toLowerCase();
   const currentStatus = (status || 'planning').toLowerCase();
@@ -158,12 +145,13 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
       <div className="grid grid-flow-row sm:grid-flow-col auto-cols-max items-start sm:items-center gap-1.5 sm:gap-2 min-w-0">
         <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 sm:gap-2">
       {/* 1. Priority Dropdown Button */}
-      <div className="relative inline-block">
+      <div className="relative inline-block" ref={priorityAnchorRef}>
         <button
           type="button"
           disabled={!canManage || !onPriorityChange}
           onClick={() => {
             setStatusOpen(false);
+            setSettingsOpen(false);
             setPriorityOpen((v) => !v);
           }}
           className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-xs font-semibold capitalize transition-all ${priorityClass(
@@ -187,8 +175,12 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
         </button>
 
         {priorityOpen && (
-          <div
-            className="dropdown-liquid-glass absolute top-full left-0 mt-1.5 z-[100] w-36 rounded-[8px] border border-gray-200 dark:border-slate-700/80 bg-white dark:bg-[#0a192f] shadow-xl py-1 backdrop-blur-md"
+          <FilterPopover
+            anchorRef={priorityAnchorRef}
+            panelRef={priorityPanelRef}
+            align="left"
+            onClose={() => setPriorityOpen(false)}
+            className="w-36 p-1 grid gap-0.5"
             role="listbox"
           >
             {priorityOptions.map((opt) => (
@@ -201,29 +193,29 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
                     onPriorityChange?.(opt.value);
                   }
                 }}
-                className={`w-full text-left px-3 py-1.5 text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-gray-100 dark:hover:bg-[#0f1e36] transition-colors ${
+                className={`w-full text-left px-3 py-1.5 rounded-[7px] text-xs font-medium border border-transparent grid grid-cols-[minmax(0,1fr)] items-center transition-colors ${
                   currentPriority === opt.value
                     ? 'bg-primary/10 text-primary dark:text-blue-300 dark:bg-blue-950/40 font-bold'
-                    : 'text-gray-700 dark:text-gray-200'
+                    : 'text-gray-700 dark:text-gray-200 hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30'
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${opt.dotClass}`} />
-                <span>{opt.label}</span>
+                <span className="truncate">{opt.label}</span>
               </button>
             ))}
-          </div>
+          </FilterPopover>
         )}
       </div>
 
       {/* 2. Status Dropdown Button */}
       {!hideStatus && (
-        <div className="relative inline-block">
+        <div className="relative inline-block" ref={statusAnchorRef}>
           <button
             type="button"
             disabled={!canChangeStatus}
             onClick={() => {
               if (!canChangeStatus) return;
               setPriorityOpen(false);
+              setSettingsOpen(false);
               setStatusOpen((v) => !v);
             }}
             className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-xs font-semibold border transition-all ${statusVisual.badgeClass} ${
@@ -247,8 +239,12 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
           </button>
 
           {statusOpen && (
-            <div
-              className="dropdown-liquid-glass absolute top-full left-0 mt-1.5 z-[100] w-44 rounded-[8px] border border-gray-200 dark:border-slate-700/80 bg-white dark:bg-[#0a192f] shadow-xl py-1 backdrop-blur-md"
+            <FilterPopover
+              anchorRef={statusAnchorRef}
+              panelRef={statusPanelRef}
+              align="left"
+              onClose={() => setStatusOpen(false)}
+              className="w-44 p-1 grid gap-0.5"
               role="listbox"
             >
               {statusOptions.map((opt) => {
@@ -260,7 +256,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
                   (opt.value === 'pending_approval' && (currentStatus === 'in_qa' || currentStatus === 'in_review' || currentStatus === 'review' || currentStatus === 'pending-approval' || currentStatus === 'chờ duyệt')) ||
                   (opt.value === 'on_hold' && (currentStatus === 'paused' || currentStatus === 'on-hold')) ||
                   (opt.value === 'completed' && (currentStatus === 'done' || currentStatus === 'complete'));
-                const isRestrictedOpt = !canOperateClosing && isRestrictedClosingStatus(opt.value);
+                const isRestrictedOpt = qaOnly ? opt.value !== 'pending_approval' : (!canOperateClosing && isRestrictedClosingStatus(opt.value));
                 return (
                   <button
                     key={opt.value}
@@ -274,23 +270,22 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
                         onStatusChange?.(opt.value);
                       }
                     }}
-                    className={`w-full text-left px-3 py-1.5 text-xs font-medium grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors ${
+                    className={`w-full text-left px-3 py-1.5 rounded-[7px] text-xs font-medium border border-transparent grid grid-cols-[1fr_auto] items-center gap-2 transition-colors ${
                       isRestrictedOpt
                         ? 'opacity-45 cursor-not-allowed text-gray-500 dark:text-slate-400'
-                        : `hover:bg-gray-100 dark:hover:bg-[#0f1e36] cursor-pointer ${
+                        : `cursor-pointer ${
                             isSelected
                               ? 'bg-primary/10 text-primary dark:text-blue-300 dark:bg-blue-950/40 font-bold'
-                              : 'text-gray-700 dark:text-gray-200'
+                              : 'text-gray-700 dark:text-gray-200 hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30'
                           }`
                     }`}
                   >
-                    <span className={`w-2 h-2 rounded-full ${opt.dotClass}`} />
-                    <span className="truncate">{opt.label}</span>
+                    <span className={`truncate ${getStatusTextClass(opt.value)}`}>{opt.label}</span>
                     {isRestrictedOpt ? <Lock size={11} className="text-gray-400 justify-self-end" /> : <span className="w-3" />}
                   </button>
                 );
               })}
-            </div>
+            </FilterPopover>
           )}
         </div>
       )}
@@ -329,8 +324,12 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
             </button>
 
             {settingsOpen && (
-              <div
-                className="dropdown-liquid-glass absolute top-full right-0 mt-1.5 z-[100] w-48 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#0a192f] shadow-xl py-1 backdrop-blur-md"
+              <FilterPopover
+                anchorRef={settingsRef}
+                panelRef={settingsPanelRef}
+                align="right"
+                onClose={() => setSettingsOpen(false)}
+                className="w-48 p-1 grid gap-0.5"
                 role="menu"
               >
                 {canManage && onEdit && (
@@ -340,7 +339,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
                       setSettingsOpen(false);
                       onEdit();
                     }}
-                    className="w-full text-left px-3 py-2 text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors text-gray-700 dark:text-gray-200 cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-[7px] border border-transparent text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30 transition-colors text-gray-700 dark:text-gray-200 cursor-pointer"
                   >
                     <Edit3 size={14} className="text-gray-500 dark:text-gray-400" />
                     <span>{isEn ? 'Edit details' : 'Chỉnh sửa'}</span>
@@ -354,7 +353,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
                       setSettingsOpen(false);
                       setIsLogOpen(true);
                     }}
-                    className="w-full text-left px-3 py-2 text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors text-gray-700 dark:text-gray-200 cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-[7px] border border-transparent text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30 transition-colors text-gray-700 dark:text-gray-200 cursor-pointer"
                   >
                     <History size={14} className="text-gray-500 dark:text-gray-400" />
                     <span>{isEn ? 'Activity log' : 'Nhật ký hoạt động'}</span>
@@ -368,7 +367,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
                       setSettingsOpen(false);
                       handleTogglePin();
                     }}
-                    className="w-full text-left px-3 py-2 text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors text-gray-700 dark:text-gray-200 cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-[7px] border border-transparent text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30 transition-colors text-gray-700 dark:text-gray-200 cursor-pointer"
                   >
                     <StylizedPinIcon size={14} pinned={isPinned} />
                     <span>
@@ -378,7 +377,35 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
                     </span>
                   </button>
                 )}
-              </div>
+
+                {canManage && onHide && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsOpen(false);
+                      onHide();
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors text-amber-600 dark:text-amber-400 cursor-pointer"
+                  >
+                    <EyeOff size={14} />
+                    <span>{t('common.hide')}</span>
+                  </button>
+                )}
+
+                {canManage && onDelete && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsOpen(false);
+                      onDelete();
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs font-medium grid grid-flow-col auto-cols-max items-center gap-2 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-red-600 dark:text-red-400 cursor-pointer"
+                  >
+                    <Trash2 size={14} />
+                    <span>{t('common.delete')}</span>
+                  </button>
+                )}
+              </FilterPopover>
             )}
 
             {/* Standalone Activity Log Popover (detached from settingsOpen dropdown) */}

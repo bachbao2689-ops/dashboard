@@ -1,3 +1,4 @@
+import { BodyPortal } from '../../common/BodyPortal';
 import { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, CalendarDays, ChevronRight, FileText, FolderKanban, Megaphone, X } from '../../common/icons';
 import type { CalendarItem } from '../../../lib/profileCalendar';
@@ -32,7 +33,7 @@ export function CalendarWorkDetail({ item, items, onClose, onBack, onOpen }: { i
   const Icon = item.kind === 'campaign' ? Megaphone : FolderKanban;
   const shadowClass = item.kind === 'campaign' || item.kind === 'campaign_subtask' ? 'shadow-drawer-campaign border-amber-500/20' : item.kind === 'project' || item.kind === 'project_subtask' ? 'shadow-drawer-project border-violet-500/20' : 'shadow-drawer-task border-blue-500/20';
   return (
-    <>
+    <BodyPortal><>
       <div 
         data-drawer-backdrop="true"
         className="fixed inset-0 bg-slate-900/30 dark:bg-slate-900/60 z-[65] xl:hidden backdrop-blur-xs transition-opacity"
@@ -97,6 +98,6 @@ export function CalendarWorkDetail({ item, items, onClose, onBack, onOpen }: { i
         </div>
         <footer className="shrink-0 border-t border-gray-200 bg-white p-4 md:p-5 dark:border-slate-700 dark:bg-slate-800" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}><button type="button" onClick={onClose} className="min-h-11 w-full rounded-xl border border-gray-200 text-sm font-semibold text-primary dark:border-slate-700 dark:text-blue-300 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors">{t('profile.backToCalendar')}</button></footer>
       </aside>
-    </>
+    </></BodyPortal>
   );
 }

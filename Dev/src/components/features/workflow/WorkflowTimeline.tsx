@@ -10,12 +10,14 @@ export function WorkflowTimeline({model}: {model: WorkflowModel}) {
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   if (!currentEntity) return null;
   return (<>
-<div className={`card-hub p-4 rounded-[8px] space-y-2.5 transition-all relative ${
+<div className={`p-0 space-y-2.5 transition-all relative ${
         activeTooltip === 'task_statuses' ? 'z-30' : 'z-10'
       }`}>
 
         {/* Board Header with Task Status Bar, Dropdown Phase Selector & Collapse Toggle (Requirement 3) */}
-        <WorkflowTimelineToolbar model={model}/>
+        <div className={model.isDetailOpen && model.activePhase ? 'hidden xl:block' : ''}>
+          <WorkflowTimelineToolbar model={model}/>
+        </div>
 
         {!phases.length && (
           <div className="py-8 text-center text-sm">

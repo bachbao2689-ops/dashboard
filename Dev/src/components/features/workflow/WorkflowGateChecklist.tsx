@@ -34,7 +34,7 @@ export function WorkflowGateChecklist({model}: {model: WorkflowModel}) {
                     <div className="w-full bg-gray-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden relative">
                       <div className="bg-primary h-2 rounded-full transition-all" style={{ width: `${phaseProgressPct ?? 0}%` }} />
                     </div>
-                    <span className="text-[10px] text-gray-400 mt-1 block">
+                    <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-200 mt-1 block">
                       {doneSubtasksCount}/{totalSubtasksCount} {isEn ? 'tasks completed' : 'task hoàn thành'}
                     </span>
                   </div>
@@ -54,10 +54,10 @@ export function WorkflowGateChecklist({model}: {model: WorkflowModel}) {
                         style={{ width: `${gatePassChancePct ?? 0}%` }}
                       />
                     </div>
-                    <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border mt-1 inline-block ${
-                      readyToApprove ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30' : 'bg-amber-500/15 text-amber-500 border-amber-500/30'
+                    <span className={`text-[10.5px] font-bold mt-1 inline-block ${
+                      readyToApprove ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
                     }`}>
-                      {readinessLabel}
+                      {String(readinessLabel || '').replace(/[✗✕×]/g, '').trim()}
                     </span>
                   </div>
                 </div>
@@ -143,8 +143,8 @@ export function WorkflowGateChecklist({model}: {model: WorkflowModel}) {
                           onChange={() => toggleCriterion(c.id)}
                           className="mt-0.5 rounded text-emerald-600 focus:ring-0 cursor-pointer"
                         />
-                        <div className="min-w-0 text-xs">
-                          <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
+                        <div className="min-w-0 text-xs grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5">
+                          <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
                             <span className={c.checked ? 'font-semibold' : ''}>{c.label}</span>
                             <button
                               type="button"
@@ -165,7 +165,7 @@ export function WorkflowGateChecklist({model}: {model: WorkflowModel}) {
                               <Star size={13} className={c.starred ? 'fill-amber-400 text-amber-400' : ''} />
                             </button>
                           </div>
-                          <span className="text-[10px] text-gray-400 block mt-0.5">{isEn ? `Weight: ${c.weight}%` : `Trọng số: ${c.weight}%`}</span>
+                          <span className="text-[10px] text-gray-400 whitespace-nowrap">{isEn ? `Weight: ${c.weight}%` : `Trọng số: ${c.weight}%`}</span>
                         </div>
                       </label>
                     ))}
@@ -173,24 +173,20 @@ export function WorkflowGateChecklist({model}: {model: WorkflowModel}) {
                 </div>
 
                 {/* Gate Pass Approval Button */}
-                <div className="pt-2 border-t border-gray-200 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center justify-between gap-3">
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                    {readyToApprove ? (isEn ? '✓ Tasks completed. Phase PIC can approve advance.' : '✓ Task đã hoàn thành. PIC Phase có thể duyệt chuyển Phase.') : (isEn ? 'Complete tasks or achieve checklist ≥80% before Gate approval.' : 'Hoàn thành task hoặc checklist đạt ≥80% trước khi PIC Phase duyệt Gate.')}
-                  </p>
-
+                <div className="pt-2 border-t border-gray-200 dark:border-slate-700/80 grid grid-cols-1 items-center justify-items-end gap-2">
                   {canApprove && !['completed','cancelled'].includes(activePhase.status) && (
                     <button
                       type="button"
                       disabled={hub.busy || !readyToApprove}
                       onClick={handleAdvancePhase}
-                      className={`w-full sm:w-auto px-5 py-2.5 rounded-[8px] text-xs font-bold uppercase tracking-wider inline-grid grid-flow-col auto-cols-max items-center justify-center gap-2 transition-all ${
+                      className={`justify-self-end px-3.5 py-1.5 rounded-[8px] text-[11px] font-bold uppercase tracking-wider inline-grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 transition-all ${
                         readyToApprove
                           ? 'bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-bold shadow-lg shadow-emerald-500/30 ring-2 ring-emerald-400/60 animate-pulse hover:scale-[1.02] active:scale-[0.98] cursor-pointer'
                           : 'bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-gray-500 cursor-not-allowed opacity-70'
                       }`}
                     >
-                      <span>{phases[activePhaseIndex + 1] ? (isEn ? `Approve to ${phases[activePhaseIndex + 1].name} →` : 'Phê duyệt qua ' + phases[activePhaseIndex + 1].name + ' →') : (isEn ? 'Complete phase' : 'Hoàn thành phase')}</span>
-                      <ArrowRight size={14} />
+                      <span>{phases[activePhaseIndex + 1] ? (isEn ? `Approve to Phase ${phases[activePhaseIndex + 1].position}` : `Phê duyệt qua Chặng ${phases[activePhaseIndex + 1].position}`) : (isEn ? 'Complete phase' : 'Hoàn thành phase')}</span>
+                      <ArrowRight size={13} />
                     </button>
                   )}
                 </div>

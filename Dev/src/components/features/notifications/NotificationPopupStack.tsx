@@ -1,3 +1,4 @@
+import { BodyPortal } from '../../common/BodyPortal';
 import {useEffect,useRef,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {Check,ChevronUp,Trash2,X} from '../../common/icons';
@@ -76,7 +77,7 @@ export function NotificationPopupStack(){
  );
  const showDevFloatingTools = isAdminAccount || (import.meta.env.DEV && (typeof window !== 'undefined' && (window.location.search.includes('dev=1') || localStorage.getItem('kcoffee_show_dev_tools') === 'true')));
 
- return <>
+ return <BodyPortal><>
   {showDevFloatingTools && (
    <DevFloatingTools
     onTriggerUpdate={()=>void appUpdateService.triggerUpdate()}
@@ -109,5 +110,5 @@ export function NotificationPopupStack(){
      </>}
     </div>;})}
   </div>}
- </>;
+ </></BodyPortal>;
 }

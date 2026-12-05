@@ -253,30 +253,30 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
       {/* Core 2-Column Grid from Departments UI: BURNDOWN: REMAINING TASKS + MEMBER WORKLOAD (% CAPACITY) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
         {/* Left Card: Burndown Chart */}
-        <div className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] p-4 shadow-sm flex flex-col h-[280px]">
-          <div className="flex items-center justify-between mb-1.5">
-            <div className="flex items-center gap-2 min-w-0">
+        <div className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] p-4 shadow-sm grid grid-rows-[auto_minmax(0,1fr)] h-[280px]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 mb-1.5">
+            <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
               <p className="text-xs font-bold tracking-[0.08em] uppercase text-gray-500 dark:text-gray-400 truncate">
                 {t('departments.burndownTitle')}
               </p>
               {selectedDeptName && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">
                   {selectedDeptName}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 shrink-0">
-              <span className="inline-flex items-center gap-1.5">
+            <div className="inline-grid grid-flow-col auto-cols-max items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+              <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                 <i className="w-2.5 h-2.5 rounded-sm bg-[#2a78d6] inline-block" />
                 {t('departments.actual')}
               </span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                 <i className="w-2.5 h-0.5 bg-[#898781] inline-block border-b border-dashed border-[#898781]" />
                 {t('departments.planned')}
               </span>
             </div>
           </div>
-          <div className="flex-1 w-full min-h-0">
+          <div className="w-full h-full min-h-0">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={burndown}
@@ -305,12 +305,12 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                           {t('departments.weekLabel', { label: String(label) })}
                           {selectedDeptName ? ` · ${selectedDeptName}` : ''}
                         </p>
-                        <div className="flex items-center justify-between gap-4 text-blue-600 dark:text-blue-400">
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 text-blue-600 dark:text-blue-400">
                           <span>{t('departments.actualRemaining')}</span>
                           <b>{payload[0].value} task</b>
                         </div>
                         {payload[1] && (
-                          <div className="flex items-center justify-between gap-4 text-gray-500 dark:text-gray-400">
+                          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 text-gray-500 dark:text-gray-400">
                             <span>{t('departments.planned')}</span>
                             <b>{payload[1].value} task</b>
                           </div>
@@ -365,8 +365,7 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                   </button>
                   {showCapacityInfo && (
                     <div
-                      className="absolute left-0 top-6 z-50 w-80 sm:w-96 p-3.5 rounded-[8px] bg-white/95 dark:bg-[#0f1a2c]/95 backdrop-blur-2xl border border-blue-400/60 dark:border-blue-500/60 shadow-2xl text-xs space-y-2.5 max-h-[75vh] overflow-y-auto custom-scrollbar"
-                      style={{ WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' }}
+                      className="popup-liquid-glass absolute left-0 top-6 z-50 w-80 sm:w-96 p-3.5 rounded-[8px] border border-blue-400/60 dark:border-blue-500/60 shadow-2xl text-xs space-y-2.5 max-h-[75vh] overflow-y-auto custom-scrollbar"
                     >
                       <div className="grid grid-cols-[1fr_auto] items-center gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-700/80">
                         <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
@@ -455,7 +454,7 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                     className="w-full grid grid-cols-[24px_minmax(76px,115px)_1fr_auto] gap-2 items-center text-xs text-left px-2 py-1.5"
                     title={`${m.name}: ${m.activeTasksCount} task đang mở (${m.capacityPercentage}% capacity)`}
                   >
-                    <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-[10px] flex items-center justify-center shrink-0 overflow-hidden">
+                    <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-[10px] grid place-items-center overflow-hidden">
                       {m.avatar_url ? (
                         <img src={m.avatar_url} alt="" className="w-full h-full object-cover" />
                       ) : (
@@ -472,21 +471,21 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                     </div>
                     <div className="h-2 rounded-full bg-gray-100 dark:bg-slate-700 overflow-hidden relative">
                       <div
-                        className={`h-full rounded-full transition-all ${
+                        style={{ '--bar-w': `${barWidth}%` } as React.CSSProperties}
+                        className={`h-full w-[var(--bar-w)] rounded-full transition-all ${
                           isOverload ? 'bg-[#d03b3b]' : 'bg-[#2a78d6]'
                         }`}
-                        style={{ width: `${barWidth}%` }}
                       />
                       {/* 100% threshold marker */}
                       <span
-                        className="absolute top-0 bottom-0 w-[1px] bg-gray-400 dark:bg-gray-500"
-                        style={{ left: `${thresholdPos}%` }}
+                        style={{ '--threshold-left': `${thresholdPos}%` } as React.CSSProperties}
+                        className="absolute top-0 bottom-0 left-[var(--threshold-left)] w-[1px] bg-gray-400 dark:bg-gray-500"
                         title={t('departments.capacityThreshold')}
                       />
                     </div>
-                    <div className="flex items-center justify-end gap-1.5 shrink-0">
+                    <div className="inline-grid grid-flow-col auto-cols-max items-center justify-end gap-1.5">
                       {isWarning && (
-                        <span title={t('workload.warning')} className="inline-flex">
+                        <span title={t('workload.warning')} className="inline-grid place-items-center">
                           <AlertTriangle
                             className={`w-3 h-3 ${
                               isOverload ? 'text-red-600 dark:text-red-400' : 'text-amber-500'
@@ -514,7 +513,7 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                   {/* Inline Task Breakdown when PIC is clicked */}
                   {isSelected && (
                     <div className="px-3 pb-2.5 pt-1.5 border-t border-blue-100 dark:border-slate-600/70 space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
                         <span>
                           {t('dashboard.openTasks')}: <b className="text-gray-800 dark:text-gray-200">{m.activeTasksCount}</b> ({m.capacityPercentage}% capacity theo mức ưu tiên và hạn công việc)
                         </span>
@@ -531,7 +530,7 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                           {m.tasks.map((task: any) => (
                             <li
                               key={task.id}
-                              className="flex items-center justify-between gap-2 text-xs bg-white/90 dark:bg-slate-800/90 px-2.5 py-1.5 rounded-lg border border-gray-100 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500/50 transition-colors"
+                              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs bg-white/90 dark:bg-slate-800/90 px-2.5 py-1.5 rounded-lg border border-gray-100 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500/50 transition-colors"
                             >
                               <button
                                 type="button"
@@ -539,12 +538,12 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                                   e.stopPropagation();
                                   navigate(taskLink(task.id));
                                 }}
-                                className="flex items-center gap-2 min-w-0 flex-1 text-left text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400"
+                                className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 min-w-0 text-left text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400"
                               >
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#2a78d6] shrink-0" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#2a78d6]" />
                                 <span className="truncate font-medium">{task.title}</span>
                               </button>
-                              <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
+                              <span className="text-[10px] text-gray-400 dark:text-gray-500">
                                 {displayDate(task.due_date)}
                               </span>
                             </li>
@@ -571,9 +570,9 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
             <div
               className={`${
                 showHeatmap ? 'lg:col-span-7' : 'col-span-full'
-              } bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] p-4 shadow-sm flex flex-col h-[280px]`}
+              } bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] p-4 shadow-sm grid grid-rows-[auto_minmax(0,1fr)] h-[280px]`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 mb-2">
                 <div>
                   <p className="text-xs font-bold tracking-[0.08em] uppercase text-gray-500 dark:text-gray-400">
                     {lang === 'en' ? 'WORKLOAD STATUS ALLOCATION BY MEMBER' : 'PHÂN BỔ TRẠNG THÁI CÔNG VIỆC THEO THÀNH VIÊN'}
@@ -583,22 +582,22 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-grid grid-flow-col auto-cols-max items-center gap-3">
                   {/* Legend */}
-                  <div className="flex flex-wrap items-center gap-2.5 text-xs text-gray-500 dark:text-gray-400">
-                    <span className="inline-flex items-center gap-1">
+                  <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2.5 text-xs text-gray-500 dark:text-gray-400">
+                    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1">
                       <i className="w-2.5 h-2.5 rounded-sm bg-[#2a78d6] inline-block" />
                       {t('departments.kpiCompletion')}
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1">
                       <i className="w-2.5 h-2.5 rounded-sm bg-[#85B7EB] inline-block" />
                       {t('departments.kpiInProgress')}
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1">
                       <i className="w-2.5 h-2.5 rounded-sm bg-[#c3c2b7] dark:bg-[#64748b] inline-block" />
                       {t('departments.filterTodo')}
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1">
                       <i className="w-2.5 h-2.5 rounded-sm bg-[#d03b3b] inline-block" />
                       {t('departments.kpiOverdue')}
                     </span>
@@ -608,7 +607,7 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                   <div
                     role="group"
                     aria-label="Chế độ hiển thị biểu đồ phân bổ trạng thái"
-                    className="inline-flex items-center gap-0.5 p-0.5 rounded-[6px] bg-gray-100 dark:bg-slate-700/80 border border-gray-200 dark:border-slate-600"
+                    className="inline-grid grid-flow-col auto-cols-max items-center gap-0.5 p-0.5 rounded-[6px] bg-gray-100 dark:bg-slate-700/80 border border-gray-200 dark:border-slate-600"
                   >
                     <button
                       type="button"
@@ -640,7 +639,7 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                 </div>
               </div>
 
-              <div className="flex-1 w-full min-h-0 relative">
+              <div className="w-full h-full min-h-0 relative">
                 <ResponsiveContainer width="100%" height="100%">
                   {comparisonChartMode === 'horizontal' ? (
                     <BarChart
@@ -681,33 +680,33 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                           const d = payload[0].payload;
                           return (
                             <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-lg p-2.5 text-xs z-50">
-                              <p className="font-semibold text-gray-900 dark:text-white mb-1.5 flex items-center justify-between gap-4">
+                              <p className="font-semibold text-gray-900 dark:text-white mb-1.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
                                 <span>{d.name}</span>
                                 <span className="text-blue-600 dark:text-blue-400 font-bold">
                                   {d.completionPct}% {t('departments.completionSuffix')}
                                 </span>
                               </p>
                               <div className="space-y-1 text-gray-600 dark:text-gray-300">
-                                <div className="flex justify-between gap-3">
-                                  <span className="flex items-center gap-1.5">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                                  <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                                     <i className="w-2 h-2 rounded-full bg-[#2a78d6]" /> {t('departments.kpiCompletion')}:
                                   </span>
                                   <b className="text-gray-900 dark:text-white">{d.done}</b>
                                 </div>
-                                <div className="flex justify-between gap-3">
-                                  <span className="flex items-center gap-1.5">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                                  <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                                     <i className="w-2 h-2 rounded-full bg-[#85B7EB]" /> {t('departments.kpiInProgress')}:
                                   </span>
                                   <b className="text-gray-900 dark:text-white">{d.doing}</b>
                                 </div>
-                                <div className="flex justify-between gap-3">
-                                  <span className="flex items-center gap-1.5">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                                  <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                                     <i className="w-2 h-2 rounded-full bg-[#c3c2b7]" /> {t('departments.filterTodo')}:
                                   </span>
                                   <b className="text-gray-900 dark:text-white">{d.todo}</b>
                                 </div>
-                                <div className="flex justify-between gap-3">
-                                  <span className="flex items-center gap-1.5">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                                  <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                                     <i className="w-2 h-2 rounded-full bg-[#d03b3b]" /> {t('departments.kpiOverdue')}:
                                   </span>
                                   <b className="text-red-600 dark:text-red-400 font-bold">{d.late}</b>
@@ -769,33 +768,33 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                           const d = payload[0].payload;
                           return (
                             <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-lg p-2.5 text-xs z-50">
-                              <p className="font-semibold text-gray-900 dark:text-white mb-1.5 flex items-center justify-between gap-4">
+                              <p className="font-semibold text-gray-900 dark:text-white mb-1.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
                                 <span>{d.name}</span>
                                 <span className="text-blue-600 dark:text-blue-400 font-bold">
                                   {d.completionPct}% {t('departments.completionSuffix')}
                                 </span>
                               </p>
                               <div className="space-y-1 text-gray-600 dark:text-gray-300">
-                                <div className="flex justify-between gap-3">
-                                  <span className="flex items-center gap-1.5">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                                  <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                                     <i className="w-2 h-2 rounded-full bg-[#2a78d6]" /> {t('departments.kpiCompletion')}:
                                   </span>
                                   <b className="text-gray-900 dark:text-white">{d.done}</b>
                                 </div>
-                                <div className="flex justify-between gap-3">
-                                  <span className="flex items-center gap-1.5">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                                  <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                                     <i className="w-2 h-2 rounded-full bg-[#85B7EB]" /> {t('departments.kpiInProgress')}:
                                   </span>
                                   <b className="text-gray-900 dark:text-white">{d.doing}</b>
                                 </div>
-                                <div className="flex justify-between gap-3">
-                                  <span className="flex items-center gap-1.5">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                                  <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                                     <i className="w-2 h-2 rounded-full bg-[#c3c2b7]" /> {t('departments.filterTodo')}:
                                   </span>
                                   <b className="text-gray-900 dark:text-white">{d.todo}</b>
                                 </div>
-                                <div className="flex justify-between gap-3">
-                                  <span className="flex items-center gap-1.5">
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                                  <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                                     <i className="w-2 h-2 rounded-full bg-[#d03b3b]" /> {t('departments.kpiOverdue')}:
                                   </span>
                                   <b className="text-red-600 dark:text-red-400 font-bold">{d.late}</b>
@@ -831,9 +830,9 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
             <div
               className={`${
                 showComparisonChart ? 'lg:col-span-5' : 'col-span-full'
-              } bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] p-4 shadow-sm flex flex-col h-[280px] justify-between`}
+              } bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] p-4 shadow-sm grid grid-rows-[auto_minmax(0,1fr)] h-[280px] content-between`}
             >
-              <div className="flex items-center justify-between mb-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center mb-2">
                 <p className="text-xs font-bold tracking-[0.08em] uppercase text-gray-500 dark:text-gray-400">
                   {t('departments.workloadTitle')}
                 </p>
@@ -842,7 +841,7 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-[96px_repeat(4,1fr)] gap-1 text-xs overflow-y-auto custom-scrollbar pr-1">
+              <div className="grid grid-cols-[96px_repeat(4,minmax(0,1fr))] gap-1 text-xs overflow-y-auto custom-scrollbar pr-1">
                 <div />
                 {[1, 2, 3, 4].map((num) => (
                   <div
@@ -872,8 +871,8 @@ export const TeamWorkloadVisuals: React.FC<TeamWorkloadVisualsProps> = ({
                       return (
                         <div
                           key={`${row.id}-w${idx}`}
-                          style={{ backgroundColor: bgColor }}
-                          className={`py-1 text-center rounded text-xs font-medium ${
+                          style={{ '--heat-bg': bgColor } as React.CSSProperties}
+                          className={`py-1 text-center rounded text-xs font-medium bg-[var(--heat-bg)] ${
                             isOverload
                               ? 'text-white font-bold shadow-sm'
                               : 'text-gray-900 dark:text-gray-100'

@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import '../styles/workflow.css';
 import {useWorkflowManagement} from '../hooks/useWorkflowManagement';
 import {WorkflowHeader} from '../components/features/workflow/WorkflowHeader';
@@ -72,44 +73,59 @@ export function WorkflowManagement() {
  if (hub.loading) return <div className="p-6 space-y-5 animate-pulse"><div className="card-hub h-40"/><div className="card-hub h-64"/></div>;
  if (!currentEntity) {
   return (
-   <div className="workflow-management-page w-full p-3 sm:p-6 pb-28 md:pb-32 space-y-6 relative">
+   <div className="workflow-management-page w-full pb-12 space-y-4 relative">
     <WorkflowHubView model={model} />
    </div>
   );
  }
 
  return (
-  <div className="workflow-management-page w-full grid grid-cols-1 p-3 sm:p-6 pb-28 md:pb-32 gap-6 relative">
-   <WorkflowHeader model={model}/>
+  <div className="workflow-management-page w-full grid grid-cols-1 pb-12 gap-4 relative">
+   <div className={model.isDetailOpen && model.activePhase ? 'hidden xl:block' : ''}>
+    <WorkflowHeader model={model}/>
+   </div>
    <WorkflowTimeline model={model}/>
-   <WorkflowCharts model={model}/>
+   <div className={model.isDetailOpen && model.activePhase ? 'hidden xl:block' : ''}>
+    <WorkflowCharts model={model}/>
+   </div>
 
-   {detailDrawerOpen && (
-    <div
-     data-drawer-backdrop="true"
-     className="fixed inset-0 bg-slate-900/30 dark:bg-slate-900/60 z-[65] xl:hidden backdrop-blur-xs transition-opacity"
-     onClick={closeDrawer}
-     aria-hidden="true"
-    />
-   )}
+   {typeof document !== 'undefined' && createPortal(
+    <>
+     {detailDrawerOpen && (
+      <div
+       data-drawer-backdrop="true"
+       className="fixed inset-0 bg-slate-900/30 dark:bg-slate-900/60 z-[65] xl:hidden xl:backdrop-blur-xs transition-opacity"
+       onClick={closeDrawer}
+       aria-hidden="true"
+      />
+     )}
 
-   {/* Persistent Right Detail Panel — synced with Projects/Campaigns (zero slide replay, no Back on root Project/Campaign) */}
-   <div
-    ref={detailDrawerRef}
-    inert={!detailDrawerOpen}
-    aria-hidden={!detailDrawerOpen}
-    style={{ '--panel-width': `${drawerWidth}px` } as React.CSSProperties}
-    className={`dashboard-detail-drawer bg-white dark:bg-[#0a192f] shrink-0 ${
-     detailDrawerOpen
-      ? 'w-full max-w-full xl:max-w-[min(var(--panel-width),50vw)] xl:w-[var(--panel-width)] opacity-100 pointer-events-auto border ' +
-        (activeParentDrawer?.kind === 'campaign'
-         ? 'shadow-drawer-campaign border-amber-500/20'
-         : activeParentDrawer?.kind === 'project'
-          ? 'shadow-drawer-project border-violet-500/20'
-          : 'shadow-drawer-task border-blue-500/20')
-      : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'
-    } z-[70] ${!drawerResizing ? 'transition-[width,opacity] duration-200 ease-out' : ''}`}
-   >
+     {/* Persistent Right Detail Panel — synced with Projects/Campaigns (zero slide replay, no Back on root Project/Campaign) */}
+     <div
+      ref={detailDrawerRef}
+      inert={!detailDrawerOpen}
+      aria-hidden={!detailDrawerOpen}
+      data-lg-tint={
+        activeParentDrawer?.kind === 'campaign'
+          ? 'campaign'
+          : activeParentDrawer?.kind === 'project'
+            ? 'project'
+            : selectedTask?.status === 'done' || selectedTask?.status === 'completed'
+              ? 'done'
+              : 'task'
+      }
+      style={{ '--panel-width': `${drawerWidth}px` } as React.CSSProperties}
+      className={`dashboard-detail-drawer bg-white dark:bg-[#0a192f] shrink-0 ${
+       detailDrawerOpen
+        ? 'w-full max-w-full xl:max-w-[min(var(--panel-width),50vw)] xl:w-[var(--panel-width)] opacity-100 pointer-events-auto border ' +
+          (activeParentDrawer?.kind === 'campaign'
+           ? 'shadow-drawer-campaign border-amber-500/20'
+           : activeParentDrawer?.kind === 'project'
+            ? 'shadow-drawer-project border-violet-500/20'
+            : 'shadow-drawer-task border-blue-500/20')
+        : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'
+      } z-[95] xl:z-[70] ${!drawerResizing ? 'transition-[width,opacity] duration-200 ease-out' : ''}`}
+     >
     {detailDrawerOpen && (
      <div
       onMouseDown={(e) => { e.preventDefault(); setDrawerResizing(true); }}
@@ -181,7 +197,10 @@ export function WorkflowManagement() {
       />
      )
     ) : null}
-   </div>
+     </div>
+    </>,
+    document.body
+   )}
 
    <WorkflowModals model={model}/>
   </div>

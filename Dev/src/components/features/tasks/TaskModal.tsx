@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import toast from "react-hot-toast";
 import React, { useState, useEffect } from 'react';
 import { X } from '../../common/icons';
@@ -186,25 +187,27 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onSuccess
     : [];
   const visibleProjects = projects;
 
-  return (
+  const drawerNode = (
     <>
       {isOpen && (
         <div 
-          className="xl:hidden fixed inset-0 bg-slate-900/40 dark:bg-slate-900/60 z-[65] transition-opacity backdrop-blur-xs"
+          data-drawer-backdrop="true"
+          className="xl:hidden fixed inset-0 bg-slate-900/40 dark:bg-slate-900/60 z-[65] transition-opacity xl:backdrop-blur-xs"
           onClick={onClose}
           aria-hidden="true"
         />
       )}
       <div 
+        data-task-detail="true"
         style={{ '--drawer-width': `${width}px` } as React.CSSProperties} 
         className={`dashboard-detail-drawer bg-white dark:bg-slate-800 shrink-0 ${isOpen ? 'w-full max-w-full xl:max-w-[calc(100vw-32px)] xl:w-[var(--drawer-width)] xl:max-w-[min(var(--drawer-width),50vw)] shadow-drawer-task border border-blue-500/20 opacity-100 pointer-events-auto drawer-slide-in' : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'} z-[75] ${!resizing ? 'transition-[width,opacity] duration-300 ease-out' : ''}`}
       >
         {isOpen && (
-          <>
+          <div className="grid grid-rows-[auto_minmax(0,1fr)] min-h-0 h-full overflow-hidden relative">
             <div onMouseDown={() => setResizing(true)} className="hidden xl:block absolute left-0 inset-y-0 w-2 -translate-x-1/2 cursor-col-resize z-10" />
             
-            <div className="flex justify-between items-center px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
-              <div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 xl:px-6 xl:py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
+              <div className="min-w-0">
                 <h3 className="font-bold text-xl text-gray-900 dark:text-white">{t('tasks.createTitle')}</h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('tasks.createSubtitle')}</p>
               </div>
@@ -218,8 +221,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onSuccess
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} aria-busy={loading} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="min-h-0 min-w-0 p-6 md:p-8 overflow-y-auto custom-scrollbar flex-1 space-y-4">
+            <form onSubmit={handleSubmit} aria-busy={loading} className="grid grid-rows-[minmax(0,1fr)_auto] min-h-0 h-full overflow-hidden">
+              <div className="min-h-0 min-w-0 p-4 md:p-6 xl:p-8 overflow-y-auto custom-scrollbar space-y-4">
                 <fieldset disabled={loading} className="min-w-0 space-y-4">
                   <div>
                     <label className="block text-sm font-semibold text-gray-800 dark:text-gray-200 mb-1">
@@ -247,7 +250,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onSuccess
                           {departments.map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
                         </select>
                       ) : (
-                        <div className="flex min-h-11 items-center truncate rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 font-medium text-gray-900 dark:border-slate-700 dark:bg-slate-900/50 dark:text-white" title={departmentName}>{departmentName}</div>
+                        <div className="grid min-h-11 items-center truncate rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 font-medium text-gray-900 dark:border-slate-700 dark:bg-slate-900/50 dark:text-white" title={departmentName}>{departmentName}</div>
                       )}
                     </div>
                     <div>
@@ -381,28 +384,40 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onSuccess
                   </div>
                 </fieldset>
               </div>
-
-              <div className="p-4 md:p-5 border-t border-gray-200 dark:border-slate-700 flex gap-3 shrink-0 bg-white dark:bg-slate-800" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-                <button 
-                  type="button" 
-                  disabled={loading} 
-                  onClick={onClose} 
-                  className="flex-1 px-4 py-2.5 border border-gray-200 dark:border-slate-700 rounded-xl font-bold text-sm hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button 
-                  disabled={loading || directory.loading || !!directory.error || !title.trim() || !departmentId}
-                  type="submit" 
-                  className="min-w-0 flex-1 disabled:opacity-50 px-4 py-2.5 bg-[#002e6d] hover:bg-[#001f4d] text-white font-bold text-sm rounded-xl transition-colors shadow-sm"
-                >
-                  {loading ? t('tasks.creating') : t('tasks.createBtn')}
-                </button>
-              </div>
+              {(() => {
+                const canSubmitTask = Boolean(title.trim() && departmentId && !directory.loading && !directory.error);
+                return (
+                  <div
+                    aria-hidden={!canSubmitTask}
+                    className={`grid transition-all duration-200 ease-out shrink-0 ${
+                      canSubmitTask
+                        ? 'grid-rows-[1fr] opacity-100 translate-y-0'
+                        : 'grid-rows-[0fr] opacity-0 translate-y-2 pointer-events-none'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="px-4 xl:px-6 pt-2" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
+                        <button
+                          disabled={loading || !canSubmitTask}
+                          tabIndex={canSubmitTask ? 0 : -1}
+                          type="submit"
+                          className="w-full px-4 py-2.5 bg-[#002e6d] hover:bg-[#001f4d] dark:bg-sky-600 dark:hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-sm rounded-[8px] shadow-sm cursor-pointer transition-colors"
+                        >
+                          {loading ? t('tasks.creating') : t('tasks.createBtn')}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </form>
-          </>
+          </div>
         )}
       </div>
     </>
   );
+  if (typeof document !== 'undefined') {
+    return createPortal(drawerNode, document.body);
+  }
+  return drawerNode;
 };

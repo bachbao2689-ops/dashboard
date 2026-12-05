@@ -226,7 +226,7 @@ export const ProfileKpis: React.FC<{ role: string }> = ({ role }) => {
                 role="tooltip"
                 onMouseEnter={() => setActiveTooltip(metric.id)}
                 onMouseLeave={() => setActiveTooltip(null)}
-                className={`absolute z-[70] ${getTooltipAlignClass(index)} top-full mt-2 w-64 sm:w-72 p-3 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-gray-200/90 dark:border-slate-700/90 shadow-xl animate-fade-in-up text-left`}
+                className={`absolute z-[70] ${getTooltipAlignClass(index)} top-full mt-2 w-64 sm:w-72 p-3 rounded-xl bg-white/95 dark:bg-slate-900/95 popup-liquid-glass border border-gray-200/90 dark:border-slate-700/90 shadow-xl animate-fade-in-up text-left`}
               >
                 <div className="flex items-center gap-2 mb-2 pb-1.5 border-b border-gray-100 dark:border-slate-800">
                   <span className={`p-1 rounded-md bg-gray-100 dark:bg-slate-800 ${metric.tone}`}>

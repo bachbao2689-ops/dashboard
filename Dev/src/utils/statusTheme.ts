@@ -88,4 +88,24 @@ export const getStatusBadgeVisual = (statusVal?: string | null) => {
   };
 };
 
+export const getStatusTextClass = (statusVal?: string | null) => {
+  const s = (statusVal || '').toLowerCase().trim().replace(/[ _]+/g, '-');
+  if (['deleted', 'đã-xóa', 'rejected', 'từ-chối', 'overdue', 'quá-hạn', 'scoping'].includes(s)) {
+    return 'text-rose-600 dark:text-rose-400';
+  }
+  if (['completed', 'complete', 'done', 'hoàn-thành', 'approved', 'đã-duyệt'].includes(s)) {
+    return 'text-emerald-600 dark:text-emerald-400';
+  }
+  if (['pending-approval', 'in-qa', 'in-review', 'review', 'chờ-duyệt', 'on-hold', 'paused', 'holding', 'tạm-dừng', 'pending', 'đang-chờ'].includes(s)) {
+    return 'text-amber-600 dark:text-amber-400';
+  }
+  if (['active', 'in-progress', 'doing', 'đang-làm', 'đang-thực-hiện'].includes(s)) {
+    return 'text-sky-600 dark:text-sky-400';
+  }
+  if (['planning', 'lên-kế-hoạch', 'planned'].includes(s)) {
+    return 'text-purple-600 dark:text-purple-400';
+  }
+  return 'text-slate-600 dark:text-slate-300';
+};
+
 export const priorityColor = (value: string) => /urgent|high|cao|khẩn/i.test(value) ? '#fb7185' : /medium|trung/i.test(value) ? '#fbbf24' : '#38bdf8';

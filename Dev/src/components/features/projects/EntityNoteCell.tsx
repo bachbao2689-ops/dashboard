@@ -646,7 +646,7 @@ export const EntityNoteCell: React.FC<EntityNoteCellProps> = ({
                 left: `${bubblePos.left}px`,
                 zIndex: 99999,
               }}
-              className="bg-[#0a192f] text-white border border-slate-700/90 rounded-[8px] px-2 py-1 shadow-2xl backdrop-blur-xs animate-in fade-in zoom-in-95 duration-100"
+              className="bg-[#0a192f] text-white border border-slate-700/90 rounded-[8px] px-2 py-1 shadow-2xl popup-liquid-glass animate-in fade-in zoom-in-95 duration-100"
             >
               {showLinkInput ? (
                 <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 py-0.5">

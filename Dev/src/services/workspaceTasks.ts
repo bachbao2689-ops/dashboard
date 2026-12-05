@@ -86,13 +86,13 @@ async function isActorPhasePicForTask(target: ReturnType<typeof taskTarget>, act
   }
 }
 
-export async function updateTrackedTask(key:string,values:Record<string,unknown>, expectedUpdatedAt?: string | null, options?: { isPhasePic?: boolean }) {
+export async function updateTrackedTask(key:string,values:Record<string,unknown>, expectedUpdatedAt?: string | null, options?: { isPhasePic?: boolean; isCreator?: boolean; isParentPic?: boolean; isOwnTeamLeader?: boolean }) {
   const actorProfile = useAuthStore.getState().profile;
   const target=taskTarget(key);
   if (actorProfile && !canCloseOrCancelTask(actorProfile, options) && (isRestrictedClosingStatus(String(values.status ?? '')) || isRestrictedClosingStatus(String(values.workflow_status ?? '')))) {
-    const isPhasePic = await isActorPhasePicForTask(target, actorProfile.id);
-    if (!isPhasePic) {
-      throw new Error('Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Completed / Canceled.');
+    const allowed = (await isActorPhasePicForTask(target, actorProfile.id)) || (await canCompleteTrackedTask(key));
+    if (!allowed) {
+      throw new Error('Chỉ Admin, Manager, Leader đội sở hữu, Người tạo, PIC chính hoặc PIC Phase mới được thao tác trạng thái Hoàn thành / Hủy.');
     }
   }
   if (target.checklistItemId) {
@@ -127,12 +127,12 @@ export async function canCompleteTrackedTask(key:string) {
  if(error)throw error;
  return data===true;
 }
-export async function completeTrackedTask(key:string, options?: { isPhasePic?: boolean }) {
+export async function completeTrackedTask(key:string, options?: { isPhasePic?: boolean; isCreator?: boolean; isParentPic?: boolean; isOwnTeamLeader?: boolean }) {
  const actorProfile = useAuthStore.getState().profile;
  const target=taskTarget(key);
  if (actorProfile && !canCloseOrCancelTask(actorProfile, options)) {
-  const isPhasePic = await isActorPhasePicForTask(target, actorProfile.id);
-  if (!isPhasePic) throw new Error('Chỉ Admin, Manager, Leader hoặc PIC Phase mới được thao tác trạng thái Hoàn thành.');
+  const allowed = (await isActorPhasePicForTask(target, actorProfile.id)) || (await canCompleteTrackedTask(key));
+  if (!allowed) throw new Error('Chỉ Admin, Manager, Leader đội sở hữu, Người tạo, PIC chính hoặc PIC Phase mới được thao tác trạng thái Hoàn thành.');
  }
  if(target.checklistItemId){
   if(!(await canCompleteTrackedTask(key)))throw new Error('Bạn không có quyền hoàn thành đầu việc này.');
@@ -145,7 +145,7 @@ export async function completeTrackedTask(key:string, options?: { isPhasePic?: b
 }
 export const activeWorkspaceTasks=(tasks:Task[])=>tasks.filter(taskActive);
 
-export async function completeTrackedTasks(keys:string[], options?: { isPhasePic?: boolean }){
+export async function completeTrackedTasks(keys:string[], options?: { isPhasePic?: boolean; isCreator?: boolean; isParentPic?: boolean; isOwnTeamLeader?: boolean }){
  const actorProfile = useAuthStore.getState().profile;
  const unique=[...new Set(keys)];
  if (actorProfile && !canCloseOrCancelTask(actorProfile, options)) {

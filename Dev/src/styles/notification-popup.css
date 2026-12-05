@@ -18,7 +18,7 @@
 /* Expanded list: replaces the stack so staff can read every message. */
 .notif-panel{position:fixed;z-index:9500;top:calc(12px + env(safe-area-inset-top,0px));right:16px;width:min(360px,calc(100vw - 32px));overflow:hidden;
  display:grid;grid-template-rows:auto minmax(0,1fr);max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
- box-shadow:0 18px 40px -12px rgba(18,48,94,.2);animation:notif-in .4s cubic-bezier(.22,1,.36,1) both}
+ box-shadow:0 18px 40px -12px rgba(18,48,94,.2);transform-origin:top;animation:notif-in 280ms cubic-bezier(.22,1,.36,1) both}
 @media (max-width:1279px){.notif-panel{max-height:calc(100dvh - 104px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}}
 .notif-panel-list{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .notif-row{border-left:3px solid rgba(var(--tone),.85)}
@@ -56,8 +56,8 @@
 .notif-action:hover{background:rgba(148,163,184,.18);color:#0f172a}
 .dark .notif-action:hover{color:#f1f5f9}
 
-/* Header bell glows in the newest unread track color. */
-.notif-bell{display:inline-grid;place-items:center;--tone:100,116,139;filter:drop-shadow(0 0 5px rgba(var(--tone),.75));animation:notif-bell-glow 2.2s ease-in-out infinite alternate}
+/* Header bell in the newest unread track color (no infinite animation). */
+.notif-bell{display:inline-grid;place-items:center;--tone:100,116,139}
 @keyframes notif-bell-glow{from{filter:drop-shadow(0 0 2px rgba(var(--tone),.4))}to{filter:drop-shadow(0 0 7px rgba(var(--tone),.95))}}
 @media (prefers-reduced-motion:reduce){.notif-bell{animation:none}}
 
@@ -99,7 +99,6 @@
  background:linear-gradient(135deg,rgba(var(--tone),.18) 0%,rgba(var(--tone),.08) 100%);
  border:2px solid rgba(var(--tone),.45);
  box-shadow:0 0 0 1.5px rgba(18,48,94,.06),0 4px 12px -2px rgba(var(--tone),.32),0 2px 4px rgba(18,48,94,.06);
- animation:notif-icon-glow 2.2s ease-in-out infinite alternate;
 }
 @keyframes notif-icon-glow{
  from{box-shadow:0 0 0 1.5px rgba(18,48,94,.06),0 2px 8px -1px rgba(var(--tone),.25),0 2px 4px rgba(18,48,94,.06)}
@@ -114,11 +113,55 @@
 }
 
 /* Liquid-glass surfaces (GUIDELINE/style.md): frosted gradient, strong blur+saturate, layered floating shadow. */
-.notif-glass{background:linear-gradient(135deg,rgba(255,255,255,.8) 0%,rgba(228,241,255,.6) 100%)!important;-webkit-backdrop-filter:blur(28px) saturate(190%)!important;backdrop-filter:blur(28px) saturate(190%)!important;
+.notif-glass{background:linear-gradient(var(--lg-sheen-angle,155deg),rgb(255 255 255 / var(--lg-opacity,.76)),rgb(236 245 255 / calc(var(--lg-opacity,.76) * .92)))!important;-webkit-backdrop-filter:blur(var(--lg-blur,20px)) saturate(var(--lg-saturation,160%))!important;backdrop-filter:blur(var(--lg-blur,20px)) saturate(var(--lg-saturation,160%))!important;
  border:1px solid rgba(255,255,255,.85)!important;box-shadow:0 12px 28px -6px rgba(0,46,109,.18),0 4px 12px -2px rgba(0,46,109,.08),inset 0 1px 0 rgba(255,255,255,.9)!important}
-.dark .notif-glass{background:linear-gradient(135deg,rgba(15,23,42,.88) 0%,rgba(9,17,34,.78) 100%)!important;border-color:rgba(59,130,246,.24)!important;
+.dark .notif-glass{background:linear-gradient(var(--lg-sheen-angle,155deg),rgb(24 43 66 / var(--lg-opacity,.76)),rgb(11 22 38 / min(0.96,calc(var(--lg-opacity,.76) + .08))))!important;-webkit-backdrop-filter:blur(var(--lg-blur,20px)) saturate(var(--lg-saturation,160%))!important;backdrop-filter:blur(var(--lg-blur,20px)) saturate(var(--lg-saturation,160%))!important;border-color:rgba(59,130,246,.24)!important;
  box-shadow:0 22px 48px -12px rgba(0,0,0,.7),0 6px 16px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)!important}
+.notif-card.notif-glass{border-left-color:rgba(var(--tone),.85)!important}
 .notif-card.notif-glass[data-depth]:not([data-depth="0"]){box-shadow:0 12px 26px -10px rgba(18,48,94,.26)!important}
 .notif-row{background:transparent;transition:background-color .2s}
 .notif-row:hover{background:rgba(var(--tone),.05)}
 .dark .notif-row:hover{background:rgba(148,163,184,.08)}
+
+/* Stacked Top-Center Toast Host (Brief/Notification UI:UX - All status.mp4) */
+.dashboard-toast-host {
+  width: min(420px, calc(100vw - 24px));
+  min-width: min(280px, calc(100vw - 24px));
+}
+
+@keyframes dashboardToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, var(--toast-y, 0px), 0) scale(var(--toast-scale, 1));
+  }
+}
+
+.dashboard-toast-item {
+  z-index: var(--toast-z, 40);
+  transform: translate3d(0, var(--toast-y, 0px), 0) scale(var(--toast-scale, 1));
+  transform-origin: top right;
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease;
+  animation: dashboardToastIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (hover: none) {
+  .dashboard-toast-close {
+    opacity: 0.92;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-toast-item {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+html[data-lg-mode="smooth"] .dashboard-toast-item {
+  transition-duration: 180ms;
+}
+

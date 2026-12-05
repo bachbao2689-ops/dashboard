@@ -118,10 +118,10 @@ export function MemberManagement() {
   };
 
   return (
-    <div className="p-1 sm:p-2 pb-12">
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] md:items-center justify-between gap-4 py-2 sm:py-2.5 mb-4 shrink-0 relative z-50">
+    <div className="w-full pb-12 space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] md:items-center justify-between gap-3 min-h-[36px] pb-3 border-b border-gray-200/70 dark:border-slate-800/80 shrink-0 relative z-50">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">{t('members.title')}</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">{t('members.title')}</h1>
         </div>
         
         <div className="mobile-actions-row grid grid-flow-col auto-cols-max items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
@@ -189,7 +189,7 @@ export function MemberManagement() {
       </div>
 
       {searchParams.has('permissions') && !loading && !permissionMember && <p role="alert" className="mb-4 rounded-[8px] border border-gray-200 p-3 text-sm text-gray-700 dark:border-slate-700 dark:text-gray-300">Không tìm thấy tài khoản hoặc bạn không có quyền phân quyền tài khoản này. <button type="button" onClick={closePermissions} className="font-semibold text-primary dark:text-blue-300">Đóng</button></p>}
-      <div className="glass-panel rounded-[8px] border border-white/20 bg-white/50 dark:bg-black/20 backdrop-blur-md overflow-hidden">
+      <section className="metal-fullbleed-list card-hub overflow-hidden">
         {/* Mobile & Tablet List (< xl) - Zero Flexbox */}
         <div className="xl:hidden divide-y divide-black/5 dark:divide-white/5">
           {loading ? (
@@ -427,7 +427,7 @@ export function MemberManagement() {
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
       <InviteMemberModal
         isOpen={isInviteModalOpen}

@@ -383,28 +383,34 @@ test('Detail & Entity UX/UI: subtask creation priority, settings gear menu, coll
 test('Sidebar Left & Profile: Quick switch pill, Avatar CropModal, Phone-like User Popup, Change Password link, #002e6d color', () => {
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const sidebarSource = fs.readFileSync(path.resolve(__dirname, '../src/components/layouts/Sidebar.tsx'), 'utf-8');
+  const globalRailSource = fs.readFileSync(path.resolve(__dirname, '../src/components/layouts/GlobalRail.tsx'), 'utf-8');
+  const dashboardLayoutSource = fs.readFileSync(path.resolve(__dirname, '../src/components/layouts/DashboardLayout.tsx'), 'utf-8');
+  const shellSource = `${sidebarSource}\n${globalRailSource}`;
   const profileHeaderSource = fs.readFileSync(path.resolve(__dirname, '../src/components/features/profile/ProfileHeader.tsx'), 'utf-8');
   const editProfileModalSource = fs.readFileSync(path.resolve(__dirname, '../src/components/features/profile/EditProfileModal.tsx'), 'utf-8');
   const themeCss = fs.readFileSync(path.resolve(__dirname, '../src/styles/theme.css'), 'utf-8');
   const sidebarCss = fs.readFileSync(path.resolve(__dirname, '../src/styles/sidebar-drilldown.css'), 'utf-8');
 
-  // 1. Quick switch pill on Profile Card (VIE/ENG button + Sun/Moon button)
-  assert.equal(sidebarSource.includes('setLang(lang === \'vi\' ? \'en\' : \'vi\')'), true);
-  assert.equal(sidebarSource.includes('VIE'), true);
-  assert.equal(sidebarSource.includes('ENG'), true);
-  assert.equal(sidebarSource.includes('toggleTheme()'), true);
+  // 0. DashboardLayout no longer mounts TopGlobalBar
+  assert.equal(dashboardLayoutSource.includes('<TopGlobalBar'), false);
+
+  // 1. Quick switch pill on GlobalRail / Shell (VIE/ENG button + Sun/Moon button)
+  assert.equal(shellSource.includes('setLang(lang === \'vi\' ? \'en\' : \'vi\')'), true);
+  assert.equal(shellSource.includes('VIE'), true);
+  assert.equal(shellSource.includes('ENG'), true);
+  assert.equal(shellSource.includes('toggleTheme()'), true);
 
   // 2. Avatar hover pencil and CropModal integration
-  assert.equal(sidebarSource.includes('group/avt'), true);
-  assert.equal(sidebarSource.includes('Pencil size={13}'), true);
-  assert.equal(sidebarSource.includes('avatarFileInputRef.current?.click()'), true);
-  assert.equal(sidebarSource.includes('<CropModal'), true);
+  assert.equal(shellSource.includes('group/avt'), true);
+  assert.equal(shellSource.includes('Pencil size={13}'), true);
+  assert.equal(shellSource.includes('avatarFileInputRef.current?.click()'), true);
+  assert.equal(shellSource.includes('<CropModal'), true);
 
   // 3. Phone-like User Popup (User Info, Personal Profile, Change Password, Sign out)
-  assert.equal(sidebarSource.includes('PORTAL 2: USER PROFILE ACTIONS POPUP'), true);
-  assert.equal(sidebarSource.includes('navigate(\'/my-tasks\')'), true);
-  assert.equal(sidebarSource.includes('navigate(\'/my-tasks?action=change-password\')'), true);
-  assert.equal(sidebarSource.includes('useAuthStore.getState().signOut()'), true);
+  assert.equal(globalRailSource.includes('Portal: User Profile Actions Popup'), true);
+  assert.equal(shellSource.includes('navigate(\'/my-tasks\')'), true);
+  assert.equal(shellSource.includes('navigate(\'/my-tasks?action=change-password\')'), true);
+  assert.equal(shellSource.includes('useAuthStore.getState().signOut()'), true);
 
   // 4. ProfileHeader & EditProfileModal password tab deeplink
   assert.equal(profileHeaderSource.includes("searchParams.get('action') === 'change-password'"), true);
@@ -678,7 +684,7 @@ test("20. Profile Settings popover box, persisted mute notifications, and Zero F
   assert.equal(stackCode.includes("setStack([])"), true);
 
   for (const rel of [
-    "components/layouts/Sidebar.tsx",
+    "components/layouts/GlobalRail.tsx",
     "components/layouts/Header.tsx",
     "components/features/profile/ProfileCalendar.tsx",
   ]) {
@@ -775,11 +781,13 @@ test("23. Profile Disable Intro toggle, static Sidebar logo, clean avatars, and 
   assert.equal(flexRegex.test(profileHeaderCode), false, "ProfileHeader must keep Zero Flexbox");
 
   const sidebarCode = fs.readFileSync(resolveSrc("components/layouts/Sidebar.tsx"), "utf8");
+  const globalRailCode = fs.readFileSync(resolveSrc("components/layouts/GlobalRail.tsx"), "utf8");
   const mobileHomeCode = fs.readFileSync(resolveSrc("components/mobile/MobileHomeHub.tsx"), "utf8");
   assert.equal(sidebarCode.includes("Software update available"), false, "Sidebar avatar must not show sky-500 update dot");
   assert.equal(mobileHomeCode.includes("Software update available"), false, "MobileHomeHub avatar must not show sky-500 update dot");
   assert.equal(sidebarCode.includes("animated={false}"), true, "Sidebar logo must disable mount/hover motion animation");
   assert.equal(sidebarCode.includes("<PhucSinhLogoMotion variant=\"full\" size=\"sidebar\" replayOnHover"), false);
+  assert.equal(flexRegex.test(globalRailCode), false, "GlobalRail must keep Zero Flexbox");
 
   const logoMotionCode = fs.readFileSync(resolveSrc("components/common/PhucSinhLogoMotion.tsx"), "utf8");
   assert.equal(logoMotionCode.includes("animated = true"), true);
@@ -796,7 +804,7 @@ test("23. Profile Disable Intro toggle, static Sidebar logo, clean avatars, and 
   assert.equal(filterPopoverCode.includes("dropdown-liquid-glass"), true);
 
   const calCode = fs.readFileSync(resolveSrc("components/features/profile/ProfileCalendar.tsx"), "utf8");
-  assert.equal(calCode.includes("sm:grid-cols-[minmax(0,1fr)_8rem]"), true);
+  assert.equal(calCode.includes("grid-cols-[1fr_auto]"), true);
 });
 
 test("24. Sidebar toggle-only collapse (lowercase cache key), Phase badge in TaskListCollection, and Smart UX in-page Project/Campaign drawer", () => {
@@ -810,7 +818,7 @@ test("24. Sidebar toggle-only collapse (lowercase cache key), Phase badge in Tas
   assert.equal(sidebarCode.includes("'layout.sidebar_width'"), true, "Sidebar must use lowercase layout.sidebar_width cache key");
   assert.equal(sidebarCode.includes("setSidebarCollapsed"), false, "Sidebar must not call setSidebarCollapsed during drag or double-click");
   assert.equal(sidebarCode.includes("{!isSidebarCollapsed && ("), true, "Sidebar resize handle must render only when expanded");
-  assert.equal(sidebarCode.includes("toggleSidebarCollapsed()"), true, "Sidebar collapse/expand must use toggle buttons");
+  assert.equal(sidebarCode.includes("toggleSidebarCollapsed()"), true, "Sidebar collapse/expand must use toggle button");
 
   const taskCollectionCode = fs.readFileSync(resolveSrc("components/features/tasks/list/TaskListCollection.tsx"), "utf8");
   assert.equal(taskCollectionCode.includes("const isInPhase = Boolean(task.workflow_phase_id);"), true);
@@ -852,37 +860,21 @@ test("24. Sidebar toggle-only collapse (lowercase cache key), Phase badge in Tas
 test("25. Move quick avatar change from bottom Sidebar to Account Dropdown header and prevent tooltip overlap", () => {
   const resolveSrc = (rel) => path.resolve(fileURLToPath(import.meta.url), "../../src", rel);
   const sidebarCode = fs.readFileSync(resolveSrc("components/layouts/Sidebar.tsx"), "utf8");
-
-  const zone3Start = sidebarCode.indexOf("ZONE 3: BOTTOM STAFF PROFILE CARD");
-  const portal0Start = sidebarCode.indexOf("PORTAL 0: FLOATING SEARCH POPOVER WHEN COLLAPSED");
-  assert.ok(zone3Start !== -1 && portal0Start > zone3Start);
-  const zone3 = sidebarCode.slice(zone3Start, portal0Start);
-
-  // Bottom Sidebar footer (collapsed & expanded) no longer hosts quick avatar upload or hover pencil
-  assert.equal(zone3.includes("avatarFileInputRef.current?.click()"), false);
-  assert.equal(zone3.includes("group/avt"), false);
-  assert.equal(zone3.includes("<Pencil"), false);
-  assert.equal(zone3.includes("Bấm để đổi ảnh đại diện"), false);
-  assert.equal(zone3.includes("Click to change avatar"), false);
-  assert.equal(zone3.includes("group-hover/avatar:flex"), false);
-  assert.equal(zone3.includes("hideTooltip()"), true);
-  assert.equal(zone3.includes("if (!showSettings)"), true);
-
-  const collapsedBtnSlice = zone3.slice(zone3.indexOf("<button"), zone3.indexOf("</button>") + 9);
+  const globalRailCode = fs.readFileSync(resolveSrc("components/layouts/GlobalRail.tsx"), "utf8");
   const flexRegex = /\b(?:inline-)?flex(?:-row|-col|-wrap|-\d+)?\b/;
-  assert.equal(flexRegex.test(collapsedBtnSlice), false, "Collapsed profile trigger button must keep Zero Flexbox");
 
-  // Collapsed portal tooltip is hidden when any sidebar popover is open
-  assert.equal(
-    sidebarCode.includes("floatingTooltip && isSidebarCollapsed && !showSettings && !showNotifs && !showCollapsedSearch"),
-    true
-  );
+  // Sidebar no longer hosts quick avatar upload or hover pencil
+  assert.equal(sidebarCode.includes("avatarFileInputRef.current?.click()"), false);
+  assert.equal(sidebarCode.includes("group/avt"), false);
+  assert.equal(sidebarCode.includes("Bấm để đổi ảnh đại diện"), false);
+  assert.equal(sidebarCode.includes("Click to change avatar"), false);
+  assert.equal(sidebarCode.includes("group-hover/avatar:flex"), false);
 
-  // Account Dropdown Header User Info hosts the quick avatar change button with Grid/Zero Flexbox
-  const settingsStart = sidebarCode.indexOf("ref={settingsPanelRef}");
-  const profileLinkStart = sidebarCode.indexOf("{/* 1. Trang cá nhân", settingsStart);
+  // Account Dropdown Header User Info in GlobalRail hosts the quick avatar change button with Grid/Zero Flexbox
+  const settingsStart = globalRailCode.indexOf("ref={settingsPanelRef}");
+  const profileLinkStart = globalRailCode.indexOf("{/* 1. Hồ sơ cá nhân", settingsStart);
   assert.ok(settingsStart !== -1 && profileLinkStart > settingsStart);
-  const settingsHeader = sidebarCode.slice(settingsStart, profileLinkStart);
+  const settingsHeader = globalRailCode.slice(settingsStart, profileLinkStart);
 
   assert.equal(settingsHeader.includes("avatarFileInputRef.current?.click()"), true);
   assert.equal(settingsHeader.includes("group/avt"), true);
@@ -894,28 +886,27 @@ test("25. Move quick avatar change from bottom Sidebar to Account Dropdown heade
   assert.equal(flexRegex.test(settingsHeader), false, "Account Dropdown Header User Info must keep Zero Flexbox");
 
   // Closes dropdown cleanly once FileReader loads image into CropModal
-  const changeStart = sidebarCode.indexOf("const handleSidebarAvatarChange");
-  const cropStart = sidebarCode.indexOf("const handleSidebarCropSubmit", changeStart);
+  const changeStart = globalRailCode.indexOf("const handleAvatarChange");
+  const cropStart = globalRailCode.indexOf("const handleCropSubmit", changeStart);
   assert.ok(changeStart !== -1 && cropStart > changeStart);
-  const avatarChangeFn = sidebarCode.slice(changeStart, cropStart);
+  const avatarChangeFn = globalRailCode.slice(changeStart, cropStart);
   assert.equal(avatarChangeFn.includes("setCropImageSrc("), true);
   assert.equal(avatarChangeFn.includes("setShowSettings(false)"), true);
 });
 
-test("26. Collapsed Sidebar Account Dropdown exposes Mobile-style Appearance & Language toggles with Zero Flexbox", () => {
+test("26. GlobalRail Account Dropdown exposes Mobile-style Appearance, Language toggles & 4 Liquid Glass sliders with Zero Flexbox", () => {
   const resolveSrc = (rel) => path.resolve(fileURLToPath(import.meta.url), "../../src", rel);
-  const sidebarCode = fs.readFileSync(resolveSrc("components/layouts/Sidebar.tsx"), "utf8");
+  const globalRailCode = fs.readFileSync(resolveSrc("components/layouts/GlobalRail.tsx"), "utf8");
 
-  assert.equal(sidebarCode.includes("Globe,"), true);
+  assert.equal(globalRailCode.includes("Globe,"), true);
 
-  const settingsStart = sidebarCode.indexOf("ref={settingsPanelRef}");
-  const settingsEnd = sidebarCode.indexOf("Hidden file input for avatar upload", settingsStart);
+  const settingsStart = globalRailCode.indexOf("ref={settingsPanelRef}");
+  const settingsEnd = globalRailCode.indexOf("ref={avatarFileInputRef}", settingsStart);
   assert.ok(settingsStart !== -1 && settingsEnd > settingsStart);
-  const settingsPanel = sidebarCode.slice(settingsStart, settingsEnd);
+  const settingsPanel = globalRailCode.slice(settingsStart, settingsEnd);
 
-  assert.equal(settingsPanel.includes("maxHeight: 'calc(100vh - 32px)'"), true);
+  assert.equal(settingsPanel.includes("maxHeight: 'calc(100vh - 16px)'"), true);
   assert.equal(settingsPanel.includes("overflowY: 'auto'"), true);
-  assert.equal(settingsPanel.includes("{isSidebarCollapsed && ("), true);
   assert.equal(settingsPanel.includes("toggleTheme()"), true);
   assert.equal(settingsPanel.includes("setLang(lang === 'vi' ? 'en' : 'vi')"), true);
   assert.equal(settingsPanel.includes("<Globe"), true);
@@ -929,6 +920,12 @@ test("26. Collapsed Sidebar Account Dropdown exposes Mobile-style Appearance & L
   assert.equal(settingsPanel.includes("'Tối'"), true);
   assert.equal(settingsPanel.includes("'Light'"), true);
   assert.equal(settingsPanel.includes("'Dark'"), true);
+
+  // 4 Liquid Glass sliders (opacity, blur, saturation, displacement)
+  assert.equal(settingsPanel.includes("liquidGlass.opacity"), true);
+  assert.equal(settingsPanel.includes("liquidGlass.blur"), true);
+  assert.equal(settingsPanel.includes("liquidGlass.saturation"), true);
+  assert.equal(settingsPanel.includes("liquidGlass.displacement"), true);
 
   const flexRegex = /\b(?:inline-)?flex(?:-row|-col|-wrap|-\d+)?\b/;
   assert.equal(flexRegex.test(settingsPanel), false, "Account Dropdown settingsPanelRef must keep Zero Flexbox");

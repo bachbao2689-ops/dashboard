@@ -56,7 +56,7 @@ export function WorkflowCharts({model}: {model: WorkflowModel}) {
 
               {/* Center gentle glass hub - Soft & Technical (No border stroke) */}
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <div className="w-22 h-22 rounded-full bg-white/85 dark:bg-slate-900/85 backdrop-blur-md shadow-[inset_0_1px_1.5px_rgba(255,255,255,0.85),0_6px_20px_rgba(0,0,0,0.08)] flex flex-col items-center justify-center">
+                <div className="w-22 h-22 rounded-full bg-white/85 dark:bg-slate-900/85 glass-panel shadow-[inset_0_1px_1.5px_rgba(255,255,255,0.85),0_6px_20px_rgba(0,0,0,0.08)] flex flex-col items-center justify-center">
                   <span className="text-[10px] font-medium text-gray-400 dark:text-slate-400">{isEn ? 'Completed' : 'Hoàn thành'}</span>
                   <b className="text-xl font-extrabold text-emerald-500 dark:text-emerald-400">
                     {totalMonthTasks ? Math.round(currentMonthTaskStats[0].value * 100 / totalMonthTasks) + '%' : '—'}
@@ -70,7 +70,6 @@ export function WorkflowCharts({model}: {model: WorkflowModel}) {
           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100 dark:border-slate-700/60 text-xs">
             {currentMonthTaskStats.map(stat => (
               <div key={stat.name} className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stat.color }} />
                 <span className="text-gray-500 dark:text-gray-400 truncate text-[11px]">{stat.name}:</span>
                 <b className="text-gray-900 dark:text-white ml-auto">{stat.value}</b>
               </div>
@@ -92,11 +91,11 @@ export function WorkflowCharts({model}: {model: WorkflowModel}) {
                 </span>
               </div>
 
-              <div className="flex items-center gap-3 text-xs">
-                <span className="flex items-center gap-1.5 text-gray-500">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> {isEn ? 'Actual' : 'Thực tế'}
+              <div className="grid grid-flow-col auto-cols-max items-center gap-3 text-xs">
+                <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 text-gray-500">
+                  {isEn ? 'Actual' : 'Thực tế'}
                 </span>
-                <span className="flex items-center gap-1.5 text-gray-400">
+                <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 text-gray-400">
                   <span className="w-2.5 h-0.5 bg-gray-400" /> {isEn ? 'Plan' : 'Kế hoạch'}
                 </span>
               </div>

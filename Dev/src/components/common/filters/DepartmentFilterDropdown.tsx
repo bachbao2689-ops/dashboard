@@ -88,12 +88,12 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
         }}
         className={
           compact
-            ? `filter-dropdown-trigger w-[34px] h-[34px] p-0 rounded-[8px] text-xs font-medium grid place-items-center transition-colors relative ${
+            ? `filter-dropdown-trigger h-7 px-2.5 rounded-[7px] border text-[11px] font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1.5 whitespace-nowrap transition-all ${
                 disabled
-                  ? 'bg-sky-50/50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 opacity-90 cursor-default'
+                  ? 'border-sky-500/50 bg-sky-50/50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-300 opacity-90 cursor-default font-semibold'
                   : isFiltered
-                  ? 'bg-primary/10 text-primary dark:bg-primary/20 dark:text-blue-400 font-semibold cursor-pointer'
-                  : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/70 dark:hover:bg-slate-800/60 cursor-pointer'
+                  ? 'border-primary/40 bg-primary/10 text-primary dark:bg-primary/20 dark:border-primary/50 dark:text-blue-400 font-semibold cursor-pointer'
+                  : 'border-gray-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/80 dark:hover:bg-slate-700/60 cursor-pointer'
               }`
             : `filter-dropdown-trigger h-9 px-3 rounded-[8px] border text-xs font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1.5 transition-all shadow-2xs ${
                 disabled
@@ -105,9 +105,12 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
         }
       >
         {compact ? (
-          isFiltered && (
-            <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-500 dark:bg-[#4eb648] ring-1 ring-white dark:ring-slate-900 pointer-events-none" />
-          )
+          <>
+            <span className="max-w-[96px] truncate">
+              {isFiltered || disabled ? displayLabel : t('common.department')}
+            </span>
+            {!disabled && <ChevronDown size={11} className={`text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
+          </>
         ) : (
           <>
             <span className="max-w-[120px] truncate">{displayLabel}</span>

@@ -274,7 +274,7 @@ export const SidebarMechanismModal: React.FC<SidebarMechanismModalProps> = ({
         {/* ============================================================
             CHƯƠNG 1: CƠ CHẾ PHÂN LOẠI & QUY TRÌNH TRẠNG THÁI
            ============================================================ */}
-        <div className="p-4 sm:p-5 rounded-[14px] bg-white/75 dark:bg-slate-900/60 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.25)] space-y-3.5">
+        <div className="p-4 sm:p-5 rounded-[14px] bg-white/75 dark:bg-slate-900/60 glass-panel border border-slate-200/80 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.25)] space-y-3.5">
           {/* Header Chương 1 */}
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 pb-2 border-b border-slate-200/70 dark:border-slate-800/70">
             <span className="px-2.5 py-0.5 rounded-[6px] text-[11px] font-extrabold bg-[#002e6d] dark:bg-sky-600 text-white shadow-xs tracking-wide">
@@ -454,7 +454,7 @@ export const SidebarMechanismModal: React.FC<SidebarMechanismModalProps> = ({
 
                 {/* Chi tiết giải thích trạng thái đang chọn */}
                 {currentGuide && (
-                  <div className="p-3.5 rounded-[10px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-blue-200 dark:border-blue-900/80 shadow-md space-y-1.5 animate-in fade-in duration-150">
+                  <div className="p-3.5 rounded-[10px] bg-white/95 dark:bg-slate-900/95 popup-liquid-glass border border-blue-200 dark:border-blue-900/80 shadow-md space-y-1.5 animate-in fade-in duration-150">
                     <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 font-bold text-[12px] text-[#002e6d] dark:text-sky-300">
                       <WorkflowHexagonIcon status={currentGuide.status} size={16} />
                       <span>{currentGuide.marketingTitle}</span>
@@ -490,7 +490,7 @@ export const SidebarMechanismModal: React.FC<SidebarMechanismModalProps> = ({
         {/* ============================================================
             CHƯƠNG 2: MA TRẬN PHÂN QUYỀN 4 CẤP BẬC
            ============================================================ */}
-        <div className="p-4 sm:p-5 rounded-[14px] bg-white/75 dark:bg-slate-900/60 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.25)] space-y-3.5">
+        <div className="p-4 sm:p-5 rounded-[14px] bg-white/75 dark:bg-slate-900/60 glass-panel border border-slate-200/80 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.25)] space-y-3.5">
           {/* Header Chương 2 */}
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 pb-2 border-b border-slate-200/70 dark:border-slate-800/70">
             <span className="px-2.5 py-0.5 rounded-[6px] text-[11px] font-extrabold bg-[#002e6d] dark:bg-sky-600 text-white shadow-xs tracking-wide">
@@ -557,7 +557,7 @@ export const SidebarMechanismModal: React.FC<SidebarMechanismModalProps> = ({
         {/* ============================================================
             CHƯƠNG 3: LÀM VIỆC LIÊN PHÒNG BAN & CƠ CHẾ PHASE
            ============================================================ */}
-        <div className="p-4 sm:p-5 rounded-[14px] bg-white/75 dark:bg-slate-900/60 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.25)] space-y-3.5">
+        <div className="p-4 sm:p-5 rounded-[14px] bg-white/75 dark:bg-slate-900/60 glass-panel border border-slate-200/80 dark:border-slate-800/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.25)] space-y-3.5">
           {/* Header Chương 3 */}
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2.5 pb-2 border-b border-slate-200/70 dark:border-slate-800/70">
             <span className="px-2.5 py-0.5 rounded-[6px] text-[11px] font-extrabold bg-[#002e6d] dark:bg-sky-600 text-white shadow-xs tracking-wide">
@@ -579,7 +579,7 @@ export const SidebarMechanismModal: React.FC<SidebarMechanismModalProps> = ({
           {!collapsedSections[3] && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
               {/* Card Trái: Phối hợp liên phòng ban */}
-              <div className="p-4 rounded-[10px] border border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md shadow-xs grid content-start gap-2.5 transition-all hover:shadow-md">
+              <div className="p-4 rounded-[10px] border border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/80 glass-panel shadow-xs grid content-start gap-2.5 transition-all hover:shadow-md">
                 <div className="grid grid-cols-[1fr_auto] items-center gap-2 font-bold text-[12.5px] text-blue-900 dark:text-sky-300">
                   <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
                     <Users size={16} className="text-blue-600 dark:text-sky-400" />
@@ -605,7 +605,7 @@ export const SidebarMechanismModal: React.FC<SidebarMechanismModalProps> = ({
               </div>
 
               {/* Card Phải: Khi nào bật Phase? */}
-              <div className="p-4 rounded-[10px] border border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/80 backdrop-blur-md shadow-xs grid content-start gap-2.5 transition-all hover:shadow-md">
+              <div className="p-4 rounded-[10px] border border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/80 glass-panel shadow-xs grid content-start gap-2.5 transition-all hover:shadow-md">
                 <div className="grid grid-cols-[1fr_auto] items-center gap-2 font-bold text-[12.5px] text-amber-900 dark:text-amber-300">
                   <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
                     <Layers size={16} className="text-amber-600 dark:text-amber-400" />

@@ -6,7 +6,7 @@ import { useTaskComments } from '../../../hooks/useTaskComments';
 import { useMobileReadOnly } from '../../../hooks/useMobileReadOnly';
 import type { CommentTarget } from '../../../services/taskComments';
 import { SmartCommentInput, type CommentMentionPerson } from './SmartCommentInput';
-import { CommentMessage } from './CommentMessage';
+import { CommentMessage, useCommentJumpHighlight } from './CommentMessage';
 import '../../../styles/task-comments.css';
 
 type Person = CommentMentionPerson;
@@ -43,6 +43,12 @@ export function TaskComments({ target, people, collaboratorIds, allowMobileEditi
   }, [text, draftKey]);
   const [mentions, setMentions] = useState<Person[]>([]);
   const input = useRef<HTMLTextAreaElement>(null);
+  const highlightedCommentId = useCommentJumpHighlight(
+    thread.loading ? [] : thread.comments,
+    (c) => c.author_id,
+    profile?.id,
+    focusRequest ? `${target.kind}:${target.id}:${focusRequest}` : null
+  );
 
   const commentAuthorIds = useMemo(() => {
     return (thread.comments || []).map(c => c.author_id).filter(Boolean);
@@ -128,7 +134,7 @@ export function TaskComments({ target, people, collaboratorIds, allowMobileEditi
         <div className="space-y-3.5 mb-4" aria-live="polite" aria-relevant="additions text">
           {thread.comments.map(comment => {
             const person=people.find(p=>String(p.id)===String(comment.author_id));
-            return <CommentMessage key={comment.id} id={comment.id} authorId={comment.author_id}
+            return <CommentMessage key={comment.id} id={comment.id} authorId={comment.author_id} highlighted={highlightedCommentId === comment.id}
               actorId={profile?.id} authorName={comment.author?.name || 'Staff'} avatarUrl={comment.author?.avatar_url}
               body={comment.body} createdAt={comment.created_at} editedAt={comment.edited_at} readOnly={readOnly} allowMobileEditing={allowMobileEditing} variant="task"
               onReply={person ? ()=>replyToPerson(person) : undefined}

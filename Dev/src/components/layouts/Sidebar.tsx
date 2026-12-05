@@ -1,46 +1,8 @@
-import { entityLink } from '../../lib/taskTracking';
-import { type NotificationItem } from '../../store/notificationStore';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from "react-dom";
 import {
-  PanelLeftClose,
-  PanelLeft,
-  Search,
-  Bell,
-  BellOff,
-  Sun,
-  Moon,
-  Check,
-  X,
-  Sparkles,
   RefreshCw,
-  User,
-  Pencil,
-  KeyRound,
-  LogOut,
-  Globe,
 } from "../common/icons";
 import { useUiStore } from "../../store/uiStore";
-import { useAuthStore, assertOwnAuthAccount } from "../../store/authStore";
-import { supabase } from "../../services/supabase";
-import { CropModal } from "../common/CropModal";
-import { useNotificationCenter } from "../../hooks/useNotificationCenter";
-import { useActivityContextLookup } from "../../hooks/useActivityContextLookup";
-import { formatNotificationDetail } from "../../lib/activityDetailFormatter";
-import { markNotificationsRead } from "../../store/notificationStore";
-import { PushNotificationSettings } from "../features/notifications/PushNotificationSettings";
-import {
-  NotificationIcon,
-  NotificationDetailMeta,
-  TONES,
-  toneOf,
-  toneStyle,
-  PicText,
-  formatNotificationTimestamp,
-} from "../features/notifications/notificationVisual";
-import toast from "react-hot-toast";
-import { appUpdateService, type UpdateInfo } from "../../services/appUpdateService";
-import { PhucSinhLogoMotion } from "../common/PhucSinhLogoMotion";
 
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -64,34 +26,49 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   FolderKanban,
+  Hash,
   Layers,
   Megaphone,
   MessageSquare,
+  PanelLeft,
+  Plus,
+  Search,
+  Download,
+  FileText,
+  X,
 } from '../common/icons';
+import { PhucSinhLogoMotion } from '../common/PhucSinhLogoMotion';
+import { Avatar } from '../common/Avatar';
+import { ChatSidebarSection } from '../features/chat/ChatSidebarSection';
+import { SidebarUniversalSearch } from './SidebarUniversalSearch';
 import { StylizedPinIcon } from '../common/StylizedPinIcon';
 import { useSidebarPinStore, type PinnedEntity } from '../../store/sidebarPinStore';
 import { useVisibleSidebarPins } from '../../hooks/useVisibleSidebarPins';
 import { cn } from '../common/KpiCard';
 import { useTranslation } from '../../i18n/translations';
 import { useSidebarTrackingData, type EnrichedSidebarTask } from '../../hooks/useSidebarTrackingData';
+import { useNotificationCenter } from '../../hooks/useNotificationCenter';
 import { useRememberedState } from '../../hooks/useRememberedState';
 import { officialReadEnabled } from '../../services/officialReadOnly';
-import { canSubmitAssetRequest, canViewTeamManagement, isAssetApprover } from '../../lib/roleScope';
+import { useWorkspaceDirectory } from '../../hooks/useWorkspaceData';
+import { useChannels, useChatUnreadCounts, useDmLatest } from '../../services/chatBackend';
+import { canSubmitAssetRequest, canViewTeamManagement, isAdmin, isAssetApprover, isGlobalManager } from '../../lib/roleScope';
 import {
   buildSidebarGroups,
   type DrillMenuItem,
   type DrillNode,
   type SidebarGroupModel,
+  type SidebarSectionKey,
 } from './sidebarDrillTree';
 import { useSidebarNotificationDismissStore } from '../../store/sidebarNotificationDismissStore';
 import '../../styles/sidebar-drilldown.css';
-import { SidebarUniversalSearch } from './SidebarUniversalSearch';
 
-const DEFAULT_SIDEBAR_WIDTH = 272;
+const DEFAULT_SIDEBAR_WIDTH = 256;
 const MIN_SIDEBAR_WIDTH = 236;
 const MAX_SIDEBAR_WIDTH = 520;
 
@@ -121,6 +98,7 @@ export const ButtonDrilldownDrawer: React.FC<{
   onTogglePin: (taskId: string) => void;
   onItemCheck?: (item: DrillMenuItem) => void;
 }> = ({ isOpen, rootDetailNodeId, nodes, onNavigate, onTogglePin: _onTogglePin, onItemCheck }) => {
+  const { lang } = useUiStore();
   const [stack, setStack] = useState<StackEntry[]>([
     { nodeId: rootDetailNodeId, focusedIndex: 0 },
   ]);
@@ -262,27 +240,27 @@ export const ButtonDrilldownDrawer: React.FC<{
     return (
       <div className="space-y-1">
         {showBackHeader && (
-          <div className="flex items-center gap-1">
+          <div className={`grid items-center gap-1 ${node.headerPath ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)]'}`}>
             <button
               ref={interactive ? backBtnRef : undefined}
               type="button"
               tabIndex={interactive && isOpen ? 0 : -1}
               onFocus={() => interactive && setFocusedIndex(-1)}
               onClick={() => interactive && popLevel()}
-              className="sb-back-row flex-1 min-w-0"
+              className="sb-back-row min-w-0"
             >
-              <span className="flex items-center gap-1.5 min-w-0">
-                <ChevronLeft size={14} className="shrink-0" />
+              <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 min-w-0">
+                <ChevronLeft size={14} />
                 <span className="truncate">{node.title}</span>
               </span>
-              <span className="text-[10px] font-semibold opacity-70 shrink-0">Quay lại</span>
+              <span className="text-[10px] font-semibold opacity-70">{lang === 'en' ? 'Back' : 'Quay lại'}</span>
             </button>
             {node.headerPath && (
               <button
                 type="button"
                 tabIndex={-1}
-                title="Mở trang này"
-                aria-label="Mở trang này"
+                title={lang === 'en' ? 'Open this page' : 'Mở trang này'}
+                aria-label={lang === 'en' ? 'Open this page' : 'Mở trang này'}
                 onClick={() => {
                   if (interactive && node.headerPath) {
                     const firstItem = node.items[0];
@@ -355,10 +333,10 @@ export const ButtonDrilldownDrawer: React.FC<{
                     item.variant === 'priority' && 'is-priority-task'
                   )}
                 >
-                  <div className="flex items-start gap-2 min-w-0 flex-1">
-                    <span className="mt-0.5 shrink-0">{item.icon}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1 min-w-0">
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 min-w-0">
+                    <span className="mt-0.5">{item.icon}</span>
+                    <div className="min-w-0">
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 min-w-0">
                         <span className="truncate font-semibold leading-tight">
                           {item.label}
                         </span>
@@ -372,7 +350,7 @@ export const ButtonDrilldownDrawer: React.FC<{
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="grid grid-flow-col auto-cols-max items-center gap-1">
                     {item.rightBadge}
                     {hasChildren && (
                       <button
@@ -404,8 +382,8 @@ export const ButtonDrilldownDrawer: React.FC<{
   return (
     <div
       onKeyDown={handleKeyDown}
-      style={{ height: isOpen ? `${panelHeight}px` : '0px' }}
-      className={cn('sb-drill-viewport', !isOpen && 'is-collapsed')}
+      style={{ '--drill-h': isOpen ? `${panelHeight}px` : '0px' } as React.CSSProperties}
+      className={cn('sb-drill-viewport h-[var(--drill-h)]', !isOpen && 'is-collapsed')}
     >
       <div className="sb-drill-stage">
         {exitingNode && (
@@ -483,8 +461,8 @@ const SortablePinnedItemRow: React.FC<{
           active ? 'sidebar-link-active font-semibold' : 'sidebar-link-idle'
         )}
       >
-        <span className="flex items-center gap-2.5 min-w-0 flex-1">
-          <span className="shrink-0 inline-flex items-center justify-center transition-transform duration-150 group-hover:scale-105">
+        <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 min-w-0">
+          <span className="inline-grid place-items-center transition-transform duration-150 group-hover:scale-105">
             {icon}
           </span>
           <span className="truncate">{label}</span>
@@ -557,9 +535,10 @@ const TreeAccordionChildRow: React.FC<{
     [dragId, item.label, item.id, group.accentColor]
   );
 
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { setNodeRef, isDragging } = useDraggable({
     id: dragId,
     data: dragPayload,
+    disabled: true,
   });
 
   const subNode = hasDrill && item.targetNodeId ? group.nodes[item.targetNodeId] : undefined;
@@ -570,8 +549,6 @@ const TreeAccordionChildRow: React.FC<{
       <div
         ref={setNodeRef}
         data-tree-item-id={item.id}
-        {...attributes}
-        {...listeners}
         role="button"
         tabIndex={0}
         onMouseEnter={onMouseEnter}
@@ -585,23 +562,23 @@ const TreeAccordionChildRow: React.FC<{
             if (item.path) onNavigate(item.path);
           }
         }}
-        style={{ opacity: isDragging ? 0.4 : 1 }}
         className={cn(
-          'sidebar-link sb-root-row flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-300 cursor-pointer select-none border border-transparent',
+          'sidebar-link sb-root-row grid grid-cols-[minmax(0,1fr)_auto] items-center px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-300 cursor-pointer select-none border border-transparent',
+          isDragging && 'opacity-40',
           hasDrill && 'has-drill',
           isDropdownOpen && 'is-dropdown-open',
           active ? 'sidebar-link-active font-semibold' : 'sidebar-link-idle'
         )}
       >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <span className="shrink-0 inline-flex items-center justify-center">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 min-w-0">
+          <span className="inline-grid place-items-center">
             {item.icon}
           </span>
           <span className="truncate">{item.label}</span>
           {item.inlineBadge}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0 ml-1">
+        <div className="grid grid-flow-col auto-cols-max items-center gap-1 ml-1">
           {item.rightBadge}
 
           {/* Clean compact pill trigger for multi-level sub-drawer */}
@@ -739,44 +716,57 @@ const SidebarTreeGroupSection: React.FC<{
     .filter((v): v is number => typeof v === 'number' && v > 0);
   const maxY = allYs.length > 0 ? Math.max(...allYs) : 0;
 
+  const isFlatWorkGroup = group.id === 'work';
+
   return (
-    <div className={cn('transition-all duration-200', isOpen ? 'mb-3' : 'mb-1')}>
-      {/* Parent Group Header (Single-expand accordion trigger) */}
-      <button
-        type="button"
-        data-tree-group-id={group.id}
-        onClick={() => onSelectGroup(group)}
-        aria-expanded={isOpen}
-        className={cn('sb-group-header', isOpen && 'is-open')}
-      >
-        <span className="flex items-center gap-2 min-w-0">
+    <div className={cn('transition-all duration-200', isFlatWorkGroup ? 'mb-1' : isOpen ? 'mb-3' : 'mb-1')}>
+      {/* Parent Group Header: flat unboxed label for Work, accordion trigger for legacy groups */}
+      {isFlatWorkGroup ? (
+        <div className="sb-work-section-label">
           <span className="truncate">{group.title}</span>
-          {group.hasUnreadSignal && (
-            <span
-              title="Có nhắc tên / bình luận mới"
-              className="relative inline-flex items-center"
-            >
-              <MessageSquare size={11.5} className="text-blue-500" />
-              <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-red-500 rounded-full" />
+        </div>
+      ) : (
+        <button
+          type="button"
+          data-tree-group-id={group.id}
+          onClick={() => onSelectGroup(group)}
+          aria-expanded={isOpen}
+          className={cn('sb-group-header', isOpen && 'is-open')}
+        >
+          <span className="grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
+            <span className="truncate">{group.title}</span>
+            {group.hasUnreadSignal && (
+              <span
+                title="Có nhắc tên / bình luận mới"
+                className="relative inline-grid place-items-center"
+              >
+                <MessageSquare size={11.5} className="text-blue-500" />
+                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-red-500 rounded-full" />
+              </span>
+            )}
+          </span>
+
+          {group.badgeCount > 0 && (
+            <span className="sb-group-badge px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none">
+              {group.badgeCount > 99 ? '99+' : group.badgeCount}
             </span>
           )}
-        </span>
+        </button>
+      )}
 
-        {group.badgeCount > 0 && (
-          <span className="sb-group-badge px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none">
-            {group.badgeCount > 99 ? '99+' : group.badgeCount}
-          </span>
-        )}
-      </button>
-
-      {/* Collapsible Children Container with Dynamic SVG Tree Branch */}
+      {/* Collapsible Children Container */}
       <div
-        style={{ maxHeight: isOpen ? '1800px' : '0px' }}
-        className={cn('sb-group-body', !isOpen && 'is-collapsed')}
+        className={cn(
+          'sb-group-body',
+          isFlatWorkGroup || isOpen ? 'max-h-[1800px]' : 'max-h-0 is-collapsed'
+        )}
       >
-        <div ref={childrenWrapRef} className="sb-tree-children-wrap">
-          {/* Dynamic SVG Tree Branch Overlay */}
-          {maxY > 0 && (
+        <div
+          ref={childrenWrapRef}
+          className={isFlatWorkGroup ? 'sb-work-flat-list' : 'sb-tree-children-wrap'}
+        >
+          {/* Dynamic SVG Tree Branch Overlay (legacy groups only) */}
+          {!isFlatWorkGroup && maxY > 0 && (
             <svg className="sb-tree-svg-overlay" aria-hidden="true">
               {/* Passive background trunk & branches */}
               <path
@@ -812,7 +802,7 @@ const SidebarTreeGroupSection: React.FC<{
             </svg>
           )}
 
-          <ul className="space-y-1.5">
+          <ul className={isFlatWorkGroup ? 'space-y-1' : 'space-y-1.5'}>
             {items.map(item => {
               const active = isRouteActive(item.path);
               const hasDrill = Boolean(item.targetNodeId && group.nodes[item.targetNodeId]);
@@ -820,25 +810,29 @@ const SidebarTreeGroupSection: React.FC<{
               const isNavPinned = pinnedNavIds.includes(item.id);
 
               return (
-                <TreeAccordionChildRow
-                  key={item.id}
-                  item={item}
-                  group={group}
-                  active={active}
-                  isHovered={hoveredItemId === item.id}
-                  isNavPinned={isNavPinned}
-                  hasDrill={hasDrill}
-                  isDropdownOpen={isDropdownOpen}
-                  onMouseEnter={() => setHoveredItemId(item.id)}
-                  onMouseLeave={() =>
-                    setHoveredItemId(prev => (prev === item.id ? null : prev))
-                  }
-                  onNavigate={onNavigate}
-                  onToggleItemDropdown={onToggleItemDropdown}
-                  onToggleNavPin={onToggleNavPin}
-                  onToggleTaskPin={onToggleTaskPin}
-                  onItemCheck={onItemCheck}
-                />
+                <React.Fragment key={item.id}>
+                  <TreeAccordionChildRow
+                    item={item}
+                    group={group}
+                    active={active}
+                    isHovered={hoveredItemId === item.id}
+                    isNavPinned={isNavPinned}
+                    hasDrill={hasDrill}
+                    isDropdownOpen={isDropdownOpen}
+                    onMouseEnter={() => setHoveredItemId(item.id)}
+                    onMouseLeave={() =>
+                      setHoveredItemId(prev => (prev === item.id ? null : prev))
+                    }
+                    onNavigate={onNavigate}
+                    onToggleItemDropdown={onToggleItemDropdown}
+                    onToggleNavPin={onToggleNavPin}
+                    onToggleTaskPin={onToggleTaskPin}
+                    onItemCheck={onItemCheck}
+                  />
+                  {isFlatWorkGroup && item.id === 'work:root:inbox' && (
+                    <li className="sb-work-divider" role="separator" aria-hidden="true" />
+                  )}
+                </React.Fragment>
               );
             })}
           </ul>
@@ -873,182 +867,93 @@ export const Sidebar: React.FC = () => {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { isSidebarCollapsed, toggleSidebarCollapsed, theme, toggleTheme, lang, setLang, notificationsMuted } = useUiStore();
-  const { items: notifications, unread } = useNotificationCenter();
-  const [markingRead, setMarkingRead] = useState(false);
-  const [showNotifs, setShowNotifs] = useState(false);
-  const notifLookupTargets = useMemo(
-    () =>
-      notifications.slice(0, 20).map((n: NotificationItem) => ({
-        entity_type: n.entity_type,
-        entity_id: n.entity_id,
-        parent_kind: typeof n.metadata?.parent_kind === 'string' ? n.metadata.parent_kind : undefined,
-        parent_id: typeof n.metadata?.parent_id === 'string' ? n.metadata.parent_id : undefined,
-      })),
-    [notifications]
+  const { isSidebarCollapsed, toggleSidebarCollapsed, lang } = useUiStore();
+  const { data: directoryData } = useWorkspaceDirectory();
+  const chatChannels = useChannels();
+  const chatUnreadCounts = useChatUnreadCounts();
+  const dmLatest = useDmLatest();
+  const activeChatChannelId = useMemo(
+    () => new URLSearchParams(location.search).get('channel') || '',
+    [location.search]
   );
-  const notifLookups = useActivityContextLookup(notifLookupTargets, {
-    enabled: showNotifs && notifications.length > 0,
-    includeActivityLogs: true,
-  });
-  const [showSettings, setShowSettings] = useState(false);
-  const [sidebarSearchQuery, setSidebarSearchQuery] = useState("");
+  const activeChatDmId = useMemo(
+    () => new URLSearchParams(location.search).get('dm') || '',
+    [location.search]
+  );
+  const collapsedDmUsers = useMemo(() => {
+    const users = directoryData?.users || [];
+    return users
+      .filter((u) => u.is_active !== false && (dmLatest[`dm:${u.id}`] || []).length > 0)
+      .sort((a, b) => {
+        const aLatest = dmLatest[`dm:${a.id}`]?.[0]?.createdAt || '';
+        const bLatest = dmLatest[`dm:${b.id}`]?.[0]?.createdAt || '';
+        return bLatest.localeCompare(aLatest);
+      });
+  }, [directoryData?.users, dmLatest]);
+
+  const [searchQuery, setSearchQuery] = useState('');
   const [isExpandedSearchOpen, setIsExpandedSearchOpen] = useState(false);
-  const expandedSearchContainerRef = useRef<HTMLDivElement>(null);
   const [showCollapsedSearch, setShowCollapsedSearch] = useState(false);
-  const [floatingTooltip, setFloatingTooltip] = useState<{ text: string; top: number; left: number } | null>(null);
-
-  const showTooltip = (text: string, e: React.MouseEvent<HTMLElement>) => {
-    if (!isSidebarCollapsed) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    setFloatingTooltip({
-      text,
-      top: rect.top + rect.height / 2,
-      left: rect.right + 10,
-    });
-  };
-
-  const hideTooltip = () => {
-    setFloatingTooltip(null);
-  };
-
-  useEffect(() => {
-    setFloatingTooltip(null);
-  }, [isSidebarCollapsed]);
-  const collapsedSearchBtnRef = useRef<HTMLButtonElement>(null);
+  const expandedSearchContainerRef = useRef<HTMLDivElement>(null);
+  const expandedSearchInputRef = useRef<HTMLInputElement>(null);
   const collapsedSearchPanelRef = useRef<HTMLDivElement>(null);
-  const [collapsedSearchQuery, setCollapsedSearchQuery] = useState('');
-  const notifRef = useRef<HTMLDivElement>(null);
-  const notifPanelRef = useRef<HTMLDivElement>(null);
-  const settingsBtnRef = useRef<any>(null);
-  const settingsPanelRef = useRef<HTMLDivElement>(null);
-  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(() => appUpdateService.getUpdateInfo());
-
-  // Avatar upload & crop state for Sidebar
-  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
-  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
-  const avatarFileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleSidebarAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast.error(lang === 'en' ? 'Please select an image file' : 'Vui lòng chọn file ảnh');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error(lang === 'en' ? 'Image must be under 5MB' : 'Ảnh tối đa 5MB');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.addEventListener('load', () => {
-      setCropImageSrc(reader.result?.toString() || null);
-      setShowSettings(false);
-    });
-    reader.readAsDataURL(file);
-    if (avatarFileInputRef.current) avatarFileInputRef.current.value = '';
-  };
-
-  const handleSidebarCropSubmit = async (croppedBlob: Blob) => {
-    const user = useAuthStore.getState().user;
-    if (!user) return;
-    setCropImageSrc(null);
-    setIsUploadingAvatar(true);
-
-    try {
-      assertOwnAuthAccount();
-      const path = `${user.id}/${Date.now()}.jpg`;
-      const file = new File([croppedBlob], 'avatar.jpg', { type: 'image/jpeg' });
-
-      const { error } = await supabase.storage.from('avatars').upload(path, file, { upsert: true, contentType: 'image/jpeg' });
-      if (error) throw error;
-
-      const { data } = supabase.storage.from('avatars').getPublicUrl(path);
-      await useAuthStore.getState().updateUserMetadata({ avatar_url: data.publicUrl });
-      toast.success(lang === 'en' ? 'Avatar updated successfully' : 'Đã cập nhật ảnh đại diện');
-    } catch (error: any) {
-      toast.error(error.message || (lang === 'en' ? 'Failed to upload avatar' : 'Không thể tải ảnh lên.'));
-    } finally {
-      setIsUploadingAvatar(false);
-    }
-  };
+  const collapsedSearchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    return appUpdateService.subscribe(setUpdateInfo);
-  }, []);
-
-  const markAllNotificationsRead = async () => {
-    if (markingRead || !unread) return;
-    setMarkingRead(true);
-    try {
-      await markNotificationsRead();
-    } catch {
-      toast.error('Chưa đánh dấu đã đọc được. Vui lòng thử lại.');
-    } finally {
-      setMarkingRead(false);
-    }
-  };
-
-  const openNotification = async (notification: NotificationItem) => {
-    void markNotificationsRead([notification.id]).catch(() =>
-      toast.error('Chưa đồng bộ trạng thái đã đọc.')
-    );
-    setShowNotifs(false);
-    const href = entityLink(
-      notification.entity_type,
-      notification.entity_id,
-      notification.metadata
-    );
-    if (href) navigate(href);
-  };
+    const onOpenSearch = () => {
+      if (isSidebarCollapsed) {
+        setShowCollapsedSearch(true);
+        requestAnimationFrame(() => collapsedSearchInputRef.current?.focus());
+      } else {
+        setIsExpandedSearchOpen(true);
+        requestAnimationFrame(() => expandedSearchInputRef.current?.focus());
+      }
+    };
+    window.addEventListener('kcoffee:open-universal-search', onOpenSearch);
+    return () => window.removeEventListener('kcoffee:open-universal-search', onOpenSearch);
+  }, [isSidebarCollapsed]);
 
   useEffect(() => {
+    if (!isExpandedSearchOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (
-        showCollapsedSearch &&
-        collapsedSearchBtnRef.current &&
-        !collapsedSearchBtnRef.current.contains(target) &&
-        !collapsedSearchPanelRef.current?.contains(target)
-      ) {
+      if (expandedSearchContainerRef.current && !expandedSearchContainerRef.current.contains(target)) {
+        const portal = document.querySelector('[data-universal-search-portal="true"]');
+        if (portal && portal.contains(target)) return;
+        setIsExpandedSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isExpandedSearchOpen]);
+
+  useEffect(() => {
+    if (!showCollapsedSearch) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (collapsedSearchPanelRef.current && !collapsedSearchPanelRef.current.contains(target)) {
+        const portal = document.querySelector('[data-universal-search-portal="true"]');
+        if (portal && portal.contains(target)) return;
         setShowCollapsedSearch(false);
-      }
-      if (
-        showNotifs &&
-        notifRef.current &&
-        !notifRef.current.contains(target) &&
-        !notifPanelRef.current?.contains(target)
-      ) {
-        setShowNotifs(false);
-      }
-      if (
-        showSettings &&
-        settingsBtnRef.current &&
-        !settingsBtnRef.current.contains(target) &&
-        !settingsPanelRef.current?.contains(target)
-      ) {
-        setShowSettings(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setShowNotifs(false);
-        setShowSettings(false);
-      }
+      if (event.key === 'Escape') setShowCollapsedSearch(false);
     };
-    if (showNotifs || showSettings) {
-      document.addEventListener("mousedown", handleClickOutside);
-      document.addEventListener("keydown", handleKeyDown);
-    }
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showNotifs, showSettings]);
+  }, [showCollapsedSearch]);
+
+  const showTooltip = (_text: string, _e: React.MouseEvent<HTMLElement>) => {};
+  const hideTooltip = () => {};
 
   const { profile, enrichedTasks, enrichedTracks, summary, togglePin } =
     useSidebarTrackingData();
+  const { unread: inboxUnread } = useNotificationCenter();
 
   const [sidebarWidth, setSidebarWidth] = useRememberedState<number>(
     'layout.sidebar_width',
@@ -1174,35 +1079,61 @@ export const Sidebar: React.FC = () => {
     [dismissEntity]
   );
 
-  const staffName = (profile?.name || 'Nhân viên').trim();
-  const staffInitials =
-    staffName
-      .split(/\s+/)
-      .filter(Boolean)
-      .map(part => part[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase() || 'NV';
+  const activeSection: SidebarSectionKey = useMemo(() => {
+    if (location.pathname.startsWith('/chat')) {
+      return 'chat';
+    }
+    if (location.pathname.startsWith('/assets') || location.pathname.startsWith('/borrow-requests')) {
+      return 'assets';
+    }
+    if (
+      location.pathname.startsWith('/my-tasks') ||
+      location.pathname.startsWith('/team') ||
+      location.pathname.startsWith('/members') ||
+      location.pathname.startsWith('/org-chart')
+    ) {
+      return 'members';
+    }
+    if (location.pathname.startsWith('/reports')) {
+      return 'reports';
+    }
+    return 'work';
+  }, [location.pathname]);
 
-  const staffPositionLabel = useMemo(() => {
-    const dbRole = (profile?.role || 'member').toLowerCase();
-    const roleLabel =
-      dbRole === 'admin'
-        ? 'Admin'
-        : dbRole === 'manager'
-        ? 'Manager'
-        : dbRole === 'leader'
-        ? 'Team Leader'
-        : 'Nhân viên';
-    const jobTitle = (profile?.job_title || profile?.employment_level || roleLabel).trim();
-    const dept = (profile?.department_name || '').trim();
-    const hasValidDept =
-      Boolean(dept) &&
-      dept !== 'Chưa phân team' &&
-      dept !== 'Unassigned team' &&
-      !jobTitle.toLowerCase().includes(dept.toLowerCase());
-    return hasValidDept ? `${jobTitle} · ${dept}` : jobTitle;
-  }, [profile]);
+  const canAddAsset = isAdmin(profile) || isGlobalManager(profile) || isAssetApprover(profile);
+
+  const handleReportExport = (format: 'pdf' | 'csv' | 'png') => {
+    if (!location.pathname.startsWith('/reports')) {
+      navigate('/reports');
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new CustomEvent('kcoffee:report-export', { detail: { format } }));
+      });
+    } else {
+      window.dispatchEvent(new CustomEvent('kcoffee:report-export', { detail: { format } }));
+    }
+  };
+
+  const [workProjectsOpen, setWorkProjectsOpen] = useState(true);
+  const [workCampaignsOpen, setWorkCampaignsOpen] = useState(true);
+
+  const projectTracks = useMemo(
+    () => enrichedTracks.filter(tr => tr.kind === 'project'),
+    [enrichedTracks]
+  );
+  const campaignTracks = useMemo(
+    () => enrichedTracks.filter(tr => tr.kind === 'campaign'),
+    [enrichedTracks]
+  );
+
+  const activeProjectId = useMemo(() => {
+    if (location.pathname !== '/projects') return null;
+    return new URLSearchParams(location.search).get('project');
+  }, [location.pathname, location.search]);
+
+  const activeCampaignId = useMemo(() => {
+    if (location.pathname !== '/projects') return null;
+    return new URLSearchParams(location.search).get('campaign');
+  }, [location.pathname, location.search]);
 
   const groups = useMemo(
     () =>
@@ -1217,9 +1148,12 @@ export const Sidebar: React.FC = () => {
         summary,
         togglePin,
         includeProfileInTree: false,
+        activeSection,
+        inboxUnread,
         isDismissed,
+        canAddAsset,
       }),
-    [t, role, isLeader, canManageBorrow, canBorrow, enrichedTasks, enrichedTracks, summary, togglePin, isDismissed]
+    [t, role, isLeader, canManageBorrow, canBorrow, enrichedTasks, enrichedTracks, summary, togglePin, activeSection, inboxUnread, isDismissed, canAddAsset]
   );
 
   // Lookup map of all root nav items across groups for Pinned Nav shortcuts
@@ -1260,19 +1194,28 @@ export const Sidebar: React.FC = () => {
           }
         }
       }
-      return groups[0]?.id || 'main';
+      return groups[0]?.id || 'work';
     },
     [groups]
   );
 
-  const ALL_GROUP_IDS = useMemo(() => ['main', 'tasksProj', 'assets', 'teamRep'], []);
+  const ALL_GROUP_IDS = useMemo(() => ['work', 'assets', 'borrow', 'members', 'reports'], []);
   const [openGroupIds, setOpenGroupIds] = useRememberedState<string[]>(
     'sidebar_open_groups',
     ALL_GROUP_IDS
   );
   const [activeGroupId, setActiveGroupId] = useState<string>(
-    () => findGroupForRoute(location.pathname, location.search) || groups[0]?.id || 'main'
+    () => findGroupForRoute(location.pathname, location.search) || groups[0]?.id || 'work'
   );
+
+  // Ensure active section group is expanded when switching Rail sections
+  useEffect(() => {
+    const currentGroupId = groups[0]?.id;
+    if (currentGroupId && !openGroupIds.includes(currentGroupId)) {
+      setOpenGroupIds(prev => (prev.includes(currentGroupId) ? prev : [currentGroupId, ...prev]));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups]);
 
   // Keep active group indicator and accordion synced ONLY when route actually changes
   const lastPathnameRef = useRef(location.pathname);
@@ -1636,8 +1579,16 @@ export const Sidebar: React.FC = () => {
       }
     };
 
+    const handlePillSync = () => {
+      updateExpandedPill();
+      requestAnimationFrame(() => updateExpandedPill());
+    };
+    window.addEventListener('sidebar:pill-sync', handlePillSync);
     frameId = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frameId);
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.removeEventListener('sidebar:pill-sync', handlePillSync);
+    };
   }, [openGroupsKey, isSidebarCollapsed, updateExpandedPill]);
 
   // Measure Collapsed Active Pill on navigation or pin changes
@@ -1720,17 +1671,8 @@ export const Sidebar: React.FC = () => {
     const overId = String(event.over.id);
     const activeId = String(event.active.id);
 
-    // 1. Dragged a Workspace Nav Item onto the Pinned Zone -> Pin it!
-    if (payload.source === 'workspace-nav' && payload.navId) {
-      const isOverPinZone =
-        overId === 'sidebar-pinned-dropzone' ||
-        overId.startsWith('pinned-nav:') ||
-        overId.startsWith('pinned-entity:') ||
-        overId.startsWith('pinned-task:');
-      if (isOverPinZone && !pinnedNavIds.includes(payload.navId)) {
-        toggleNavPinStore(payload.navId, profile?.id);
-        showPinToast(`📌 Đã ghim "${payload.label}"`);
-      }
+    // 1. Sidebar navigation buttons are not pinnable (only Tasks & Projects/Campaigns).
+    if (payload.source === 'workspace-nav') {
       return;
     }
 
@@ -1795,10 +1737,12 @@ export const Sidebar: React.FC = () => {
   };
 
   return (
-    <div className="app-sidebar-outer w-full h-full flex-shrink-0 z-10 relative">
+    <div className="w-full h-full min-h-0 relative z-10">
       <aside className={cn(
-        'app-sidebar app-sidebar-inner w-full h-full card-hub flex flex-col flex-shrink-0 z-10 relative shadow-sm',
-        isSidebarCollapsed ? 'items-center py-2.5 px-0' : 'pt-2.5 pb-2.5'
+        'app-sidebar sb-work-flush w-full h-full min-h-0 overflow-hidden grid relative z-10',
+        isSidebarCollapsed
+          ? 'grid-rows-[auto_minmax(0,1fr)] justify-items-center py-2.5 px-0'
+          : 'grid-rows-[auto_auto_minmax(0,1fr)_auto] pt-2.5 pb-2.5'
       )}>
         {/* Right-edge Drag Resize Handle (only when expanded; collapse/expand is toggle-button only) */}
         {!isSidebarCollapsed && (
@@ -1825,184 +1769,152 @@ export const Sidebar: React.FC = () => {
         )}
 
         {/* ==========================================
-            ROW 1 (TOP): LOGO + PHUC SINH CONSUMERS (Centered & scaled +20%)
+            HEADER & UNIVERSAL SEARCH
            ========================================== */}
         {isSidebarCollapsed ? (
-          <div className="w-full grid justify-items-center gap-1.5 pb-[0.7rem] mb-1.5 shrink-0">
-            <NavLink
-              to="/"
-              onMouseEnter={(e) => showTooltip("Phuc Sinh Consumers", e)}
-              onMouseLeave={hideTooltip}
-              className="w-9 h-9 grid place-items-center shrink-0 group relative"
-              title="Phuc Sinh Consumers"
-            >
-              <PhucSinhLogoMotion variant="mark" size="compact" animated={false} />
-            </NavLink>
+          <div className="w-full grid justify-items-center gap-1.5 pb-1.5 border-b border-slate-200/70 dark:border-slate-800/80 mb-1">
             <button
               type="button"
               onClick={() => toggleSidebarCollapsed()}
-              onMouseEnter={(e) => showTooltip(lang === "en" ? "Expand sidebar" : "Mở rộng thanh bên", e)}
-              onMouseLeave={hideTooltip}
-              title={lang === "en" ? "Expand sidebar" : "Mở rộng thanh bên"}
-              aria-label={lang === "en" ? "Expand sidebar" : "Mở rộng thanh bên"}
-              className="w-9 h-9 rounded-[8px] grid place-items-center text-gray-500 hover:text-gray-900 dark:text-slate-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer shrink-0"
+              title={lang === 'en' ? 'Expand sidebar' : 'Mở rộng thanh bên'}
+              aria-label={lang === 'en' ? 'Expand sidebar' : 'Mở rộng thanh bên'}
+              className="sidebar-link sidebar-link-idle w-9 h-9 rounded-[8px] grid place-items-center transition-all cursor-pointer"
             >
-              <PanelLeft size={18} />
+              <PanelLeft size={17} />
             </button>
-          </div>
-        ) : (
-          <div className="grid place-items-center w-full px-3 pt-1.5 pb-[0.85rem] mb-2.5">
-            <NavLink
-              to="/"
-              className="grid place-items-center min-w-0 group"
-              title="Phuc Sinh Consumers"
-            >
-              <PhucSinhLogoMotion variant="full" size="sidebar" animated={false} />
-            </NavLink>
-          </div>
-        )}
-
-        {/* ==========================================
-            ROW 2: SEARCH INPUT + COLLAPSE + NOTIFICATION BELL
-           ========================================== */}
-        {isSidebarCollapsed ? (
-          <div className="w-full flex flex-col items-center gap-1.5 pb-2 border-b border-gray-100 dark:border-slate-800/80 mb-1.5 shrink-0">
-            <div className="relative shrink-0 flex items-center justify-center group/nav">
-              <button
-                ref={collapsedSearchBtnRef}
-                type="button"
-                onClick={() => {
-                  setShowNotifs(false);
-                  setShowSettings(false);
-                  setShowCollapsedSearch(!showCollapsedSearch);
-                }}
-                onMouseEnter={(e) => showTooltip(lang === "en" ? "Search" : "Tìm kiếm", e)}
-                onMouseLeave={hideTooltip}
-                title={lang === "en" ? "Search" : "Tìm kiếm"}
-                aria-label={lang === "en" ? "Search" : "Tìm kiếm"}
-                aria-expanded={showCollapsedSearch}
-                className={cn(
-                  "w-9 h-9 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer shrink-0",
-                  showCollapsedSearch
-                    ? "bg-primary/10 text-primary dark:bg-slate-800 dark:text-blue-300"
-                    : "text-gray-500 hover:text-gray-900 dark:text-slate-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800/70"
-                )}
-              >
-                <Search size={16} />
-              </button>
-            </div>
-            <div className="relative shrink-0 flex items-center justify-center group/nav" ref={notifRef}>
+            <div ref={collapsedSearchPanelRef} className="relative w-full grid place-items-center">
               <button
                 type="button"
                 onClick={() => {
-                  setShowCollapsedSearch(false);
-                  setShowSettings(false);
-                  setShowNotifs(!showNotifs);
+                  setShowCollapsedSearch((prev) => {
+                    const next = !prev;
+                    if (next) requestAnimationFrame(() => collapsedSearchInputRef.current?.focus());
+                    return next;
+                  });
                 }}
-                onMouseEnter={(e) => showTooltip(lang === "en" ? "Notifications" : "Thông báo", e)}
-                onMouseLeave={hideTooltip}
-                title={lang === "en" ? "Notifications" : "Thông báo"}
-                aria-label={lang === "en" ? "Notifications" : "Thông báo"}
-                aria-expanded={showNotifs}
+                title={lang === 'en' ? 'Search (⌘K)' : 'Tìm kiếm (⌘K)'}
+                aria-label={lang === 'en' ? 'Search (⌘K)' : 'Tìm kiếm (⌘K)'}
                 className={cn(
-                  "w-9 h-9 rounded-[8px] flex items-center justify-center transition-colors relative cursor-pointer shrink-0",
-                  showNotifs
-                    ? "bg-primary/10 text-primary dark:bg-slate-800 dark:text-blue-300"
-                    : "text-gray-500 hover:text-gray-900 dark:text-slate-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800/70"
+                  'sidebar-link w-9 h-9 rounded-[8px] grid place-items-center transition-all cursor-pointer',
+                  showCollapsedSearch ? 'sidebar-link-active' : 'sidebar-link-idle'
                 )}
               >
-                <span className={!notificationsMuted && unread > 0 ? "notif-bell" : undefined}>{notificationsMuted ? <BellOff size={16} className="text-slate-400" /> : <Bell size={16} />}</span>
-                {(unread > 0 || Boolean(updateInfo)) && (
-                  <span className="absolute top-1 right-1 flex h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" />
-                )}
+                <Search size={17} />
               </button>
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-[1fr_auto_auto] items-center gap-1.5 px-3 mb-2.5">
-            <div className="relative min-w-0" ref={expandedSearchContainerRef}>
-              <input
-                type="text"
-                value={sidebarSearchQuery}
-                onFocus={() => setIsExpandedSearchOpen(true)}
-                onChange={e => {
-                  setSidebarSearchQuery(e.target.value);
-                  setIsExpandedSearchOpen(true);
-                }}
-                onKeyDown={e => {
-                  if (e.key === "Escape") {
-                    setIsExpandedSearchOpen(false);
-                  } else if (e.key === "Enter" && !isExpandedSearchOpen && sidebarSearchQuery.trim()) {
-                    navigate(`/tasks?search=${encodeURIComponent(sidebarSearchQuery.trim())}`);
-                  }
-                }}
-                placeholder={lang === "en" ? "Search..." : "Tìm kiếm..."}
-                className="w-full h-8 pl-8 pr-7 text-xs rounded-[8px] bg-transparent text-gray-900 dark:text-white border border-slate-200/90 dark:border-slate-700/80 focus:outline-none focus:border-blue-500/60 dark:focus:border-blue-400/60 transition-colors"
-              />
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              {sidebarSearchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSidebarSearchQuery('');
-                    setIsExpandedSearchOpen(false);
-                  }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-                  aria-label={lang === 'en' ? 'Clear search' : 'Xóa tìm kiếm'}
-                >
-                  <X size={12} />
-                </button>
+              {showCollapsedSearch && (
+                <>
+                  <div className="dropdown-liquid-glass fixed left-[118px] top-3 z-[9998] w-72 p-2 rounded-[10px] grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border border-slate-200/80 dark:border-slate-700/80 shadow-xl">
+                    <Search size={14} className="text-slate-400" />
+                    <input
+                      ref={collapsedSearchInputRef}
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={lang === 'en' ? 'Search tasks, projects...' : 'Tìm việc, dự án, nhân sự...'}
+                      className="w-full bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        aria-label={lang === 'en' ? 'Clear search' : 'Xóa tìm kiếm'}
+                        className="p-0.5 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
+                  <SidebarUniversalSearch
+                    query={searchQuery}
+                    onClose={() => setShowCollapsedSearch(false)}
+                    onClearQuery={() => setSearchQuery('')}
+                    anchorRef={collapsedSearchPanelRef}
+                    anchorPosition="side"
+                    enrichedTasks={enrichedTasks}
+                    enrichedTracks={enrichedTracks}
+                    users={summary.users}
+                    assets={[...summary.availableAssets, ...summary.busyAssets]}
+                    navItems={collapsedNavItems}
+                  />
+                </>
               )}
             </div>
-            {isExpandedSearchOpen && Boolean(sidebarSearchQuery.trim()) && !isSidebarCollapsed && (
-              <SidebarUniversalSearch
-                query={sidebarSearchQuery}
-                onClose={() => setIsExpandedSearchOpen(false)}
-                onClearQuery={() => {
-                  setSidebarSearchQuery('');
-                  setIsExpandedSearchOpen(false);
-                }}
-                anchorRef={expandedSearchContainerRef}
-                anchorPosition="bottom"
-                enrichedTasks={enrichedTasks}
-                enrichedTracks={enrichedTracks}
-                users={summary.users}
-                assets={[...(summary.availableAssets || []), ...(summary.busyAssets || [])]}
-                navItems={collapsedNavItems}
-              />
-            )}
-            {/* Collapse sidebar button (to the left of notification button) */}
-            <button
-              type="button"
-              onClick={() => toggleSidebarCollapsed()}
-              title={lang === "en" ? "Collapse sidebar" : "Thu gọn thanh bên"}
-              aria-label={lang === "en" ? "Collapse sidebar" : "Thu gọn thanh bên"}
-              className="w-8 h-8 rounded-[8px] grid place-items-center text-gray-500 hover:text-gray-900 dark:text-slate-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer shrink-0"
-            >
-              <PanelLeftClose size={16} />
-            </button>
-            {/* Notification button */}
-            <div className="relative shrink-0" ref={notifRef}>
+          </div>
+        ) : (
+          <>
+            <div className="grid place-items-center px-3 pb-2">
               <button
                 type="button"
-                onClick={() => setShowNotifs(!showNotifs)}
-                title={lang === "en" ? "Notifications" : "Thông báo"}
-                aria-label={lang === "en" ? "Notifications" : "Thông báo"}
-                aria-expanded={showNotifs}
-                className={cn(
-                  "w-8 h-8 rounded-[8px] grid place-items-center transition-colors relative cursor-pointer",
-                  showNotifs
-                    ? "bg-primary/10 text-primary dark:bg-slate-800 dark:text-blue-300"
-                    : "text-gray-500 hover:text-gray-900 dark:text-slate-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800/70"
-                )}
+                onClick={() => navigate('/home')}
+                title="K COFFEE · Home"
+                className="cursor-pointer"
               >
-                <span className={!notificationsMuted && unread > 0 ? "notif-bell" : undefined}>{notificationsMuted ? <BellOff size={16} className="text-slate-400" /> : <Bell size={16} />}</span>
-                {(unread > 0 || Boolean(updateInfo)) && (
-                  <span className="absolute top-1 right-1 flex h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900" />
-                )}
+                <PhucSinhLogoMotion variant="full" size="sidebar" animated={false} />
               </button>
             </div>
-          </div>
+
+            <div
+              ref={expandedSearchContainerRef}
+              className="px-3 pb-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 relative"
+            >
+              <div className="h-8 rounded-[9px] bg-white/75 dark:bg-slate-900/55 border border-slate-200/80 dark:border-slate-700/70 px-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 focus-within:border-[#002e6d]/60 dark:focus-within:border-sky-400/60 transition-colors">
+                <Search size={13} className="text-slate-400 shrink-0" />
+                <input
+                  ref={expandedSearchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onFocus={() => setIsExpandedSearchOpen(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setIsExpandedSearchOpen(true);
+                  }}
+                  placeholder={lang === 'en' ? 'Search...' : 'Tìm kiếm...'}
+                  aria-label={lang === 'en' ? 'Universal search' : 'Tìm kiếm nhanh'}
+                  className="w-full min-w-0 bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      expandedSearchInputRef.current?.focus();
+                    }}
+                    aria-label={lang === 'en' ? 'Clear search' : 'Xóa tìm kiếm'}
+                    className="p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <X size={12} />
+                  </button>
+                ) : (
+                  <kbd className="pointer-events-none px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold bg-slate-100/90 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700/80 leading-none">
+                    ⌘K
+                  </kbd>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleSidebarCollapsed()}
+                title={lang === 'en' ? 'Collapse sidebar' : 'Thu gọn thanh bên'}
+                aria-label={lang === 'en' ? 'Collapse sidebar' : 'Thu gọn thanh bên'}
+                className="w-8 h-8 rounded-[8px] grid place-items-center bg-transparent border-0 text-slate-500 hover:text-[#002e6d] hover:bg-blue-50/75 dark:bg-slate-900/55 dark:border dark:border-slate-700/70 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/70 transition-colors cursor-pointer shrink-0"
+              >
+                <PanelLeft size={16} />
+              </button>
+              {isExpandedSearchOpen && (
+                <SidebarUniversalSearch
+                  query={searchQuery}
+                  onClose={() => setIsExpandedSearchOpen(false)}
+                  onClearQuery={() => setSearchQuery('')}
+                  anchorRef={expandedSearchContainerRef}
+                  anchorPosition="bottom"
+                  enrichedTasks={enrichedTasks}
+                  enrichedTracks={enrichedTracks}
+                  users={summary.users}
+                  assets={[...summary.availableAssets, ...summary.busyAssets]}
+                  navItems={collapsedNavItems}
+                />
+              )}
+            </div>
+          </>
         )}
 
         {/* ==========================================
@@ -2018,35 +1930,41 @@ export const Sidebar: React.FC = () => {
             {/* Collapsed Active Sliding Pill */}
             <div
               aria-hidden="true"
+              data-visible={collapsedActivePill.visible ? 'true' : 'false'}
               className={cn(
-                'sb-sliding-active-pill is-collapsed-pill',
+                'sb-sliding-active-pill is-collapsed-pill [transform:translate3d(var(--pill-x,0px),var(--pill-y,0px),0)] w-[var(--pill-w,0px)] h-[var(--pill-h,0px)] opacity-0 data-[visible="true"]:opacity-100',
                 isCollapsedInstant && 'is-instant'
               )}
-              style={{
-                transform: `translate3d(${collapsedActivePill.x}px, ${collapsedActivePill.y}px, 0)`,
-                width: `${collapsedActivePill.width}px`,
-                height: `${collapsedActivePill.height}px`,
-                opacity: collapsedActivePill.visible ? 1 : 0,
-              }}
+              style={
+                {
+                  '--pill-x': `${collapsedActivePill.x}px`,
+                  '--pill-y': `${collapsedActivePill.y}px`,
+                  '--pill-w': `${collapsedActivePill.width}px`,
+                  '--pill-h': `${collapsedActivePill.height}px`,
+                } as React.CSSProperties
+              }
             />
 
             {/* Collapsed Hover Sliding Pill */}
             <div
               aria-hidden="true"
+              data-visible={collapsedHoverPill.visible ? 'true' : 'false'}
               className={cn(
-                'sb-sliding-hover-pill is-collapsed-pill',
+                'sb-sliding-hover-pill is-collapsed-pill [transform:translate3d(var(--pill-x,0px),var(--pill-y,0px),0)] w-[var(--pill-w,0px)] h-[var(--pill-h,0px)] opacity-0 data-[visible="true"]:opacity-100',
                 isCollapsedHoverInstant && 'is-instant'
               )}
-              style={{
-                transform: `translate3d(${collapsedHoverPill.x}px, ${collapsedHoverPill.y}px, 0)`,
-                width: `${collapsedHoverPill.width}px`,
-                height: `${collapsedHoverPill.height}px`,
-                opacity: collapsedHoverPill.visible ? 1 : 0,
-              }}
+              style={
+                {
+                  '--pill-x': `${collapsedHoverPill.x}px`,
+                  '--pill-y': `${collapsedHoverPill.y}px`,
+                  '--pill-w': `${collapsedHoverPill.width}px`,
+                  '--pill-h': `${collapsedHoverPill.height}px`,
+                } as React.CSSProperties
+              }
             />
             {/* Pinned Tasks and Entities when Sidebar is Collapsed / Cropped */}
             {(pinnedTaskItems.length > 0 || pinnedEntities.length > 0) && (
-              <div className="w-full flex flex-col items-center gap-1.5 pb-1.5 border-b border-gray-200/80 dark:border-slate-800/80 mb-1 shrink-0">
+              <div className="w-full grid grid-cols-1 justify-items-center gap-1.5 pb-1.5 border-b border-gray-200/80 dark:border-slate-800/80 mb-1">
                 {pinnedTaskItems.map(task => {
                   const href = `/workflow?task=${encodeURIComponent(task.id)}`;
                   const active =
@@ -2054,12 +1972,12 @@ export const Sidebar: React.FC = () => {
                     location.search.includes(`task=${task.id}`);
 
                   return (
-                    <div key={`col-pinned-task-${task.id}`} className="group/nav relative flex items-center justify-center shrink-0 w-full">
+                    <div key={`col-pinned-task-${task.id}`} className="group/nav relative grid place-items-center w-full">
                       <button
                         type="button"
                         onClick={() => navigate(href)}
                         className={cn(
-                          'sidebar-link w-9 h-9 rounded-[8px] flex items-center justify-center transition-all cursor-pointer relative shrink-0',
+                          'sidebar-link w-9 h-9 rounded-[8px] grid place-items-center transition-all cursor-pointer relative',
                           active
                             ? 'sidebar-link-active'
                             : 'sidebar-link-idle hover:bg-blue-50 dark:hover:bg-[#002e6d]/30 text-blue-600 dark:text-sky-400'
@@ -2069,7 +1987,7 @@ export const Sidebar: React.FC = () => {
                         <CheckSquare size={17} strokeWidth={2.2} />
                         <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-500 ring-1 ring-white dark:ring-[#0a192f]" />
                       </button>
-                      <div className="pointer-events-none absolute left-full ml-3 z-[9999] hidden group-hover/nav:flex items-center whitespace-nowrap rounded-[6px] bg-gray-900 dark:bg-[#0a192f] px-2.5 py-1.5 text-xs font-semibold text-white shadow-xl border border-gray-800 dark:border-slate-700">
+                      <div className="pointer-events-none absolute left-full ml-3 z-[9999] hidden group-hover/nav:grid grid-flow-col auto-cols-max items-center whitespace-nowrap rounded-[6px] bg-gray-900 dark:bg-[#0a192f] px-2.5 py-1.5 text-xs font-semibold text-white shadow-xl border border-gray-800 dark:border-slate-700">
                         <span className="text-blue-400 mr-1.5 font-bold">📌 {lang === 'en' ? 'Task:' : 'Công việc:'}</span> {task.title}
                       </div>
                     </div>
@@ -2086,12 +2004,12 @@ export const Sidebar: React.FC = () => {
                     location.search.includes(`${entity.kind}=${entity.id}`);
 
                   return (
-                    <div key={`col-pinned-ent-${entity.kind}-${entity.id}`} className="group/nav relative flex items-center justify-center shrink-0 w-full">
+                    <div key={`col-pinned-ent-${entity.kind}-${entity.id}`} className="group/nav relative grid place-items-center w-full">
                       <button
                         type="button"
                         onClick={() => navigate(href)}
                         className={cn(
-                          'sidebar-link w-9 h-9 rounded-[8px] flex items-center justify-center transition-all cursor-pointer relative shrink-0',
+                          'sidebar-link w-9 h-9 rounded-[8px] grid place-items-center transition-all cursor-pointer relative',
                           active
                             ? 'sidebar-link-active'
                             : 'sidebar-link-idle hover:bg-gray-100 dark:hover:bg-[#0a192f]'
@@ -2105,7 +2023,7 @@ export const Sidebar: React.FC = () => {
                         )}
                         <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-500 ring-1 ring-white dark:ring-[#0a192f]" />
                       </button>
-                      <div className="pointer-events-none absolute left-full ml-3 z-[9999] hidden group-hover/nav:flex items-center whitespace-nowrap rounded-[6px] bg-gray-900 dark:bg-[#0a192f] px-2.5 py-1.5 text-xs font-semibold text-white shadow-xl border border-gray-800 dark:border-slate-700">
+                      <div className="pointer-events-none absolute left-full ml-3 z-[9999] hidden group-hover/nav:grid grid-flow-col auto-cols-max items-center whitespace-nowrap rounded-[6px] bg-gray-900 dark:bg-[#0a192f] px-2.5 py-1.5 text-xs font-semibold text-white shadow-xl border border-gray-800 dark:border-slate-700">
                         <span className="text-amber-400 mr-1.5 font-bold">📌 {entity.kind === 'campaign' ? 'Campaign:' : 'Project:'}</span> {entity.name}
                       </div>
                     </div>
@@ -2114,33 +2032,152 @@ export const Sidebar: React.FC = () => {
               </div>
             )}
 
-            {collapsedNavItems.map(item => {
-              const [basePath, query] = (item.path || '').split('?');
-              const active =
-                Boolean(item.path) &&
-                location.pathname === basePath &&
-                (!query || location.search.includes(query));
+            {collapsedNavItems
+              .filter((item) => item.id !== 'software-update')
+              .map(item => {
+                const [basePath, query] = (item.path || '').split('?');
+                const active =
+                  Boolean(item.path) &&
+                  location.pathname === basePath &&
+                  (!query || location.search.includes(query));
+                const isInbox = basePath === '/inbox';
 
+                return (
+                  <div key={item.id} className="group/nav relative grid place-items-center shrink-0 w-full">
+                    <NavLink
+                      to={item.path}
+                      onMouseEnter={(e) => showTooltip(item.label, e)}
+                      onMouseLeave={hideTooltip}
+                      className={cn(
+                        'sidebar-link w-9 h-9 rounded-[8px] grid place-items-center transition-all cursor-pointer relative shrink-0',
+                        active
+                          ? 'sidebar-link-active'
+                          : 'sidebar-link-idle hover:bg-gray-100 dark:hover:bg-[#0a192f]'
+                      )}
+                      title={item.label}
+                    >
+                      <span className="[&>svg]:w-[18px] [&>svg]:h-[18px] grid place-items-center">{item.icon}</span>
+                      {isInbox && inboxUnread > 0 && (
+                        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#0a192f]" />
+                      )}
+                    </NavLink>
+                  </div>
+                );
+              })}
+
+            {activeSection === 'work' && (projectTracks.length > 0 || campaignTracks.length > 0) && (
+              <div className="w-6 h-px bg-slate-200/80 dark:bg-slate-700/70 my-1" role="separator" aria-hidden="true" />
+            )}
+
+            {activeSection === 'work' && projectTracks.map(track => {
+              const isActive = activeProjectId === String(track.track.entity_id);
               return (
-                <div key={item.id} className="group/nav relative flex items-center justify-center shrink-0 w-full">
-                  <NavLink
-                    to={item.path}
-                    onMouseEnter={(e) => showTooltip(item.label, e)}
-                    onMouseLeave={hideTooltip}
+                <div key={`col-proj-${track.key}`} className="relative grid place-items-center shrink-0 w-full">
+                  <button
+                    type="button"
+                    onClick={() => navigate(track.projectsHref)}
+                    title={track.name}
+                    aria-label={track.name}
+                    aria-current={isActive ? 'page' : undefined}
                     className={cn(
-                      'sidebar-link w-9 h-9 rounded-[8px] flex items-center justify-center transition-all cursor-pointer relative shrink-0',
-                      active
+                      'sidebar-link w-9 h-9 rounded-[8px] grid place-items-center transition-all cursor-pointer relative shrink-0',
+                      isActive
                         ? 'sidebar-link-active'
                         : 'sidebar-link-idle hover:bg-gray-100 dark:hover:bg-[#0a192f]'
                     )}
-                    title={item.label}
                   >
-                    <span className="[&>svg]:w-[18px] [&>svg]:h-[18px] flex items-center justify-center">{item.icon}</span>
-                  </NavLink>
-                  {/* Floating tooltip on hover */}
-                  <div className="pointer-events-none absolute left-full ml-3 z-[9999] hidden group-hover/nav:flex items-center whitespace-nowrap rounded-[6px] bg-gray-900 dark:bg-[#0a192f] px-2.5 py-1.5 text-xs font-semibold text-white shadow-xl border border-gray-800 dark:border-slate-700">
-                    {item.label}
-                  </div>
+                    <FolderKanban size={16} className="text-violet-500" />
+                  </button>
+                </div>
+              );
+            })}
+
+            {activeSection === 'chat' && chatChannels.length > 0 && (
+              <div className="w-6 h-px bg-slate-200/80 dark:bg-slate-700/70 my-1" role="separator" aria-hidden="true" />
+            )}
+
+            {activeSection === 'chat' && chatChannels.map((ch) => {
+              const isActive = location.pathname.startsWith('/chat') && activeChatChannelId === ch.id;
+              const unread = chatUnreadCounts.byChannel[ch.id] || 0;
+              return (
+                <div key={`col-ch-${ch.id}`} className="relative grid place-items-center shrink-0 w-full">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/chat?channel=${encodeURIComponent(ch.id)}`)}
+                    onMouseEnter={(e) => showTooltip(`# ${ch.name}`, e)}
+                    onMouseLeave={hideTooltip}
+                    title={`# ${ch.name}`}
+                    aria-label={`# ${ch.name}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'sidebar-link w-9 h-9 rounded-[8px] grid place-items-center transition-all cursor-pointer relative shrink-0',
+                      isActive
+                        ? 'sidebar-link-active'
+                        : 'sidebar-link-idle hover:bg-gray-100 dark:hover:bg-[#0a192f]'
+                    )}
+                  >
+                    <Hash size={16} />
+                    {unread > 0 && (
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#0a192f]" />
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+
+            {activeSection === 'chat' && collapsedDmUsers.length > 0 && (
+              <div className="w-6 h-px bg-slate-200/80 dark:bg-slate-700/70 my-1" role="separator" aria-hidden="true" />
+            )}
+
+            {activeSection === 'chat' && collapsedDmUsers.map((u) => {
+              const uId = String(u.id);
+              const isActive = location.pathname.startsWith('/chat') && activeChatDmId === uId;
+              const unread = chatUnreadCounts.byDm[uId] || 0;
+              return (
+                <div key={`col-dm-${uId}`} className="relative grid place-items-center shrink-0 w-full">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/chat?dm=${encodeURIComponent(uId)}`)}
+                    onMouseEnter={(e) => showTooltip(u.name, e)}
+                    onMouseLeave={hideTooltip}
+                    title={u.name}
+                    aria-label={u.name}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'sidebar-link w-9 h-9 rounded-[8px] grid place-items-center transition-all cursor-pointer relative shrink-0',
+                      isActive
+                        ? 'sidebar-link-active'
+                        : 'sidebar-link-idle hover:bg-gray-100 dark:hover:bg-[#0a192f]'
+                    )}
+                  >
+                    <Avatar name={u.name} src={u.avatar_url || undefined} className="w-6 h-6 text-[9px]" />
+                    {unread > 0 && (
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#0a192f]" />
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+
+            {activeSection === 'work' && campaignTracks.map(track => {
+              const isActive = activeCampaignId === String(track.track.entity_id);
+              return (
+                <div key={`col-camp-${track.key}`} className="relative grid place-items-center shrink-0 w-full">
+                  <button
+                    type="button"
+                    onClick={() => navigate(track.projectsHref)}
+                    title={track.name}
+                    aria-label={track.name}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'sidebar-link w-9 h-9 rounded-[8px] grid place-items-center transition-all cursor-pointer relative shrink-0',
+                      isActive
+                        ? 'sidebar-link-active'
+                        : 'sidebar-link-idle hover:bg-gray-100 dark:hover:bg-[#0a192f]'
+                    )}
+                  >
+                    <Megaphone size={16} className="text-amber-500" />
+                  </button>
                 </div>
               );
             })}
@@ -2153,7 +2190,7 @@ export const Sidebar: React.FC = () => {
             onDragEnd={handleDragEnd}
             onDragCancel={() => setActiveDrag(null)}
           >
-            <div className="flex-1 overflow-y-auto px-3.5 custom-scrollbar">
+            <div className="min-h-0 overflow-y-auto px-3.5 custom-scrollbar">
               <div
                 ref={expandedNavSurfaceRef}
                 onPointerOver={handleExpandedPointerOver}
@@ -2163,38 +2200,44 @@ export const Sidebar: React.FC = () => {
                 {/* Expanded Active Sliding Pill */}
                 <div
                   aria-hidden="true"
+                  data-visible={expandedActivePill.visible ? 'true' : 'false'}
                   className={cn(
-                    'sb-sliding-active-pill',
+                    'sb-sliding-active-pill [transform:translate3d(var(--pill-x,0px),var(--pill-y,0px),0)] w-[var(--pill-w,0px)] h-[var(--pill-h,0px)] opacity-0 data-[visible="true"]:opacity-100',
                     isExpandedInstant && 'is-instant'
                   )}
-                  style={{
-                    transform: `translate3d(${expandedActivePill.x}px, ${expandedActivePill.y}px, 0)`,
-                    width: `${expandedActivePill.width}px`,
-                    height: `${expandedActivePill.height}px`,
-                    opacity: expandedActivePill.visible ? 1 : 0,
-                  }}
+                  style={
+                    {
+                      '--pill-x': `${expandedActivePill.x}px`,
+                      '--pill-y': `${expandedActivePill.y}px`,
+                      '--pill-w': `${expandedActivePill.width}px`,
+                      '--pill-h': `${expandedActivePill.height}px`,
+                    } as React.CSSProperties
+                  }
                 />
 
                 {/* Expanded Hover Sliding Pill */}
                 <div
                   aria-hidden="true"
+                  data-visible={expandedHoverPill.visible ? 'true' : 'false'}
                   className={cn(
-                    'sb-sliding-hover-pill',
+                    'sb-sliding-hover-pill [transform:translate3d(var(--pill-x,0px),var(--pill-y,0px),0)] w-[var(--pill-w,0px)] h-[var(--pill-h,0px)] opacity-0 data-[visible="true"]:opacity-100',
                     isExpandedHoverInstant && 'is-instant'
                   )}
-                  style={{
-                    transform: `translate3d(${expandedHoverPill.x}px, ${expandedHoverPill.y}px, 0)`,
-                    width: `${expandedHoverPill.width}px`,
-                    height: `${expandedHoverPill.height}px`,
-                    opacity: expandedHoverPill.visible ? 1 : 0,
-                  }}
+                  style={
+                    {
+                      '--pill-x': `${expandedHoverPill.x}px`,
+                      '--pill-y': `${expandedHoverPill.y}px`,
+                      '--pill-w': `${expandedHoverPill.width}px`,
+                      '--pill-h': `${expandedHoverPill.height}px`,
+                    } as React.CSSProperties
+                  }
                 />
 
                 {/* ZONE 1: PINNED (ĐÃ GHIM - Sortable & Drop-to-Pin) */}
-              {(totalPinnedCount > 0 || activeDrag?.source === 'workspace-nav') && (
+              {totalPinnedCount > 0 && (
                 <div className="mb-3">
                   <div className="sb-section-divider">
-                    <span className="flex items-center gap-1.5">
+                    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                       <StylizedPinIcon size={11.5} pinned className="text-blue-600 dark:text-emerald-400" />
                       <span>{lang === 'en' ? 'Pinned' : 'Đã ghim'}</span>
                     </span>
@@ -2307,16 +2350,21 @@ export const Sidebar: React.FC = () => {
               )}
 
               {/* ZONE 2: WORKSPACE ACCORDION GROUPS */}
+              {activeSection !== 'chat' && (
               <div className="relative space-y-1">
-                {/* Sliding Active Group Bar on Left Spine */}
-                <div
-                  aria-hidden="true"
-                  className="sb-spine-active-bar"
-                  style={{
-                    transform: `translateY(${spineIndicator.top}px)`,
-                    height: `${spineIndicator.height}px`,
-                  }}
-                />
+                {/* Sliding Active Group Bar on Left Spine (multi-group mode only) */}
+                {groups.length > 1 && (
+                  <div
+                    aria-hidden="true"
+                    className="sb-spine-active-bar [transform:translateY(var(--spine-y,0px))] h-[var(--spine-h,0px)]"
+                    style={
+                      {
+                        '--spine-y': `${spineIndicator.top}px`,
+                        '--spine-h': `${spineIndicator.height}px`,
+                      } as React.CSSProperties
+                    }
+                  />
+                )}
 
                 {groups.map(group => (
                   <SidebarTreeGroupSection
@@ -2342,6 +2390,178 @@ export const Sidebar: React.FC = () => {
                   />
                 ))}
               </div>
+              )}
+
+              {activeSection === 'chat' && <ChatSidebarSection />}
+
+              {activeSection === 'reports' && (
+                <div className="sb-work-quick-section">
+                  <div className="sb-work-divider" role="separator" aria-hidden="true" />
+                  <div className="px-2 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    {lang === 'en' ? 'EXPORT' : 'XUẤT DỮ LIỆU'}
+                  </div>
+                  <div className="grid gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleReportExport('pdf')}
+                      className="sb-work-acc-item"
+                    >
+                      <span className="sb-work-acc-icon text-rose-500">
+                        <FileText size={14} />
+                      </span>
+                      <span className="sb-work-acc-name">{lang === 'en' ? 'Export PDF' : 'Xuất PDF'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReportExport('csv')}
+                      className="sb-work-acc-item"
+                    >
+                      <span className="sb-work-acc-icon text-emerald-500">
+                        <Download size={14} />
+                      </span>
+                      <span className="sb-work-acc-name">{lang === 'en' ? 'Export CSV / Excel' : 'Xuất CSV / Excel'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReportExport('png')}
+                      className="sb-work-acc-item"
+                    >
+                      <span className="sb-work-acc-icon text-sky-500">
+                        <Download size={14} />
+                      </span>
+                      <span className="sb-work-acc-name">{lang === 'en' ? 'Export PNG (A4)' : 'Xuất PNG (A4)'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activeSection === 'work' && (
+                <div className="sb-work-quick-section">
+                  <div className="sb-work-divider" role="separator" aria-hidden="true" />
+
+                  <div className="sb-work-accordion">
+                    <div className="sb-work-acc-head">
+                      <button
+                        type="button"
+                        onClick={() => setWorkProjectsOpen(prev => !prev)}
+                        aria-expanded={workProjectsOpen}
+                        className="sb-work-acc-toggle"
+                      >
+                        <span className="sb-work-acc-chevron">
+                          {workProjectsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                        </span>
+                        <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
+                          <FolderKanban size={14} className="text-violet-500 shrink-0" />
+                          <span className="text-gray-800 dark:text-slate-100 normal-case tracking-normal text-[12.5px] font-bold truncate">
+                            {lang === 'en' ? 'Projects' : 'Dự án'}
+                          </span>
+                          <span className="rounded-full bg-violet-100 dark:bg-violet-500/20 px-1.5 py-0.5 text-[10.5px] font-bold text-violet-600 dark:text-violet-400 leading-none">
+                            {projectTracks.length}
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/projects?action=new')}
+                        title={lang === 'en' ? 'New project' : 'Tạo dự án mới'}
+                        aria-label={lang === 'en' ? 'New project' : 'Tạo dự án mới'}
+                        className="sb-work-acc-add"
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </div>
+                    {workProjectsOpen && (
+                      <div className="sb-work-acc-list">
+                        {projectTracks.length === 0 ? (
+                          <div className="sb-work-acc-empty">
+                            {lang === 'en' ? 'No projects yet' : 'Chưa có dự án'}
+                          </div>
+                        ) : (
+                          projectTracks.map(track => {
+                            const isActive = activeProjectId === String(track.track.entity_id);
+                            return (
+                              <button
+                                key={track.key}
+                                type="button"
+                                onClick={() => navigate(track.projectsHref)}
+                                aria-current={isActive ? 'page' : undefined}
+                                title={track.name}
+                                className={`sb-work-acc-item${isActive ? ' is-active' : ''}`}
+                              >
+                                <span className="sb-work-acc-icon text-violet-500/80">
+                                  <FolderKanban size={14} />
+                                </span>
+                                <span className="sb-work-acc-name">{track.name}</span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="sb-work-accordion">
+                    <div className="sb-work-acc-head">
+                      <button
+                        type="button"
+                        onClick={() => setWorkCampaignsOpen(prev => !prev)}
+                        aria-expanded={workCampaignsOpen}
+                        className="sb-work-acc-toggle"
+                      >
+                        <span className="sb-work-acc-chevron">
+                          {workCampaignsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                        </span>
+                        <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
+                          <Megaphone size={14} className="text-amber-500 shrink-0" />
+                          <span className="text-gray-800 dark:text-slate-100 normal-case tracking-normal text-[12.5px] font-bold truncate">
+                            {lang === 'en' ? 'Campaigns' : 'Chiến dịch'}
+                          </span>
+                          <span className="rounded-full bg-amber-100 dark:bg-amber-500/20 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-600 dark:text-amber-400 leading-none">
+                            {campaignTracks.length}
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/projects?action=new')}
+                        title={lang === 'en' ? 'New campaign' : 'Tạo chiến dịch mới'}
+                        aria-label={lang === 'en' ? 'New campaign' : 'Tạo chiến dịch mới'}
+                        className="sb-work-acc-add"
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </div>
+                    {workCampaignsOpen && (
+                      <div className="sb-work-acc-list">
+                        {campaignTracks.length === 0 ? (
+                          <div className="sb-work-acc-empty">
+                            {lang === 'en' ? 'No campaigns yet' : 'Chưa có chiến dịch'}
+                          </div>
+                        ) : (
+                          campaignTracks.map(track => {
+                            const isActive = activeCampaignId === String(track.track.entity_id);
+                            return (
+                              <button
+                                key={track.key}
+                                type="button"
+                                onClick={() => navigate(track.projectsHref)}
+                                aria-current={isActive ? 'page' : undefined}
+                                title={track.name}
+                                className={`sb-work-acc-item${isActive ? ' is-active' : ''}`}
+                              >
+                                <span className="sb-work-acc-icon text-amber-500/80">
+                                  <Megaphone size={14} />
+                                </span>
+                                <span className="sb-work-acc-name">{track.name}</span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
               </div>
             </div>
 
@@ -2349,7 +2569,7 @@ export const Sidebar: React.FC = () => {
             <DragOverlay dropAnimation={null}>
               {activeDrag ? (
                 <div className="sb-dragging-floating-pill">
-                  <span className="shrink-0 inline-flex items-center justify-center text-blue-400">
+                  <span className="inline-grid place-items-center text-blue-400">
                     {renderDragOverlayIcon(activeDrag)}
                   </span>
                   <span className="truncate max-w-[180px]">{activeDrag.label}</span>
@@ -2367,590 +2587,31 @@ export const Sidebar: React.FC = () => {
         )}
 
         {/* ==========================================
-            ZONE 3: BOTTOM STAFF PROFILE CARD (Settings merged into Avatar)
+            ZONE 3: WORK SIDEBAR FOOTER
            ========================================== */}
-        {isSidebarCollapsed ? (
-          <div className="mt-auto w-full pt-2 border-t border-gray-100 dark:border-slate-800/80 flex flex-col items-center gap-2 pb-1 shrink-0">
-            <button
-              ref={settingsBtnRef}
-              type="button"
-              onClick={() => {
-                setShowNotifs(false);
-                setShowCollapsedSearch(false);
-                setShowSettings(!showSettings);
-                hideTooltip();
-              }}
-              aria-label={`${staffName} · ${lang === "en" ? "Account & Settings" : "Tài khoản & Cài đặt"}`}
-              onMouseEnter={(e) => {
-                if (!showSettings) {
-                  showTooltip(`${staffName} · ${lang === "en" ? "Account & Settings" : "Tài khoản & Cài đặt"}`, e);
-                }
-              }}
-              onMouseLeave={hideTooltip}
-              className="relative grid place-items-center shrink-0 cursor-pointer"
-            >
-              <div className="relative">
-                <div className="h-9 w-9 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-emerald-500 dark:to-teal-600 text-white font-bold text-xs shadow-xs ring-2 ring-white/80 dark:ring-slate-800/80 shrink-0">
-                  {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt={staffName} className="w-full h-full object-cover" />
-                  ) : (
-                    <span>{staffInitials}</span>
-                  )}
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
-                />
-                {updateInfo && (
-                  <span
-                    aria-label={lang === "en" ? "New software update available" : "Có bản cập nhật mới"}
-                    className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900"
-                  />
-                )}
-              </div>
-            </button>
-          </div>
-        ) : (
-          <div className="mt-auto px-3 pt-2 border-t border-gray-100 dark:border-slate-800/80 space-y-2">
-            <div
-              ref={settingsBtnRef}
-              onClick={() => {
-                setShowNotifs(false);
-                setShowCollapsedSearch(false);
-                setShowSettings(!showSettings);
-              }}
-              className={cn(
-                'sidebar-link sb-profile-footer-card grid grid-cols-[auto_1fr_auto] items-center gap-2.5 w-full p-2 rounded-[12px] select-none transition-colors border cursor-pointer',
-                (location.pathname === '/my-tasks' || location.pathname === '/software-update' || showSettings)
-                  ? 'sidebar-link-active is-active'
-                  : 'sidebar-link-idle'
-              )}
-              title={lang === "en" ? "Account & Settings" : "Tài khoản & Cài đặt"}
-            >
-              {/* Column 1: Avatar */}
-              <div className="relative shrink-0">
-                <div className="h-9 w-9 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-emerald-500 dark:to-teal-600 text-white font-bold text-xs shadow-xs ring-2 ring-white/80 dark:ring-slate-800/80">
-                  {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt={staffName} className="w-full h-full object-cover" />
-                  ) : (
-                    <span>{staffInitials}</span>
-                  )}
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
-                />
-                {updateInfo && (
-                  <span
-                    aria-label={lang === "en" ? "New software update available" : "Có bản cập nhật mới"}
-                    className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900"
-                  />
-                )}
-              </div>
-
-              {/* Column 2: Name & Role */}
-              <div className="min-w-0 text-left">
-                <p className="truncate text-xs font-bold leading-tight text-[#002e6d] dark:text-white">
-                  {staffName}
-                </p>
-                <p className="truncate text-[11px] font-medium leading-tight text-gray-500 dark:text-slate-400 mt-0.5">
-                  {staffPositionLabel}
-                </p>
-              </div>
-
-              {/* Column 3: Quick switch pill (VIE / ENG + Sun / Moon) */}
-              <div
-                className="shrink-0 p-1 rounded-[8px] bg-slate-200/75 dark:bg-slate-900/70 border border-slate-300/60 dark:border-slate-700/70 grid grid-flow-col auto-cols-max items-center gap-1"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {/* Button đổi Song ngữ (VIE / ENG) */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setLang(lang === 'vi' ? 'en' : 'vi');
-                  }}
-                  className="text-[#002e6d] dark:text-slate-200 font-extrabold text-[10px] px-1.5 py-1 rounded-[6px] hover:bg-white/80 dark:hover:bg-slate-800 transition-all cursor-pointer"
-                  title={lang === 'vi' ? 'Chuyển sang Tiếng Anh' : 'Switch to Vietnamese'}
-                >
-                  {lang === 'vi' ? 'VIE' : 'ENG'}
-                </button>
-
-                {/* Button đổi Light / Dark mode */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleTheme();
-                  }}
-                  className="w-6 h-6 rounded-[6px] bg-white dark:bg-slate-800 shadow-2xs border border-gray-200/80 dark:border-slate-700 grid place-items-center text-[#002e6d] dark:text-amber-400 hover:scale-105 active:scale-95 transition-all cursor-pointer"
-                  title={theme === 'dark' ? (lang === 'vi' ? 'Chuyển sang chế độ Sáng' : 'Switch to Light mode') : (lang === 'vi' ? 'Chuyển sang chế độ Tối' : 'Switch to Dark mode')}
-                >
-                  {theme === 'dark' ? (
-                    <Moon size={13} strokeWidth={2.2} />
-                  ) : (
-                    <Sun size={13} strokeWidth={2.2} />
-                  )}
-                </button>
-              </div>
-            </div>
-
+        {!isSidebarCollapsed && (
+          <div className="mt-auto px-3 pt-2 border-t border-[rgb(210_230_255/48%)] dark:border-slate-800/80 space-y-1.5">
             {officialReadEnabled && (
               <NavLink
                 to="/main-view"
                 className={({ isActive }) =>
                   cn(
-                    'sidebar-link flex items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-xs font-medium border border-transparent',
+                    'sidebar-link grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-xs font-medium border border-transparent',
                     isActive ? 'sidebar-link-active' : 'sidebar-link-idle'
                   )
                 }
               >
                 <ExternalLink size={13} />
-                <span className="truncate">Theo dõi Main · Chỉ đọc</span>
+                <span className="truncate">{lang === 'en' ? 'Main Monitor · Read-only' : 'Theo dõi Main · Chỉ đọc'}</span>
               </NavLink>
             )}
 
-            <div className="pt-1.5 pb-0.5 px-2 text-center select-none">
+            <div className="pt-1 pb-0.5 px-2 text-center select-none">
               <span className="text-[10px] font-semibold tracking-wider text-slate-400 dark:text-slate-500 uppercase">
                 Making by Design Team
               </span>
             </div>
           </div>
-        )}
-
-        {/* PORTAL 0: FLOATING SEARCH POPOVER WHEN COLLAPSED */}
-        {showCollapsedSearch && isSidebarCollapsed &&
-          createPortal(
-            <>
-              {/* Transparent full-screen backdrop to dismiss on click outside */}
-              <div
-                className="fixed inset-0 z-[9998] bg-transparent cursor-default"
-                onClick={() => {
-                  setShowCollapsedSearch(false);
-                  setCollapsedSearchQuery('');
-                }}
-              />
-              <div
-                ref={collapsedSearchPanelRef}
-                style={(() => {
-                  const r = collapsedSearchBtnRef.current?.getBoundingClientRect();
-                  return r
-                    ? {
-                        top: Math.max(12, r.top),
-                        left: Math.min(r.right + 12, window.innerWidth - 300),
-                      }
-                    : { top: 60, left: 84 };
-                })()}
-                className="dropdown-liquid-glass fixed w-[280px] p-2 bg-white dark:bg-[#0a192f] rounded-[8px] shadow-2xl border border-gray-200 dark:border-slate-700 z-[9999] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
-              >
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (collapsedSearchQuery.trim()) {
-                      navigate(`/tasks?search=${encodeURIComponent(collapsedSearchQuery.trim())}`);
-                      setShowCollapsedSearch(false);
-                      setCollapsedSearchQuery('');
-                    }
-                  }}
-                  className="relative"
-                >
-                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="text"
-                    autoFocus
-                    value={collapsedSearchQuery}
-                    onChange={(e) => setCollapsedSearchQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") {
-                        setShowCollapsedSearch(false);
-                        setCollapsedSearchQuery('');
-                      }
-                    }}
-                    placeholder={lang === "en" ? "Search tasks, projects..." : "Tìm việc, dự án..."}
-                    className="w-full text-xs pl-8 pr-7 py-1.5 rounded-[6px] bg-slate-100 dark:bg-[#071325] border border-slate-200/80 dark:border-slate-800 text-gray-900 dark:text-white outline-none focus:border-blue-500"
-                  />
-                  {collapsedSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setCollapsedSearchQuery('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                    >
-                      <X size={12} />
-                    </button>
-                  )}
-                </form>
-              </div>
-              {Boolean(collapsedSearchQuery.trim()) && (
-                <SidebarUniversalSearch
-                  query={collapsedSearchQuery}
-                  onClose={() => {
-                    setShowCollapsedSearch(false);
-                    setCollapsedSearchQuery('');
-                  }}
-                  onClearQuery={() => setCollapsedSearchQuery('')}
-                  anchorRef={collapsedSearchPanelRef}
-                  anchorPosition="bottom"
-                  enrichedTasks={enrichedTasks}
-                  enrichedTracks={enrichedTracks}
-                  users={summary.users}
-                  assets={[...(summary.availableAssets || []), ...(summary.busyAssets || [])]}
-                  navItems={collapsedNavItems}
-                />
-              )}
-            </>,
-            document.body
-          )}
-
-        {/* PORTAL TOOLTIP FOR COLLAPSED SIDEBAR ITEMS */}
-        {floatingTooltip && isSidebarCollapsed && !showSettings && !showNotifs && !showCollapsedSearch &&
-          createPortal(
-            <div
-              style={{
-                position: "fixed",
-                top: floatingTooltip.top,
-                left: floatingTooltip.left,
-                transform: "translateY(-50%)",
-                zIndex: 999999,
-                pointerEvents: "none",
-              }}
-              className="flex items-center whitespace-nowrap rounded-[6px] bg-gray-900/95 dark:bg-[#0a192f]/95 px-2.5 py-1.5 text-xs font-semibold text-white shadow-2xl border border-gray-800 dark:border-slate-700 animate-in fade-in zoom-in-95 duration-100"
-            >
-              {floatingTooltip.text}
-            </div>,
-            document.body
-          )}
-
-        {/* ==========================================
-            PORTAL 1: NOTIFICATION POPOVER PANEL
-           ========================================== */}
-        {showNotifs &&
-          createPortal(
-            <div
-              ref={notifPanelRef}
-              style={(() => {
-                const r = notifRef.current?.getBoundingClientRect();
-                return r
-                  ? {
-                      top: isSidebarCollapsed ? Math.max(12, r.top) : r.bottom + 8,
-                      left: isSidebarCollapsed
-                        ? Math.min(r.right + 12, window.innerWidth - 372)
-                        : Math.max(12, Math.min(r.left, window.innerWidth - 372)),
-                    }
-                  : { top: 60, left: 12 };
-              })()}
-              className="dropdown-liquid-glass fixed w-[min(360px,calc(100vw-24px))] rounded-[12px] z-[9999] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
-            >
-              <div className="px-4 py-3 border-b border-gray-100 dark:border-slate-700/80 font-semibold text-gray-800 dark:text-gray-100 flex justify-between items-center">
-                <span className="text-xs font-semibold">
-                  {lang === 'en' ? 'Notifications' : 'Thông báo'}
-                  {unread > 0 && (
-                    <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary dark:bg-blue-500/20 dark:text-blue-300">
-                      {unread}
-                    </span>
-                  )}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={markingRead || !unread}
-                    title={lang === 'en' ? 'Mark all as read' : 'Đã đọc tất cả'}
-                    aria-label={lang === 'en' ? 'Mark all as read' : 'Đã đọc tất cả'}
-                    className="p-1.5 rounded-[6px] text-primary hover:bg-primary/10 dark:text-blue-400 dark:hover:bg-slate-700/60 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
-                    onClick={() => void markAllNotificationsRead()}
-                  >
-                    <Check size={16} strokeWidth={2.5} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowNotifs(false)}
-                    title={lang === 'en' ? 'Collapse' : 'Thu gọn'}
-                    aria-label={lang === 'en' ? 'Collapse' : 'Thu gọn'}
-                    className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-              </div>
-              <div className="max-h-[min(60vh,420px)] overflow-y-auto">
-                <PushNotificationSettings hideWhenEnabled />
-                {updateInfo && (
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      setShowNotifs(false);
-                      navigate('/software-update');
-                    }}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') {
-                        setShowNotifs(false);
-                        navigate('/software-update');
-                      }
-                    }}
-                    className="m-3 p-3 rounded-[8px] bg-gradient-to-r from-blue-500/12 via-cyan-500/10 to-emerald-500/10 border border-blue-500/30 grid grid-cols-[auto_1fr_auto] items-center gap-2.5 cursor-pointer hover:border-blue-500/60 transition-all shadow-xs"
-                  >
-                    <span className="w-8 h-8 rounded-[8px] bg-blue-500/20 text-blue-600 dark:text-cyan-400 grid place-items-center shrink-0">
-                      <Sparkles size={16} className="animate-pulse" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                        {updateInfo.title || (lang === 'en' ? 'New update available' : 'Có bản cập nhật mới')}
-                      </p>
-                      <p className="text-[11px] text-gray-500 dark:text-slate-400 truncate">
-                        {lang === 'en' ? 'Open Software Update to install' : 'Mở Software Update để cập nhật'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={e => {
-                        e.stopPropagation();
-                        setShowNotifs(false);
-                        navigate('/software-update');
-                      }}
-                      className="px-2.5 py-1 text-[11px] font-bold bg-[#002e6d] hover:bg-[#001f4d] dark:bg-sky-600 dark:hover:bg-sky-500 text-white rounded-[6px] shrink-0 shadow-xs inline-grid grid-flow-col auto-cols-max items-center gap-1 transition-colors cursor-pointer"
-                    >
-                      <RefreshCw size={11} />
-                      <span>{lang === 'en' ? 'Open' : 'Xem'}</span>
-                    </button>
-                  </div>
-                )}
-                {notifications.length === 0 ? (
-                  <p className="p-4 text-sm text-gray-500">{lang === 'en' ? 'No notifications yet.' : 'Chưa có thông báo.'}</p>
-                ) : (
-                  notifications.map((notification: NotificationItem) => {
-                    const detail = formatNotificationDetail(notification, notifLookups, lang);
-                    return (
-                      <div
-                        key={notification.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => void openNotification(notification)}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter') void openNotification(notification);
-                        }}
-                        style={toneStyle(notification)}
-                        className="notif-row group grid grid-cols-[auto_minmax(0,1fr)_auto] w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/50"
-                      >
-                        <NotificationIcon dim={notification.is_read} message={notification.message} metadata={notification.metadata} />
-                        <span className="min-w-0">
-                          <span className="grid grid-flow-col auto-cols-max items-center justify-start gap-2">
-                            <b className="truncate text-xs font-semibold text-gray-900 dark:text-gray-100">{detail.smartTitle}</b>
-                            <span className="notif-chip rounded-full px-1.5 py-px text-[10px] font-semibold">{TONES[toneOf(notification)].label}</span>
-                          </span>
-                          <span className="notif-msg mt-0.5 block text-xs leading-4">
-                            <PicText message={notification.message} metadata={notification.metadata} />
-                          </span>
-                          <NotificationDetailMeta detail={detail} />
-                          <time className="mt-1 block text-[10px] text-gray-400 dark:text-slate-500" dateTime={notification.created_at}>
-                            {formatNotificationTimestamp(notification.created_at, lang)}
-                          </time>
-                        </span>
-                        {!notification.is_read && (
-                          <button
-                            type="button"
-                            aria-label={lang === 'en' ? 'Mark as read' : 'Đánh dấu đã đọc'}
-                            onClick={e => {
-                              e.stopPropagation();
-                              void markNotificationsRead([notification.id]).catch(() => toast.error('Chưa đồng bộ trạng thái đã đọc.'));
-                            }}
-                            className="notif-x notif-x-static"
-                          >
-                            <X size={13} />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>,
-            document.body
-          )}
-
-        {/* ==========================================
-            PORTAL 2: USER PROFILE ACTIONS POPUP
-           ========================================== */}
-        {showSettings &&
-          createPortal(
-            <div
-              ref={settingsPanelRef}
-              style={(() => {
-                const baseStyle: React.CSSProperties = {
-                  maxHeight: 'calc(100vh - 32px)',
-                  overflowY: 'auto',
-                };
-                const r = settingsBtnRef.current?.getBoundingClientRect();
-                if (!r) return { ...baseStyle, bottom: 24, left: isSidebarCollapsed ? 84 : 280 };
-                return {
-                  ...baseStyle,
-                  bottom: isSidebarCollapsed
-                    ? Math.max(16, window.innerHeight - r.bottom)
-                    : Math.max(16, window.innerHeight - r.top + 8),
-                  left: isSidebarCollapsed
-                    ? Math.min(r.right + 12, window.innerWidth - 260)
-                    : Math.min(Math.max(12, r.left), window.innerWidth - 260),
-                };
-              })()}
-              className="dropdown-liquid-glass fixed z-[9999] w-[240px] p-2 rounded-[12px] bg-white dark:bg-[#0a192f] border border-gray-200 dark:border-slate-700 shadow-2xl animate-in fade-in zoom-in-95 duration-150 grid grid-cols-1 gap-1 pointer-events-auto"
-            >
-              {/* Header User Info */}
-              <div className="grid grid-cols-[auto_1fr] items-center gap-2.5 p-2 rounded-[8px] bg-slate-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700/50">
-                <button
-                  type="button"
-                  onClick={() => avatarFileInputRef.current?.click()}
-                  disabled={isUploadingAvatar}
-                  title={lang === 'en' ? 'Click to change avatar' : 'Bấm để đổi ảnh đại diện'}
-                  aria-label={lang === 'en' ? 'Click to change avatar' : 'Bấm để đổi ảnh đại diện'}
-                  className="relative group/avt h-9 w-9 shrink-0 rounded-full grid place-items-center cursor-pointer disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#002e6d] dark:focus-visible:ring-sky-400"
-                >
-                  <div className="h-9 w-9 rounded-full overflow-hidden grid place-items-center bg-gradient-to-br from-blue-600 to-indigo-600 dark:from-emerald-500 dark:to-teal-600 text-white font-bold text-xs shadow-xs ring-2 ring-white/80 dark:ring-slate-800/80">
-                    {profile?.avatar_url ? (
-                      <img src={profile.avatar_url} alt={staffName} className="w-full h-full object-cover" />
-                    ) : (
-                      <span>{staffInitials}</span>
-                    )}
-                  </div>
-                  <div
-                    className={`absolute inset-0 rounded-full bg-black/45 transition-opacity grid place-items-center ${
-                      isUploadingAvatar
-                        ? 'opacity-100'
-                        : 'opacity-0 group-hover/avt:opacity-100 group-focus-visible/avt:opacity-100'
-                    }`}
-                  >
-                    {isUploadingAvatar ? (
-                      <div className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    ) : (
-                      <Pencil size={13} className="text-white" />
-                    )}
-                  </div>
-                  {!isUploadingAvatar && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 shadow-xs grid place-items-center text-[#002e6d] dark:text-sky-400"
-                    >
-                      <Pencil size={9} strokeWidth={2.2} />
-                    </span>
-                  )}
-                </button>
-                <div className="grid grid-cols-1 min-w-0">
-                  <span className="font-bold text-xs text-[#002e6d] dark:text-white truncate">{staffName}</span>
-                  <span className="text-[10px] text-gray-400 truncate">{profile?.email || staffPositionLabel || 'User'}</span>
-                </div>
-              </div>
-
-              {/* 1. Trang cá nhân (Personal Profile) */}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSettings(false);
-                  navigate('/my-tasks');
-                }}
-                className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
-              >
-                <User size={15} className="text-[#002e6d] dark:text-sky-400" />
-                <span>{lang === 'en' ? 'Personal Profile' : 'Hồ sơ cá nhân'}</span>
-                <ChevronRight size={14} className="text-gray-400" />
-              </button>
-
-              {/* 2. Đổi mật khẩu (Change Password) */}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSettings(false);
-                  navigate('/my-tasks?action=change-password');
-                }}
-                className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
-              >
-                <KeyRound size={15} className="text-[#002e6d] dark:text-amber-400" />
-                <span>{lang === 'en' ? 'Change Password' : 'Đổi mật khẩu'}</span>
-                <ChevronRight size={14} className="text-gray-400" />
-              </button>
-
-              {/* 3. Software Update */}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSettings(false);
-                  navigate('/software-update');
-                }}
-                className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
-              >
-                <RefreshCw size={15} className={updateInfo ? 'text-sky-600 dark:text-sky-400' : 'text-[#002e6d] dark:text-sky-400'} />
-                <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
-                  <span className="truncate">Software Update</span>
-                  {updateInfo && (
-                    <span className="px-1.5 py-px rounded-full text-[9px] font-bold bg-sky-500/15 text-[#002e6d] border border-sky-300/70 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/40 leading-tight">
-                      {lang === 'en' ? 'New' : 'Mới'}
-                    </span>
-                  )}
-                </span>
-                <ChevronRight size={14} className="text-gray-400" />
-              </button>
-
-              {isSidebarCollapsed && (
-                <>
-                  {/* Light / Dark Mode Toggle */}
-                  <button
-                    type="button"
-                    onClick={() => toggleTheme()}
-                    className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
-                  >
-                    {theme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-indigo-600" />}
-                    <span>{lang === 'en' ? 'Appearance' : 'Giao diện'}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-[6px] bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase">
-                      {theme === 'dark' ? (lang === 'en' ? 'Dark' : 'Tối') : (lang === 'en' ? 'Light' : 'Sáng')}
-                    </span>
-                  </button>
-
-                  {/* Language Toggle (VIE / ENG) */}
-                  <button
-                    type="button"
-                    onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
-                    className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
-                  >
-                    <Globe size={15} className="text-emerald-500" />
-                    <span>{lang === 'en' ? 'Language' : 'Ngôn ngữ'}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-[6px] bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase">
-                      {lang === 'vi' ? 'VIE' : 'ENG'}
-                    </span>
-                  </button>
-                </>
-              )}
-
-              {/* 4. Đăng xuất (Sign out) */}
-              <div className="border-t border-gray-100 dark:border-slate-800 pt-1 mt-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowSettings(false);
-                    useAuthStore.getState().signOut();
-                  }}
-                  className="w-full text-left p-2 rounded-[8px] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold text-rose-600 dark:text-rose-400 grid grid-cols-[auto_1fr] items-center gap-2 transition-colors cursor-pointer"
-                >
-                  <LogOut size={15} />
-                  <span>{lang === 'en' ? 'Sign out' : 'Đăng xuất'}</span>
-                </button>
-              </div>
-            </div>,
-            document.body
-          )}
-
-        {/* Hidden file input for avatar upload */}
-        <input
-          ref={avatarFileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={handleSidebarAvatarChange}
-        />
-
-        {/* CropModal for Sidebar Avatar Upload */}
-        {cropImageSrc && (
-          <CropModal
-            imageSrc={cropImageSrc}
-            onClose={() => setCropImageSrc(null)}
-            onCropComplete={handleSidebarCropSubmit}
-          />
         )}
 
       </aside>

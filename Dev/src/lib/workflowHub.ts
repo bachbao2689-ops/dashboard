@@ -60,6 +60,42 @@ export function workflowTaskPeople(
   for (const person of people) if (!unique.has(String(person.id))) unique.set(String(person.id), person);
   return [...unique.values()];
 }
+/** Single source of truth for Lead (PIC) and SUB (Sub-PIC + contributors) across Workflow Hub cards & Detail Header. */
+export function resolveWorkflowEntityPeople(
+  entity: { pics?: WorkflowPerson[]; sub_pics?: WorkflowPerson[]; lead?: WorkflowPerson | null; creator?: WorkflowPerson | null; phases?: Array<{ members?: Array<WorkflowPerson & { role?: string }> }> } | null | undefined,
+  contributors: WorkflowPerson[] = []
+): { primaryLeads: WorkflowPerson[]; subMembers: WorkflowPerson[] } {
+  if (!entity) return { primaryLeads: [], subMembers: [] };
+  const leadMap = new Map<string, WorkflowPerson>();
+  const addLead = (p?: WorkflowPerson | null) => {
+    if (!p || p.id == null) return;
+    const k = String(p.id);
+    if (!leadMap.has(k)) leadMap.set(k, { id: p.id, name: p.name, avatar_url: p.avatar_url });
+  };
+  if (entity.lead) addLead(entity.lead);
+  for (const p of entity.pics || []) addLead(p);
+  if (leadMap.size === 0 && entity.creator) addLead(entity.creator);
+  const primaryLeads = Array.from(leadMap.values());
+
+  const subMap = new Map<string, WorkflowPerson>();
+  const addSub = (p?: WorkflowPerson | null) => {
+    if (!p || p.id == null) return;
+    const k = String(p.id);
+    if (leadMap.has(k) || subMap.has(k)) return;
+    subMap.set(k, { id: p.id, name: p.name, avatar_url: p.avatar_url });
+  };
+  for (const p of entity.sub_pics || []) addSub(p);
+  for (const phase of entity.phases || []) {
+    for (const m of phase.members || []) {
+      if (m.role === 'sub_pic') addSub(m);
+    }
+  }
+  for (const p of contributors) addSub(p);
+  for (const phase of entity.phases || []) {
+    for (const m of phase.members || []) addSub(m);
+  }
+  return { primaryLeads, subMembers: Array.from(subMap.values()) };
+}
 export const workflowLink = (kind: 'project' | 'campaign', id: string, phase?: string) => `/workflow?${kind}=${encodeURIComponent(id)}${phase ? '&phase=' + encodeURIComponent(phase) : ''}`;
 export const projectsLink = (kind: 'project' | 'campaign', id: string) => `/projects?${kind}=${encodeURIComponent(id)}`;
 export function parentTasks<T extends { project_id?: string | null; campaign_id?: string | null }>(tasks: T[], kind: 'project' | 'campaign', id: string): T[] {

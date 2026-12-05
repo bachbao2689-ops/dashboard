@@ -1,7 +1,7 @@
 import {useTaskCommentCounts} from '../../../hooks/useTaskCommentCounts';
 import {useState, useRef, useEffect} from 'react';
 import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
-import {X, Code2, Calendar, User, Edit3, Trash2, ArrowLeft} from '../../common/icons';
+import {X, Code2, Calendar, Clock, User, Edit3, Trash2, ArrowLeft} from '../../common/icons';
 import {displayDate} from '../../../lib/workflowHub';
 import {WorkflowStatusPicker, WORKFLOW_STATUS_CONFIG, WORKFLOW_STATUS_LABELS_VI, WORKFLOW_STATUS_LABELS_EN, type WorkflowTaskStatus} from '../../features/tasks/WorkflowStatusPicker';
 import {WorkflowGateChecklist} from './WorkflowGateChecklist';
@@ -13,13 +13,40 @@ import {CommentPreviewPopover} from '../../common/CommentPreviewPopover';
 import {useSidebarPinStore} from '../../../store/sidebarPinStore';
 import {priorityClass} from '../projects/projectPresentation';
 import {canCloseOrCancelTask, isRestrictedClosingStatus} from '../../../lib/roleScope';
+import { InlineDirectText, InlineDatePopover, InlinePeoplePopover, InlinePriorityPopover } from '../../common/QuickEditPopovers';
+import { supabase } from '../../../services/supabase';
+import toast from 'react-hot-toast';
 
 export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
-  const {hub, isEn, currentEntity, isCampaign, isDetailOpen, setIsDetailOpen, openTaskComments, openTaskDetails, activePhase, currentPhaseSubtasks, doneSubtasksCount, totalSubtasksCount, phaseProgressPct, taskCalendar, showAddTask, setShowAddTask, newTaskTitle, setNewTaskTitle, newTaskAssignees, setNewTaskAssignees, newTaskStatus, setNewTaskStatus, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskStart, setNewTaskStart, newTaskQuantity, setNewTaskQuantity, taskOptions, toggleSubtask, handleAddTask, handleDeleteTask, handleQuickChangeStatus, pct} = model;
+  const {hub, isEn, currentEntity, isCampaign, isDetailOpen, setIsDetailOpen, openTaskComments, openTaskDetails, activePhase, currentPhaseSubtasks, doneSubtasksCount, totalSubtasksCount, phaseProgressPct, taskCalendar, showAddTask, setShowAddTask, newTaskTitle, setNewTaskTitle, newTaskAssignees, setNewTaskAssignees, newTaskStatus, setNewTaskStatus, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskStart, setNewTaskStart, newTaskQuantity, setNewTaskQuantity, taskOptions, toggleSubtask, handleAddTask, handleDeleteTask, handleQuickChangeStatus, handleQuickPatchPhase, canManagePhases, pct} = model;
   const pinnedTaskIds = useSidebarPinStore(s => s.pinnedIds);
   const canOperateClosing = canCloseOrCancelTask(hub.profile, { isPhasePic: Boolean(activePhase?.isPhasePic) });
+  const [phaseHeaderEdit, setPhaseHeaderEdit] = useState<'dates' | 'people' | null>(null);
+  const phaseDatesBtnRef = useRef<HTMLButtonElement>(null);
+  const phaseLeadBtnRef = useRef<HTMLButtonElement>(null);
 
   const [splitPct, setSplitPct] = useState(58);
+  const [subtaskQuickEdit, setSubtaskQuickEdit] = useState<{
+    id: string;
+    field: 'qty' | 'title' | 'assignees' | 'priority' | 'due';
+    anchorEl: HTMLElement | null;
+  } | null>(null);
+  const subtaskAnchorRef = useRef<HTMLElement | null>(null);
+  subtaskAnchorRef.current = subtaskQuickEdit?.anchorEl || null;
+
+  const updateSubtaskRecord = async (subId: string, record: any, patch: Record<string, unknown>, successMsg: string) => {
+    const isCs = subId.startsWith('cs-');
+    const isPs = subId.startsWith('ps-');
+    const table = isCs ? 'campaign_subtasks' : isPs ? 'project_subtasks' : 'tasks';
+    const rawId = isCs || isPs ? subId.slice(3) : (record?.id || subId);
+    const { error } = await supabase.from(table).update(patch).eq('id', rawId);
+    if (error) {
+      toast.error(isEn ? 'Failed to update task' : 'Lỗi cập nhật đầu việc');
+      return;
+    }
+    await hub.refresh();
+    toast.success(successMsg);
+  };
   const [resizing, setResizing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -57,23 +84,196 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
               <button
                 type="button"
                 onClick={() => setIsDetailOpen(false)}
-                className="inline-grid place-items-center w-7 h-7 rounded-[8px] bg-[#002e6d] hover:bg-[#002250] text-white border border-[#002e6d] dark:bg-primary dark:hover:bg-blue-800 dark:text-white shadow-2xs transition-colors cursor-pointer"
+                className="inline-grid place-items-center self-stretch min-h-[38px] w-8 rounded-[8px] bg-[#002e6d] hover:bg-[#002250] text-white border border-[#002e6d] dark:bg-primary dark:hover:bg-blue-800 dark:text-white shadow-2xs transition-colors cursor-pointer"
                 title={isEn ? "Back to all phases" : "Quay lại tổng quan các chặng"}
                 aria-label={isEn ? "Back" : "Quay lại"}
               >
                 <ArrowLeft size={15} />
               </button>
 
-              <div className="grid gap-0.5 min-w-0">
-                <b className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                  {activePhase.name}
-                </b>
-                {activePhase.desc && (
-                  <span className="text-[11px] font-normal text-gray-500 dark:text-slate-400 truncate" title={activePhase.desc}>
-                    {activePhase.desc}
-                  </span>
-                )}
-              </div>
+              {(() => {
+                const phasePics = activePhase.members.filter(m => m.role === 'pic');
+                const phaseSubs = activePhase.members.filter(m => m.role === 'sub_pic');
+                const phaseStart = activePhase.start_date || currentEntity?.start_date;
+                const phaseDue = activePhase.due_date || currentEntity?.due_date;
+                const primaryLead = phasePics[0];
+                const canEditHeader = Boolean(canManagePhases || activePhase?.isPhasePic);
+                return (
+                  <div className="grid gap-1 min-w-0">
+                    <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0 max-w-full overflow-hidden">
+                      <InlineDirectText
+                        value={String(activePhase.title || '').replace(/^\s*\d+\.\s*/, '').trim() || activePhase.title}
+                        displayText={activePhase.name}
+                        canEdit={canEditHeader}
+                        title={canEditHeader ? (isEn ? 'Click to edit phase name' : 'Bấm để sửa tên chặng') : activePhase.name}
+                        className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-full"
+                        inputClassName="text-xs font-bold"
+                        onSave={(nextTitle) =>
+                          handleQuickPatchPhase(
+                            activePhase,
+                            { title: nextTitle },
+                            isEn ? 'Phase title updated' : 'Đã cập nhật tên chặng'
+                          )
+                        }
+                      />
+                      {(activePhase.desc || canEditHeader) && (
+                        <>
+                          <span className="text-xs text-gray-400 dark:text-slate-500">|</span>
+                          <InlineDirectText
+                            value={activePhase.desc || ''}
+                            displayText={activePhase.desc || (isEn ? '+ Add description...' : '+ Thêm mô tả...')}
+                            canEdit={canEditHeader}
+                            title={canEditHeader ? (isEn ? 'Click to edit description' : 'Bấm để sửa mô tả') : activePhase.desc}
+                            className={`text-[11px] truncate max-w-full ${
+                              activePhase.desc
+                                ? 'font-normal text-gray-500 dark:text-slate-400'
+                                : 'italic text-gray-400 dark:text-slate-500'
+                            }`}
+                            inputClassName="text-[11px]"
+                            onSave={(nextDesc) =>
+                              handleQuickPatchPhase(
+                                activePhase,
+                                { description: nextDesc },
+                                isEn ? 'Phase description updated' : 'Đã cập nhật mô tả chặng'
+                              )
+                            }
+                          />
+                        </>
+                      )}
+                    </div>
+
+                    <div className="grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
+                      <button
+                        ref={phaseDatesBtnRef}
+                        type="button"
+                        disabled={!canEditHeader}
+                        onClick={() => { if (canEditHeader) setPhaseHeaderEdit(phaseHeaderEdit === 'dates' ? null : 'dates'); }}
+                        title={canEditHeader ? (isEn ? 'Click to edit phase deadline' : 'Bấm để sửa hạn chặng') : undefined}
+                        className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[11px] font-medium text-gray-600 dark:text-slate-300 rounded-[5px] px-1.5 py-0.5 -mx-1.5 transition-colors ${
+                          canEditHeader ? 'hover:text-primary dark:hover:text-blue-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 cursor-pointer' : 'cursor-default'
+                        }`}
+                      >
+                        <Clock size={11} className="text-gray-400 dark:text-slate-400" />
+                        <span>{displayDate(phaseStart)} – {displayDate(phaseDue)}</span>
+                      </button>
+                      {phaseHeaderEdit === 'dates' && (
+                        <InlineDatePopover
+                          anchorRef={phaseDatesBtnRef}
+                          startDate={phaseStart}
+                          endDate={phaseDue}
+                          mode="range"
+                          onSave={(nextStart, nextEnd) =>
+                            handleQuickPatchPhase(
+                              activePhase,
+                              { start_date: nextStart || null, due_date: nextEnd || null },
+                              isEn ? 'Phase dates updated' : 'Đã cập nhật lịch chặng'
+                            )
+                          }
+                          onClose={() => setPhaseHeaderEdit(null)}
+                        />
+                      )}
+
+                      <button
+                        ref={phaseLeadBtnRef}
+                        type="button"
+                        disabled={!canEditHeader}
+                        onClick={() => { if (canEditHeader) setPhaseHeaderEdit(phaseHeaderEdit === 'people' ? null : 'people'); }}
+                        title={canEditHeader ? (isEn ? 'Click to change PIC / Sub-PIC' : 'Bấm để đổi PIC / Sub-PIC') : (phasePics.map(p => p.name).join(' · ') || 'PIC')}
+                        className={`grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-0.5 rounded-[6px] border shadow-2xs ${
+                          canEditHeader ? 'cursor-pointer hover:ring-2 hover:ring-primary/20 transition-all' : 'cursor-default'
+                        } ${
+                          isCampaign
+                            ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200/80 dark:border-amber-800/60'
+                            : 'bg-violet-50/90 dark:bg-violet-950/40 border-violet-200/80 dark:border-violet-800/60'
+                        }`}
+                      >
+                        {phasePics.length > 1 ? (
+                          <div className="grid grid-flow-col auto-cols-max items-center -space-x-1.5">
+                            {phasePics.map(lead => (
+                              <div key={lead.id} className="w-4 h-4 rounded-full border border-white dark:border-slate-900 overflow-hidden shadow-2xs">
+                                <Avatar name={lead.name} src={lead.avatar_url || undefined} className="w-full h-full text-[8px]" />
+                              </div>
+                            ))}
+                          </div>
+                        ) : primaryLead ? (
+                          <div className="w-4 h-4 rounded-full overflow-hidden shadow-xs">
+                            <Avatar name={primaryLead.name} src={primaryLead.avatar_url || undefined} className="w-full h-full text-[8px]" />
+                          </div>
+                        ) : (
+                          <div className={`w-4 h-4 rounded-full grid place-items-center text-[9px] font-bold text-white shadow-xs ${
+                            isCampaign ? 'bg-gradient-to-tr from-amber-500 to-orange-500' : 'bg-gradient-to-tr from-violet-600 to-purple-600'
+                          }`}>
+                            <User size={10} />
+                          </div>
+                        )}
+                        <span className={`text-[9px] font-medium px-1.5 py-0.5 rounded-[6px] ${
+                          isCampaign ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300' : 'bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300'
+                        }`}>
+                          Lead
+                        </span>
+                      </button>
+
+                      {phaseSubs.length > 0 && (
+                        <div
+                          role={canEditHeader ? 'button' : undefined}
+                          tabIndex={canEditHeader ? 0 : undefined}
+                          onClick={() => { if (canEditHeader) setPhaseHeaderEdit(phaseHeaderEdit === 'people' ? null : 'people'); }}
+                          onKeyDown={(e) => {
+                            if (canEditHeader && (e.key === 'Enter' || e.key === ' ')) {
+                              e.preventDefault();
+                              setPhaseHeaderEdit(phaseHeaderEdit === 'people' ? null : 'people');
+                            }
+                          }}
+                          title={canEditHeader ? (isEn ? 'Click to edit PIC / Sub-PIC' : 'Bấm để chỉnh sửa PIC / Sub-PIC') : undefined}
+                          className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 ${canEditHeader ? 'cursor-pointer hover:opacity-90' : ''}`}
+                        >
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-[5px] bg-sky-100/80 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300">
+                            SUB ({phaseSubs.length})
+                          </span>
+                          <div className="inline-grid grid-flow-col auto-cols-max items-center -space-x-1.5">
+                            {phaseSubs.map(sub => (
+                              <div
+                                key={sub.id}
+                                title={`${sub.name} ${isEn ? '(Sub-PIC)' : '(Sub-PIC)'}`}
+                                className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 grid place-items-center shadow-2xs hover:scale-110 hover:z-10 transition-transform overflow-hidden"
+                              >
+                                <Avatar name={sub.name} src={sub.avatar_url || undefined} className="w-full h-full text-[8px]" />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {phaseHeaderEdit === 'people' && (
+                        <InlinePeoplePopover
+                          anchorRef={phaseLeadBtnRef}
+                          title={isEn ? 'Phase PIC / Sub-PIC' : 'PIC / Sub-PIC chặng'}
+                          multiple
+                          showPrimarySubRoles
+                          entityKind={isCampaign ? 'campaign' : 'project'}
+                          people={(model.taskPeople || []).map((person: any) => ({
+                            id: person.id,
+                            name: person.name,
+                            avatar_url: person.avatar_url,
+                            departmentName: person.departments?.name,
+                          }))}
+                          selectedIds={phasePics.map(m => String(m.id))}
+                          subSelectedIds={phaseSubs.map(m => String(m.id))}
+                          onSave={() => {}}
+                          onSaveRoles={(nextPicIds, nextSubIds) =>
+                            handleQuickPatchPhase(
+                              activePhase,
+                              { pic_ids: nextPicIds, sub_pic_ids: nextSubIds },
+                              isEn ? 'Phase members updated' : 'Đã cập nhật nhân sự chặng'
+                            )
+                          }
+                          onClose={() => setPhaseHeaderEdit(null)}
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <button
                 onClick={() => setIsDetailOpen(false)}
@@ -84,20 +284,21 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
             </div>
 
             {/* Split Columns: Cột Trái (Gate Checklist) & Cột Phải (Đầu việc) with interactive drag resizer */}
-            <div ref={containerRef} className="flex flex-col lg:flex-row items-stretch gap-0 relative">
+            <div
+              ref={containerRef}
+              style={{ '--split-pct': `${splitPct}%` } as React.CSSProperties}
+              className="grid grid-cols-1 lg:grid-cols-[var(--split-pct,50%)_auto_minmax(0,1fr)] items-stretch gap-0 relative"
+            >
 
               {/* Left Column (Gate Checklist) */}
-              <div
-                style={{ flexBasis: typeof window !== 'undefined' && window.innerWidth >= 1024 ? `${splitPct}%` : '100%' }}
-                className="w-full lg:min-w-[320px] shrink-0 min-h-full flex flex-col"
-              >
+              <div className="w-full lg:min-w-[320px] min-w-0 min-h-full grid grid-cols-1">
                 <WorkflowGateChecklist model={model}/>
               </div>
 
               {/* Middle Resizer Handle */}
               <div
                 onMouseDown={() => setResizing(true)}
-                className={`hidden lg:flex w-5 -mx-2.5 z-20 cursor-col-resize items-center justify-center group relative select-none shrink-0 ${
+                className={`hidden lg:grid place-items-center w-5 -mx-2.5 z-20 cursor-col-resize group relative select-none ${
                   resizing ? 'cursor-col-resize' : ''
                 }`}
                 title={isEn ? "Drag to resize panels" : "Kéo để co giãn các bảng"}
@@ -110,20 +311,16 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
               </div>
 
               {/* Right Column: Quản Lý Đầu Việc Kỹ Thuật (Subtasks) của chặng */}
-              <div
-                style={{ flex: 1 }}
-                className="w-full lg:min-w-[300px] shrink-0 mt-4 lg:mt-0 min-h-full flex flex-col"
-              >
-                <div className="w-full h-full p-4 rounded-[8px] bg-slate-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 flex flex-col justify-between space-y-3">
+              <div className="w-full lg:min-w-[300px] min-w-0 mt-4 lg:mt-0 min-h-full grid grid-cols-1">
+                <div className="w-full h-full p-4 rounded-[8px] bg-slate-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 grid grid-rows-[minmax(0,1fr)_auto] content-between space-y-3">
                 <div>
                   {/* Column Header */}
-                  <div className="flex items-center justify-between border-b border-gray-200 dark:border-slate-700/80 pb-2.5 mb-2.5">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-gray-200 dark:border-slate-700/80 pb-2.5 mb-2.5">
                     <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900 dark:text-white flex items-center gap-1.5">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900 dark:text-white inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
                         <Code2 size={15} className={isCampaign ? 'text-amber-500' : 'text-violet-600 dark:text-violet-400'} />
-                        {isEn ? 'Subtasks' : 'Subtask'} ({doneSubtasksCount}/{totalSubtasksCount})
+                        {isEn ? 'Tasks in Phase' : 'Task in Phase'} ({doneSubtasksCount}/{totalSubtasksCount})
                       </h4>
-                      <span className="text-[10px] text-gray-400">{isEn ? 'Add, edit, delete, and switch task status' : 'Thêm, sửa, xóa và chuyển đổi trạng thái task'}</span>
                     </div>
 
                     <div className="grid grid-flow-col auto-cols-max items-center gap-2">
@@ -324,7 +521,8 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
                         return (
                           <div
                             key={s.id}
-                            className={`p-2.5 rounded-[8px] border transition-all grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center justify-between gap-2 group group/task relative ${
+                            onClick={() => openTaskDetails(s.record)}
+                            className={`p-2.5 rounded-[8px] border transition-all grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center justify-between gap-2 group group/task relative cursor-pointer ${
                               'z-10'
                             } ${
                               done
@@ -334,10 +532,10 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
                           >
                             {/* Left: Checkbox + Status Hexagon + Quantity badge + Title + Comment Preview */}
                             <div className={`grid ${commentCount > 0 ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[auto_minmax(0,1fr)]'} items-center gap-2 min-w-0 overflow-hidden`}>
-                              <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2 shrink-0">
+                              <div onClick={(e) => e.stopPropagation()} className="inline-grid grid-flow-col auto-cols-max items-center gap-2 shrink-0">
                                 <input
                                   type="checkbox"
-                                  disabled={(done ? (!s.canEdit || !canOperateClosing) : !s.canComplete) || hub.busy}
+                                  disabled={(done ? !s.canComplete : !s.canComplete) || hub.busy}
                                   checked={done}
                                   onChange={() => {
                                     if (!canOperateClosing) return;
@@ -347,25 +545,52 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
                                   title={!canOperateClosing ? (isEn ? 'Only Admin / Manager / Leader / Phase PIC can complete tasks' : 'Chỉ Admin / Manager / Leader / PIC Phase mới được thao tác Hoàn thành') : (isEn ? 'Mark completed' : 'Đánh dấu hoàn thành')}
                                 />
 
-                                <WorkflowStatusPicker iconOnly allowClosingOverride={Boolean(activePhase?.isPhasePic)} status={s.record.status} stage={s.status} disabled={!s.canEdit || hub.busy || (!canOperateClosing && (isRestrictedClosingStatus(s.status) || isRestrictedClosingStatus(s.record.status)))} onChange={async stage=>{await handleQuickChangeStatus(s.id,stage);}} />
+                                <WorkflowStatusPicker iconOnly allowClosingOverride={Boolean(s.canComplete)} qaOnly={!s.canEdit && Boolean(s.canSubmitQa)} status={s.record.status} stage={s.status} disabled={!(s.canEdit || s.canSubmitQa) || hub.busy || (!s.canComplete && (isRestrictedClosingStatus(s.status) || isRestrictedClosingStatus(s.record.status)))} onChange={async stage=>{await handleQuickChangeStatus(s.id,stage);}} />
 
                                 {/* Quantity Badge */}
                                 {hasQty && (
-                                  <span className="px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shrink-0 shadow-2xs">
-                                    SL: {qty}
-                                  </span>
+                                  <InlineDirectText
+                                    value={String(qty)}
+                                    displayText={`SL: ${qty}`}
+                                    inputType="number"
+                                    minNumber={0}
+                                    canEdit={Boolean(s.canEdit && !hub.busy)}
+                                    disableOnMobile
+                                    title={s.canEdit ? (isEn ? 'Click to edit quantity (Enter = Save, Esc = Cancel)' : 'Bấm để sửa số lượng (Enter = Lưu, Esc = Hủy)') : undefined}
+                                    className="text-[11px] font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400 shrink-0"
+                                    inputClassName="!w-14 !min-w-0 text-[10px] font-bold px-1 py-0.5"
+                                    onSave={(nextVal) => {
+                                      const num = Math.max(0, Number(nextVal || 0));
+                                      const nextCustomFields = { ...((s.record as any)?.custom_fields || {}), quantity: num };
+                                      return updateSubtaskRecord(s.id, s.record, { custom_fields: nextCustomFields }, isEn ? 'Quantity updated' : 'Đã cập nhật số lượng');
+                                    }}
+                                  />
                                 )}
                               </div>
 
                               {/* Task Title */}
-                              <button type="button" onClick={()=>openTaskDetails(s.record)}
-                                className={`text-left text-xs truncate hover:text-primary transition-colors cursor-pointer min-w-0 ${
-                                  done ? 'line-through text-gray-400 dark:text-gray-500' : 'font-medium text-gray-900 dark:text-white'
-                                }`}
-                                title={s.title}
-                              >
-                                {s.title}
-                              </button>
+                              {s.canEdit && !hub.busy ? (
+                                <InlineDirectText
+                                  value={s.title}
+                                  canEdit
+                                  disableOnMobile
+                                  title={isEn ? `${s.title} (Click to edit, Enter = Save, Esc = Cancel)` : `${s.title} (Bấm để sửa, Enter = Lưu, Esc = Hủy)`}
+                                  className={`text-xs truncate min-w-0 max-w-full ${done ? 'line-through text-gray-400 dark:text-gray-500' : 'font-medium text-gray-900 dark:text-white'}`}
+                                  inputClassName="text-xs font-medium"
+                                  onSave={(nextTitle) => updateSubtaskRecord(s.id, s.record, { title: nextTitle }, isEn ? 'Task title updated' : 'Đã cập nhật tên đầu việc')}
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openTaskDetails(s.record)}
+                                  className={`text-left text-xs truncate hover:text-primary transition-colors cursor-pointer min-w-0 ${
+                                    done ? 'line-through text-gray-400 dark:text-gray-500' : 'font-medium text-gray-900 dark:text-white'
+                                  }`}
+                                  title={s.title}
+                                >
+                                  {s.title}
+                                </button>
+                              )}
 
                               {/* Comment preview popover - only render if comments exist */}
                               {commentCount > 0 && (
@@ -384,38 +609,64 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
                               {/* Basic Info: PIC Avatar Stack & Due date */}
                               <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
                                 {/* PIC Avatar Stack (Avatar only, no text label to prevent overflow) */}
-                                {assignees.length > 0 ? (
-                                  <div
-                                    className="inline-grid grid-flow-col auto-cols-max -space-x-1.5 items-center p-0.5 rounded-full bg-gray-100/70 dark:bg-slate-700/60 border border-gray-200/60 dark:border-slate-600/60 shadow-2xs"
-                                    title={`${isEn ? 'Assignees' : 'Người thực hiện'}: ${assignees.map(a => a.name).join(', ')}`}
-                                  >
-                                    {assignees.map((a, aIdx) => (
-                                      <Avatar
-                                        key={a.id || aIdx}
-                                        name={a.name}
-                                        src={a.avatar_url || undefined}
-                                        className="w-5 h-5 text-[8px] rounded-full shrink-0 border-2 border-white dark:border-slate-800 shadow-2xs hover:scale-110 hover:z-10 transition-transform cursor-pointer"
-                                      />
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <span
-                                    className="w-5 h-5 rounded-full grid place-items-center bg-gray-100 dark:bg-slate-700 text-gray-400 border border-dashed border-gray-300 dark:border-slate-600 shadow-2xs"
-                                    title={isEn ? 'Unassigned' : 'Chưa giao PIC'}
-                                  >
-                                    <User size={10} />
-                                  </span>
-                                )}
+                                <button
+                                  type="button"
+                                  disabled={!s.canEdit || hub.busy}
+                                  onClick={(e) => {
+                                    if (!s.canEdit) return;
+                                    e.stopPropagation();
+                                    setSubtaskQuickEdit({ id: s.id, field: 'assignees', anchorEl: e.currentTarget });
+                                  }}
+                                  className={`inline-grid place-items-center ${s.canEdit ? 'cursor-pointer hover:ring-2 hover:ring-primary/25 rounded-full transition-all' : 'cursor-default'}`}
+                                  title={s.canEdit ? (isEn ? 'Click to assign' : 'Bấm để giao người thực hiện') : (assignees.length > 0 ? assignees.map(a => a.name).join(', ') : (isEn ? 'Unassigned' : 'Chưa giao PIC'))}
+                                >
+                                  {assignees.length > 0 ? (
+                                    <div className="inline-grid grid-flow-col auto-cols-max -space-x-1.5 items-center p-0.5 rounded-full bg-gray-100/70 dark:bg-slate-700/60 border border-gray-200/60 dark:border-slate-600/60 shadow-2xs">
+                                      {assignees.map((a, aIdx) => (
+                                        <Avatar
+                                          key={a.id || aIdx}
+                                          name={a.name}
+                                          src={a.avatar_url || undefined}
+                                          className="w-5 h-5 text-[8px] rounded-full shrink-0 border-2 border-white dark:border-slate-800 shadow-2xs"
+                                        />
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <span className="w-5 h-5 rounded-full grid place-items-center bg-gray-100 dark:bg-slate-700 text-gray-400 border border-dashed border-gray-300 dark:border-slate-600 shadow-2xs">
+                                      <User size={10} />
+                                    </span>
+                                  )}
+                                </button>
 
-                                <span className={`px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold capitalize select-none shrink-0 ${priorityClass(s.record?.priority || (s as any).priority || 'medium')}`}>
+                                <button
+                                  type="button"
+                                  disabled={!s.canEdit || hub.busy}
+                                  onClick={(e) => {
+                                    if (!s.canEdit) return;
+                                    e.stopPropagation();
+                                    setSubtaskQuickEdit({ id: s.id, field: 'priority', anchorEl: e.currentTarget });
+                                  }}
+                                  title={s.canEdit ? (isEn ? 'Click to change priority' : 'Bấm để đổi ưu tiên') : undefined}
+                                  className={`px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold capitalize select-none shrink-0 ${s.canEdit ? 'cursor-pointer hover:ring-2 hover:ring-primary/25 transition-all' : 'cursor-default'} ${priorityClass(s.record?.priority || (s as any).priority || 'medium')}`}
+                                >
                                   {s.record?.priority || (s as any).priority || 'medium'}
-                                </span>
+                                </button>
 
-                                {s.due_date && (
-                                  <span className="hidden sm:grid grid-flow-col auto-cols-max items-center gap-0.5 text-[9px] text-gray-400">
+                                {(s.due_date || s.canEdit) && (
+                                  <button
+                                    type="button"
+                                    disabled={!s.canEdit || hub.busy}
+                                    onClick={(e) => {
+                                      if (!s.canEdit) return;
+                                      e.stopPropagation();
+                                      setSubtaskQuickEdit({ id: s.id, field: 'due', anchorEl: e.currentTarget });
+                                    }}
+                                    title={s.canEdit ? (isEn ? 'Click to change due date' : 'Bấm để đổi hạn chót') : undefined}
+                                    className={`hidden sm:grid grid-flow-col auto-cols-max items-center gap-0.5 text-[9px] text-gray-400 rounded-[5px] px-1 py-0.5 ${s.canEdit ? 'cursor-pointer hover:text-primary dark:hover:text-blue-300 hover:bg-slate-100/80 dark:hover:bg-slate-700/60 transition-colors' : ''}`}
+                                  >
                                     <Calendar size={10} />
-                                    <span>{displayDate(s.due_date)}</span>
-                                  </span>
+                                    <span>{s.due_date ? displayDate(s.due_date) : (isEn ? 'Set date' : 'Đặt ngày')}</span>
+                                  </button>
                                 )}
                               </div>
 
@@ -465,5 +716,86 @@ export function WorkflowPhaseDetails({model}: {model: WorkflowModel}) {
             </div>
           </div>
         )}
+      {(() => {
+        if (!subtaskQuickEdit) return null;
+        const target = currentPhaseSubtasks.find((item) => item.id === subtaskQuickEdit.id);
+        if (!target) return null;
+        const closePopover = () => setSubtaskQuickEdit(null);
+
+        if (subtaskQuickEdit.field === 'priority') {
+          return (
+            <InlinePriorityPopover
+              key={`${target.id}-${subtaskQuickEdit.field}`}
+              anchorRef={subtaskAnchorRef}
+              value={target.record?.priority || (target as any).priority || 'medium'}
+              align="right"
+              onSelect={(nextPriority) => updateSubtaskRecord(target.id, target.record, { priority: nextPriority }, isEn ? 'Priority updated' : 'Đã cập nhật độ ưu tiên')}
+              onClose={closePopover}
+            />
+          );
+        }
+        if (subtaskQuickEdit.field === 'due') {
+          return (
+            <InlineDatePopover
+              key={`${target.id}-${subtaskQuickEdit.field}`}
+              anchorRef={subtaskAnchorRef}
+              startDate={target.due_date}
+              endDate={target.due_date}
+              mode="single"
+              align="right"
+              onSave={(_s, nextEnd) => updateSubtaskRecord(target.id, target.record, { due_date: nextEnd || null }, isEn ? 'Due date updated' : 'Đã cập nhật hạn chót')}
+              onClose={closePopover}
+            />
+          );
+        }
+        if (subtaskQuickEdit.field === 'assignees') {
+          const picOnlyIds = target.record?.assignee_id ? [String(target.record.assignee_id)] : [];
+          const subOnlyIds = Array.from(
+            new Set(
+              (((target.record as any)?.custom_fields?.assignee_ids as (string | number)[]) || [])
+                .map(String)
+                .filter((id) => !picOnlyIds.includes(id))
+            )
+          );
+          return (
+            <InlinePeoplePopover
+              key={`${target.id}-${subtaskQuickEdit.field}`}
+              anchorRef={subtaskAnchorRef}
+              title={isEn ? 'Assignees' : 'Người thực hiện'}
+              multiple
+              showPrimarySubRoles
+              entityKind={model.currentEntity?.entity_type === 'campaign' ? 'campaign' : 'project'}
+              align="right"
+              people={(model.taskPeople || []).map((person: any) => ({
+                id: person.id,
+                name: person.name,
+                avatar_url: person.avatar_url,
+                departmentName: person.departments?.name,
+              }))}
+              selectedIds={picOnlyIds}
+              subSelectedIds={subOnlyIds}
+              onSave={() => {}}
+              onSaveRoles={(picIds, subIds) => {
+                const primaryId = picIds[0] ? Number(picIds[0]) : null;
+                const combinedSubs = Array.from(
+                  new Set([...picIds.slice(1), ...subIds].map(Number).filter((n) => Number.isFinite(n) && n !== primaryId))
+                );
+                const nextCustomFields = {
+                  ...((target.record as any)?.custom_fields || {}),
+                  assignee_ids: primaryId != null ? [primaryId, ...combinedSubs] : combinedSubs,
+                };
+                return updateSubtaskRecord(
+                  target.id,
+                  target.record,
+                  { assignee_id: primaryId, custom_fields: nextCustomFields },
+                  isEn ? 'PIC & Sub-PIC updated' : 'Đã cập nhật PIC & Sub-PIC'
+                );
+              }}
+              onClose={closePopover}
+            />
+          );
+        }
+        return null;
+      })()}
   </>);
 }

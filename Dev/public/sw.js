@@ -23,7 +23,8 @@ async function displayPush(event){
  }catch{receipts=undefined;}
  // Also protects an already displayed notification if receipt storage is unavailable.
  if(id&&(await self.registration.getNotifications({tag})).length)return;
- await self.registration.showNotification('Phuc Sinh Consumers',{
+ const notifTitle=(typeof payload.title==='string'&&payload.title.trim())?payload.title.trim():'Phuc Sinh Consumers';
+ await self.registration.showNotification(notifTitle,{
   body:payload.body||'Bạn có thông báo mới.',icon:'/pwa-192.png',badge:'/pwa-192.png',
   tag,renotify:false,data:{url,notificationId:id},
  });

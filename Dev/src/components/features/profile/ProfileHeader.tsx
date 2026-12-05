@@ -17,7 +17,7 @@ import {
   type AnchoredPopoverCoords,
 } from '../../../lib/anchoredPopoverPosition';
 
-export const ProfileHeader: React.FC<{ role: string }> = ({ role }) => {
+export const ProfileHeader: React.FC<{ role: string; bare?: boolean }> = ({ role, bare = false }) => {
   const { t, lang } = useTranslation();
   const isEn = lang === 'en';
   const [searchParams, setSearchParams] = useSearchParams();
@@ -214,13 +214,21 @@ export const ProfileHeader: React.FC<{ role: string }> = ({ role }) => {
 
   return (
     <>
-      <div className="card-hub relative rounded-2xl p-4 shadow-sm sm:p-5">
+      <div className={bare ? 'relative min-w-0' : 'card-hub relative rounded-2xl p-4 shadow-sm sm:p-5'}>
         {/* Decorative background blur */}
-        <div className="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none">
-          <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/10 rounded-full blur-3xl"></div>
-        </div>
+        {!bare && (
+          <div className="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none">
+            <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/10 rounded-full blur-3xl"></div>
+          </div>
+        )}
 
-        <div className="relative z-10 grid grid-cols-1 md:grid-cols-[1fr_auto] xl:grid-cols-[auto_1fr_auto] items-center gap-4">
+        <div
+          className={
+            bare
+              ? 'relative z-10 grid grid-cols-1 items-center gap-4 min-w-0'
+              : 'relative z-10 grid grid-cols-1 md:grid-cols-[1fr_auto] xl:grid-cols-[auto_1fr_auto] items-center gap-4'
+          }
+        >
           <div className="col-span-1 grid grid-cols-[auto_1fr] items-center gap-4 min-w-0 sm:min-w-[240px]">
             <div className="relative group">
               <button
@@ -287,10 +295,13 @@ export const ProfileHeader: React.FC<{ role: string }> = ({ role }) => {
             </div>
           </div>
 
+          {!bare && (
           <div className="col-span-1 md:col-span-2 xl:col-span-1 w-full min-w-0 xl:min-w-[420px]">
             <ProfileKpis role={role} />
           </div>
+          )}
 
+          {!bare && (
           <div className="mobile-actions-row col-span-1 md:col-auto inline-grid grid-flow-col auto-cols-max items-center justify-end gap-2 justify-self-end">
             <button
               ref={settingsTriggerRef}
@@ -322,6 +333,7 @@ export const ProfileHeader: React.FC<{ role: string }> = ({ role }) => {
               className="p-2 min-h-[38px] min-w-[38px] grid place-items-center bg-white hover:bg-red-50 hover:text-red-500 dark:bg-slate-800 dark:hover:bg-red-900/30 rounded-xl transition-colors border border-gray-200 dark:border-slate-700 text-gray-500 shadow-sm"
             />
           </div>
+          )}
         </div>
       </div>
 
@@ -340,7 +352,7 @@ export const ProfileHeader: React.FC<{ role: string }> = ({ role }) => {
               left: `${menuCoords.left}px`,
               zIndex: 9999,
             }}
-            className="dropdown-liquid-glass w-[272px] max-w-[calc(100vw-24px)] rounded-[14px] border border-white/95 dark:border-slate-800/90 bg-white/95 dark:bg-[#071325]/95 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,46,109,0.14),0_2px_8px_rgba(0,0,0,0.04),inset_0_1.5px_1px_0_rgba(255,255,255,1)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.7)] text-xs text-gray-700 dark:text-slate-200 animate-in fade-in zoom-in-95 duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden"
+            className="dropdown-liquid-glass w-[272px] max-w-[calc(100vw-24px)] rounded-[14px] border border-white/95 dark:border-slate-800/90 shadow-[0_12px_36px_rgba(0,46,109,0.14),0_2px_8px_rgba(0,0,0,0.04),inset_0_1.5px_1px_0_rgba(255,255,255,1)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.7)] text-xs text-gray-700 dark:text-slate-200 animate-in fade-in zoom-in-95 duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden"
           >
               {/* Compact Header matching chat CommentPreviewPopover UX/UI */}
               <div className="grid grid-cols-[1fr_auto] items-center px-3.5 py-2.5 border-b border-slate-200/75 dark:border-slate-800/80 bg-slate-50/80 dark:bg-[#0a192f]/80">

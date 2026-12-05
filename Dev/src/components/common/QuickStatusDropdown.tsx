@@ -5,6 +5,7 @@ import { StatusBadge } from './StatusBadge';
 import { useTranslation } from '../../i18n/translations';
 import { useAuthStore } from '../../store/authStore';
 import { canCloseOrCancelTask, isRestrictedClosingStatus } from '../../lib/roleScope';
+import { getStatusTextClass } from '../../utils/statusTheme';
 
 export interface QuickStatusOption {
   value: string;
@@ -132,7 +133,7 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
         type="button"
         disabled={isTriggerDisabled}
         onClick={handleToggle}
-        className={`group/status inline-grid grid-flow-col auto-cols-max items-center gap-1 cursor-pointer transition-opacity select-none ${
+        className={`group/status inline-grid grid-flow-col auto-cols-max items-center gap-1 max-xl:scale-90 max-xl:origin-right cursor-pointer transition-opacity select-none ${
           isLockedForStaff ? 'cursor-not-allowed opacity-85' : disabled ? 'cursor-default opacity-85' : 'hover:opacity-85'
         } ${className}`}
         title={isLockedForStaff ? restrictedTooltip : (title || (isEn ? 'Click to change status' : 'Bấm để đổi trạng thái'))}
@@ -154,6 +155,7 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
         createPortal(
           <div
             ref={dropdownRef}
+            data-filter-popover="true"
             data-anchored-popover="true"
             onClick={(e) => e.stopPropagation()}
             style={{
@@ -163,7 +165,7 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
               transform: coords.placeAbove ? 'translateY(-100%)' : 'none',
               zIndex: 9999,
             }}
-            className="dropdown-liquid-glass w-[165px] rounded-[6px] border border-gray-200 dark:border-slate-800 bg-white/95 dark:bg-[#071325]/95 backdrop-blur-md shadow-xl p-1 z-[9999] animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="dropdown-liquid-glass w-[168px] rounded-[12px] p-1 z-[9999]"
             role="listbox"
           >
             <div className="grid gap-0.5">
@@ -193,20 +195,19 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
                         void onSelect(opt.value);
                       }
                     }}
-                    className={`w-full px-2.5 py-1.5 rounded-[5px] text-xs font-semibold grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors text-left ${
+                    className={`w-full px-2.5 py-1.5 rounded-[7px] text-xs font-semibold border border-transparent grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 transition-colors text-left ${
                       isRestrictedOpt
                         ? 'opacity-45 cursor-not-allowed text-gray-500 dark:text-slate-400'
-                        : `hover:bg-gray-100 dark:hover:bg-slate-800/80 cursor-pointer ${
+                        : `cursor-pointer ${
                             isActive
-                              ? 'bg-primary/10 text-primary dark:text-primary font-bold'
-                              : 'text-gray-700 dark:text-gray-200'
+                              ? 'bg-primary/10 text-primary dark:text-blue-300 dark:bg-blue-950/40 font-bold'
+                              : 'text-gray-700 dark:text-gray-200 hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30'
                           }`
                     }`}
                     role="option"
                     aria-selected={isActive}
                   >
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${opt.dotColor}`} />
-                    <span className="truncate">{opt.label}</span>
+                    <span className={`truncate ${getStatusTextClass(opt.value)}`}>{opt.label}</span>
                     {isRestrictedOpt ? (
                       <Lock size={11} className="text-gray-400 justify-self-end" />
                     ) : isActive ? (

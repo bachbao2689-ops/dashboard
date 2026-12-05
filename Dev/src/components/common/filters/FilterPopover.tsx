@@ -21,9 +21,12 @@ function computeInitialPosition(anchor: HTMLElement | null | undefined, align: '
       align === 'right' ? rect.right - estimatedWidth : rect.left
     )
   );
-  const top = Math.max(12, rect.bottom + 8);
-  const maxHeight = Math.max(100, window.innerHeight - rect.bottom - 20);
-  return {left, top, maxHeight, upwards: false, ready: false};
+  const below = window.innerHeight - rect.bottom - 20;
+  const above = rect.top - 20;
+  const upwards = below < 260 && above > below;
+  const maxHeight = Math.max(120, upwards ? above : below);
+  const top = Math.max(12, upwards ? rect.top - Math.min(320, maxHeight) - 8 : rect.bottom + 8);
+  return {left, top, maxHeight, upwards, ready: false};
 }
 
 /** Portal keeps compact toolbar menus outside clipped cards and viewport edges without flying from (12, 12). */
@@ -39,9 +42,10 @@ export function FilterPopover({anchorRef, panelRef, align = 'left', onClose, chi
       const width = Math.min(panel.offsetWidth || 220, window.innerWidth - 24);
       const below = window.innerHeight - rect.bottom - 20;
       const above = rect.top - 20;
-      const upwards = below < Math.min(panel.scrollHeight, 240) && above > below;
-      const maxHeight = Math.max(100, upwards ? above : below);
-      const height = Math.min(panel.offsetHeight, maxHeight);
+      const naturalHeight = Math.max(panel.offsetHeight, panel.scrollHeight);
+      const upwards = below < Math.min(naturalHeight, 280) && above > below;
+      const maxHeight = Math.max(120, upwards ? above : below);
+      const height = Math.min(naturalHeight, maxHeight);
       setPosition({
         left: Math.max(12, Math.min(window.innerWidth - width - 12, align === 'right' ? rect.right - width : rect.left)),
         top: Math.max(12, upwards ? rect.top - height - 8 : rect.bottom + 8),
@@ -56,9 +60,17 @@ export function FilterPopover({anchorRef, panelRef, align = 'left', onClose, chi
       frame.current = requestAnimationFrame(place);
     };
     place();
+    const ro = typeof ResizeObserver !== 'undefined' && panelRef.current
+      ? new ResizeObserver(() => {
+          cancelAnimationFrame(frame.current);
+          frame.current = requestAnimationFrame(place);
+        })
+      : null;
+    if (ro && panelRef.current) ro.observe(panelRef.current);
     window.addEventListener('resize', update);
     document.addEventListener('scroll', update, {capture: true, passive: true});
     return () => {
+      ro?.disconnect();
       cancelAnimationFrame(frame.current);
       window.removeEventListener('resize', update);
       document.removeEventListener('scroll', update, true);
@@ -76,9 +88,20 @@ export function FilterPopover({anchorRef, panelRef, align = 'left', onClose, chi
       onClose();
       anchorRef.current?.querySelector('button')?.focus();
     };
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (anchorRef.current?.contains(target)) return;
+      onClose();
+    };
     document.addEventListener('keydown', escape);
-    return () => document.removeEventListener('keydown', escape);
-  }, [onClose, anchorRef]);
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => {
+      document.removeEventListener('keydown', escape);
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, [onClose, anchorRef, panelRef]);
 
   const transformOrigin = position.upwards
     ? align === 'right' ? 'bottom right' : 'bottom left'

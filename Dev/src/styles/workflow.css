@@ -69,18 +69,12 @@
   .wf-status-box-last {
     grid-column: span 2 / span 2;
   }
-  @container (min-width: 440px) {
+  @container (min-width: 520px) {
     .wf-status-boxes-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
     .wf-status-box-last {
       grid-column: span 1 / span 1;
-    }
-  }
-  @container (min-width: 700px) {
-    .wf-status-boxes-grid {
-      grid-template-columns: repeat(5, minmax(0, 156px));
-      justify-content: start;
     }
   }
 
@@ -129,4 +123,55 @@
   .dark .wf-status-boxes-grid > button.hover-magnetic-card.magnetic-emerald[aria-pressed="true"] {
     border-color: rgba(52, 211, 153, 0.92) !important;
     box-shadow: inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1.5px rgba(16, 185, 129, 0.65), 0 0 20px -3px rgba(16, 185, 129, 0.38), 0 8px 22px -6px rgba(2, 6, 23, 0.6) !important;
+  }
+
+  /* ==========================================================================
+     Apple Liquid Glass (4-Layer Optical System — WorkflowHubView Only)
+     Adapted from Style Liquid/liquid-glass-react-master | Zero Flexbox
+     ========================================================================== */
+  .wf-apple-liquid-glass {
+    isolation: isolate;
+  }
+
+  .wf-apple-liquid-glass:not(.dropdown-liquid-glass) {
+    position: relative;
+  }
+
+  html:not(.dark) .wf-apple-liquid-glass:not([aria-pressed="true"]):not(.dropdown-liquid-glass) {
+    background: linear-gradient(150deg, rgba(255, 255, 255, var(--lg-opacity, 0.72)) 0%, rgba(240, 247, 255, calc(var(--lg-opacity, 0.72) * 0.78)) 100%) !important;
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+      inset 0 -1px 1.5px rgba(0, 46, 109, 0.08),
+      0 12px 32px -8px rgba(0, 46, 109, 0.14) !important;
+  }
+
+  html.dark .wf-apple-liquid-glass:not([aria-pressed="true"]):not(.dropdown-liquid-glass),
+  .dark .wf-apple-liquid-glass:not([aria-pressed="true"]):not(.dropdown-liquid-glass) {
+    background: linear-gradient(150deg, rgba(22, 36, 56, var(--lg-opacity, 0.72)) 0%, rgba(11, 20, 36, min(0.95, calc(var(--lg-opacity, 0.72) + 0.08))) 100%) !important;
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.2),
+      inset 0 -1.5px 2px rgba(0, 0, 0, 0.65),
+      0 14px 34px -10px rgba(0, 0, 0, 0.55) !important;
+  }
+
+  /* Layer 2: Elastic Micro-Hover & Căng sáng cạnh kính (pure CSS, 0 mask-composite / mix-blend-mode) */
+  html:not(.dark) .wf-apple-liquid-glass:not(.dropdown-liquid-glass):hover {
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 1),
+      inset 0 -1px 2px rgba(0, 46, 109, 0.14),
+      0 18px 38px -10px rgba(0, 46, 109, 0.22) !important;
+  }
+
+  html.dark .wf-apple-liquid-glass:not(.dropdown-liquid-glass):hover,
+  .dark .wf-apple-liquid-glass:not(.dropdown-liquid-glass):hover {
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
+      inset 0 -1.5px 2px rgba(0, 0, 0, 0.75),
+      0 18px 40px -10px rgba(2, 6, 23, 0.72) !important;
+  }
+
+  /* Layer 4: Crisp Inner Content */
+  .wf-apple-liquid-glass > *:not([class*="absolute"]):not([class*="fixed"]) {
+    position: relative;
+    z-index: 2;
   }

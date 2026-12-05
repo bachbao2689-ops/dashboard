@@ -1,8 +1,11 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, useRef, type Dispatch, type SetStateAction } from 'react';
 import { Search, MoreHorizontal, ChevronDown, ChevronRight } from '../../../common/icons';
 import { TableSkeleton } from '../../../common/Skeleton';
 import { StatusBadge } from '../../../common/StatusBadge';
 import { QuickStatusDropdown } from '../../../common/QuickStatusDropdown';
+import { InlineDirectText, InlineDatePopover, InlinePeoplePopover, InlinePriorityPopover } from '../../../common/QuickEditPopovers';
+import { isAdmin, isGlobalManager, isDepartmentLeader } from '../../../../lib/roleScope';
+import { workAssignmentPeople } from '../../../../lib/workAccessScope';
 import { Avatar } from '../../../common/Avatar';
 import type { Task } from '../../../../hooks/useTasks';
 import { useResizableColumns } from '../../../../hooks/useResizableColumns';
@@ -26,9 +29,27 @@ type Props = {
   onOpenTask: (task: Task) => void;
   deletingIds: string[];
   onStatusChange?: (task: Task, nextStatus: string) => Promise<void> | void;
+  onQuickUpdateTask?: (task: Task, patch: Record<string, unknown>, successMsg: string) => Promise<void> | void;
+  people?: any[];
   picPhaseIds?: Set<string>;
 };
-export function TaskListCollection({loading, filteredTasks, groupedTasks, groupBy, collapsedGroups, toggleGroup, selectedTasks, setSelectedTasks, toggleSelectTask, onOpenTask, deletingIds, onStatusChange, picPhaseIds}: Props) {
+export function TaskListCollection({loading, filteredTasks, groupedTasks, groupBy, collapsedGroups, toggleGroup, selectedTasks, setSelectedTasks, toggleSelectTask, onOpenTask, deletingIds, onStatusChange, onQuickUpdateTask, people = [], picPhaseIds}: Props) {
+  const [quickEditCell, setQuickEditCell] = useState<{
+    task: Task;
+    field: 'assignee' | 'priority' | 'due';
+    anchorEl: HTMLElement | null;
+  } | null>(null);
+  const quickEditAnchorRef = useRef<HTMLElement | null>(null);
+  quickEditAnchorRef.current = quickEditCell?.anchorEl || null;
+
+  const canQuickEditTask = (task: Task) => {
+    if (!onQuickUpdateTask || !profile) return false;
+    if (isAdmin(profile) || isGlobalManager(profile) || isDepartmentLeader(profile)) return true;
+    const myId = Number(profile.id);
+    if (Number(task.created_by) === myId) return true;
+    if (task.workflow_phase_id && picPhaseIds?.has(String(task.workflow_phase_id))) return true;
+    return false;
+  };
  const {lang, t} = useTranslation();
  const profile = useAuthStore(s => s.profile);
  const taskCommentCounts = useTaskCommentCounts(filteredTasks.map(t => t.id), profile?.id);
@@ -241,7 +262,15 @@ export function TaskListCollection({loading, filteredTasks, groupedTasks, groupB
                                   Subtask
                                 </span>
                               )}
-                              <span className="task-list-row-title block min-w-0 truncate font-medium text-gray-900 dark:text-gray-100" title={task.title}>{task.title}</span>
+                              <InlineDirectText
+                                value={task.title}
+                                canEdit={canQuickEditTask(task)}
+                                disableOnMobile
+                                title={canQuickEditTask(task) ? (lang === 'en' ? `${task.title} (Click to edit, Enter = Save, Esc = Cancel)` : `${task.title} (Bấm để sửa nhanh, Enter = Lưu, Esc = Hủy)`) : task.title}
+                                className="task-list-row-title min-w-0 truncate max-w-full font-medium text-gray-900 dark:text-gray-100"
+                                inputClassName="text-sm font-medium"
+                                onSave={(nextTitle) => onQuickUpdateTask!(task, { title: nextTitle }, lang === 'en' ? 'Task title updated' : 'Đã cập nhật tiêu đề')}
+                              />
                             </div>
                             {(isInPhase || commentCount > 0) && (
                               <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
@@ -289,17 +318,33 @@ export function TaskListCollection({loading, filteredTasks, groupedTasks, groupB
                           )}
                         </td>
                         <td className="p-4 overflow-hidden">
-                          {task.assignee ? (
-                            <div className="grid grid-flow-col auto-cols-max items-center gap-2 overflow-hidden">
-                              <Avatar name={task.assignee.name} src={task.assignee.avatar_url} />
-                              <span className="text-sm text-gray-700 dark:text-gray-300 truncate">{task.assignee.name}</span>
-                            </div>
-                          ) : (
-                            <span className="text-sm text-gray-400 bg-gray-100 dark:bg-slate-700 px-2 py-1 rounded-md truncate inline-block">Unassigned</span>
-                          )}
+                          <button
+                            type="button"
+                            disabled={!canQuickEditTask(task)}
+                            onClick={(e) => {
+                              if (!canQuickEditTask(task)) return;
+                              e.stopPropagation();
+                              setQuickEditCell((prev) =>
+                                prev && prev.task.id === task.id && prev.field === 'assignee'
+                                  ? null
+                                  : { task, field: 'assignee', anchorEl: e.currentTarget }
+                              );
+                            }}
+                            title={canQuickEditTask(task) ? (lang === 'en' ? 'Click to change PIC / Sub-PIC' : 'Bấm để đổi PIC / Sub-PIC') : undefined}
+                            className={`inline-grid grid-flow-col auto-cols-max items-center gap-2 max-w-full overflow-hidden rounded-[6px] px-1 -mx-1 py-0.5 ${canQuickEditTask(task) ? 'cursor-pointer hover:bg-blue-100/65 dark:hover:bg-sky-400/15 transition-colors' : 'cursor-default'}`}
+                          >
+                            {task.assignee ? (
+                              <>
+                                <Avatar name={task.assignee.name} src={task.assignee.avatar_url} />
+                                <span className="text-sm text-gray-700 dark:text-gray-300 truncate">{task.assignee.name}</span>
+                              </>
+                            ) : (
+                              <span className="text-sm text-gray-400 bg-gray-100 dark:bg-slate-700 px-2 py-1 rounded-md truncate inline-block">Unassigned</span>
+                            )}
+                          </button>
                         </td>
                         <td className="p-4 overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                          <div className="truncate">
+                          <div>
                             {onStatusChange ? (
                               <QuickStatusDropdown
                                 currentStatus={task.status}
@@ -312,15 +357,46 @@ export function TaskListCollection({loading, filteredTasks, groupedTasks, groupB
                             )}
                           </div>
                         </td>
-                        <td className="p-4 overflow-hidden cursor-pointer" onClick={(e) => { e.stopPropagation(); onOpenTask(task); }}>
-                          <div className="truncate">
-                            <span className="task-list-priority truncate inline-block" data-priority={mapPriority(task.priority)==='Urgent'?'high':mapPriority(task.priority).toLowerCase()}>
+                        <td className="p-4 overflow-hidden">
+                          <div className="inline-grid">
+                            <button
+                              type="button"
+                              disabled={!canQuickEditTask(task)}
+                              onClick={(e) => {
+                                if (!canQuickEditTask(task)) return;
+                                e.stopPropagation();
+                                setQuickEditCell((prev) =>
+                                  prev && prev.task.id === task.id && prev.field === 'priority'
+                                    ? null
+                                    : { task, field: 'priority', anchorEl: e.currentTarget }
+                                );
+                              }}
+                              title={canQuickEditTask(task) ? (lang === 'en' ? 'Click to change priority' : 'Bấm để đổi độ ưu tiên') : undefined}
+                              className={`task-list-priority whitespace-nowrap inline-block ${canQuickEditTask(task) ? 'cursor-pointer hover:ring-2 hover:ring-primary/25 transition-all' : 'cursor-default'}`}
+                              data-priority={mapPriority(task.priority)==='Urgent'?'high':mapPriority(task.priority).toLowerCase()}
+                            >
                               {mapPriority(task.priority)}
-                            </span>
+                            </button>
                           </div>
                         </td>
                         <td className="p-4 text-sm text-gray-600 dark:text-gray-400 overflow-hidden">
-                          <span className="truncate block">{task.due_date ? displayDate(task.due_date) : 'N/A'}</span>
+                          <button
+                            type="button"
+                            disabled={!canQuickEditTask(task)}
+                            onClick={(e) => {
+                              if (!canQuickEditTask(task)) return;
+                              e.stopPropagation();
+                              setQuickEditCell((prev) =>
+                                prev && prev.task.id === task.id && prev.field === 'due'
+                                  ? null
+                                  : { task, field: 'due', anchorEl: e.currentTarget }
+                              );
+                            }}
+                            title={canQuickEditTask(task) ? (lang === 'en' ? 'Click to change due date' : 'Bấm để đổi hạn chót') : undefined}
+                            className={`truncate inline-block rounded-[5px] px-1.5 -mx-1.5 py-0.5 ${canQuickEditTask(task) ? 'cursor-pointer hover:bg-blue-100/65 dark:hover:bg-sky-400/15 hover:text-primary dark:hover:text-sky-300 transition-colors' : 'cursor-default'}`}
+                          >
+                            {task.due_date ? displayDate(task.due_date) : 'N/A'}
+                          </button>
                         </td>
                         <td className="p-4 text-right overflow-hidden">
                           <button aria-label={`Xem ${task.title}`} className="task-list-row-menu">
@@ -338,5 +414,81 @@ export function TaskListCollection({loading, filteredTasks, groupedTasks, groupB
           ))}
         </div>
       )}
+      {(() => {
+        if (!quickEditCell || !onQuickUpdateTask) return null;
+        const { task, field } = quickEditCell;
+        const closePopover = () => setQuickEditCell(null);
+        if (field === 'priority') {
+          return (
+            <InlinePriorityPopover
+              key={`${task.id}-${field}`}
+              anchorRef={quickEditAnchorRef}
+              value={task.priority || 'medium'}
+              onSelect={(nextPriority) => onQuickUpdateTask(task, { priority: nextPriority }, lang === 'en' ? 'Priority updated' : 'Đã cập nhật độ ưu tiên')}
+              onClose={closePopover}
+            />
+          );
+        }
+        if (field === 'due') {
+          return (
+            <InlineDatePopover
+              key={`${task.id}-${field}`}
+              anchorRef={quickEditAnchorRef}
+              startDate={task.due_date}
+              endDate={task.due_date}
+              mode="single"
+              align="right"
+              onSave={(_s, nextEnd) => onQuickUpdateTask(task, { due_date: nextEnd || null }, lang === 'en' ? 'Due date updated' : 'Đã cập nhật hạn chót')}
+              onClose={closePopover}
+            />
+          );
+        }
+        if (field === 'assignee') {
+          const assignable = workAssignmentPeople(profile, people, (task as any).department_id || task.project?.department_id || task.campaign?.department_id);
+          const picOnlyIds = task.assignee_id ? [String(task.assignee_id)] : [];
+          const subOnlyIds = Array.from(
+            new Set(
+              ((((task as any)?.custom_fields?.assignee_ids as (string | number)[]) || []).map(String))
+                .filter((id) => id && !picOnlyIds.includes(id))
+            )
+          );
+          return (
+            <InlinePeoplePopover
+              key={`${task.id}-${field}`}
+              anchorRef={quickEditAnchorRef}
+              title={t('tasks.col.assignee')}
+              multiple
+              showPrimarySubRoles
+              entityKind={task.campaign_id ? 'campaign' : 'project'}
+              people={assignable.map((person: any) => ({
+                id: person.id,
+                name: person.name,
+                avatar_url: person.avatar_url,
+                departmentName: person.department?.name || person.departments?.name,
+              }))}
+              selectedIds={picOnlyIds}
+              subSelectedIds={subOnlyIds}
+              onSave={() => {}}
+              onSaveRoles={(picIds, subIds) => {
+                const primaryId = picIds[0] ? Number(picIds[0]) : null;
+                const combinedSubs = Array.from(
+                  new Set([...picIds.slice(1), ...subIds].map(Number).filter((n) => Number.isFinite(n) && n !== primaryId))
+                );
+                const nextCustomFields = {
+                  ...((task as any)?.custom_fields || {}),
+                  assignee_ids: primaryId != null ? [primaryId, ...combinedSubs] : combinedSubs,
+                };
+                return onQuickUpdateTask(
+                  task,
+                  { assignee_id: primaryId, custom_fields: nextCustomFields },
+                  lang === 'en' ? 'PIC & Sub-PIC updated' : 'Đã cập nhật PIC & Sub-PIC'
+                );
+              }}
+              onClose={closePopover}
+            />
+          );
+        }
+        return null;
+      })()}
 </div>);
 }

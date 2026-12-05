@@ -103,7 +103,7 @@ export function WorkflowTimelineToolbar({model}: {model: WorkflowModel}) {
           </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-none sm:grid-flow-col sm:auto-cols-max items-center gap-1.5 mt-2 min-w-0">
+          <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 mt-2 min-w-0 max-w-full overflow-x-auto [scrollbar-width:none]">
             {(['backlog', 'planned', 'scoping', 'in_progress', 'in_qa', 'completed', 'canceled'] as WorkflowTaskStatus[])
               .filter(st => (taskCountsByStatus[st] || 0) > 0)
               .map(st => {

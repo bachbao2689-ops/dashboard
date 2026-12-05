@@ -1,11 +1,12 @@
 import {ActionButton} from '../../common/ActionButton';
 import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {Plus, ChevronUp, ChevronLeft, ChevronRight, Trash2, Pencil, Eye, Check, Circle, Pause, CircleX, ScanEye} from '../../common/icons';
 import {workflowPhaseContributors} from '../../../lib/workflowCalendar';
 import {WorkflowPeopleRows} from '../../features/projects/WorkflowPeopleRows';
 import {WorkflowPhaseDates} from '../../features/projects/WorkflowPhaseDates';
 import {taskProgress} from '../../../lib/workflowHub';
+import { InlineDatePopover, InlineDirectText, InlinePeoplePopover, InlineStatusPopover } from '../../common/QuickEditPopovers';
 
 export function WorkflowStageTimeline({
   model,
@@ -16,15 +17,23 @@ export function WorkflowStageTimeline({
   draggingTaskId?: string | null;
   setDraggingTaskId?: (id: string | null) => void;
 }) {
-  const {hub, isEn, currentEntity, isCampaign, isDetailOpen, setIsDetailOpen, allTasks, phases, unplanned, linkTask, activePhaseIndex, handleOpenAddPhaseModal, timelineScrollRef, canScrollLeft, canScrollRight, scrollTimeline, handleDeletePhase, handlePhaseClick, pct, canManagePhases} = model;
+  const {hub, isEn, currentEntity, isCampaign, isDetailOpen, setIsDetailOpen, allTasks, phases, unplanned, linkTask, activePhaseIndex, handleOpenAddPhaseModal, timelineScrollRef, canScrollLeft, canScrollRight, scrollTimeline, handleDeletePhase, handlePhaseClick, handleReorderPhases, handleQuickPatchPhase, pct, canManagePhases} = model;
   const [dragOverPhaseId, setDragOverPhaseId] = useState<string | null>(null);
+  const [draggingPhaseId, setDraggingPhaseId] = useState<string | null>(null);
+  const [phaseQuickEdit, setPhaseQuickEdit] = useState<{
+    phaseId: string;
+    field: 'status' | 'dates' | 'people';
+    anchorEl: HTMLElement | null;
+  } | null>(null);
+  const phaseQuickAnchorRef = useRef<HTMLElement | null>(null);
+  phaseQuickAnchorRef.current = phaseQuickEdit?.anchorEl || null;
   const [isMouseDown, setIsMouseDown] = useState(false);
   const [startX, setStartX] = useState(0);
   const [scrollStart, setScrollStart] = useState(0);
   const [hasDragged, setHasDragged] = useState(false);
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button, input, a, select, [data-interactive="true"]')) return;
+    if ((e.target as HTMLElement).closest('button, input, a, select, [data-interactive="true"], [data-phase-draggable="true"]')) return;
     if (!timelineScrollRef.current) return;
     setIsMouseDown(true);
     setHasDragged(false);
@@ -87,14 +96,17 @@ export function WorkflowStageTimeline({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUpOrLeave}
         onMouseLeave={handleMouseUpOrLeave}
-        className={`overflow-x-auto scrollbar-thin custom-scrollbar scroll-smooth select-none ${isMouseDown ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`${canScrollLeft || canScrollRight ? 'overflow-x-auto scrollbar-thin custom-scrollbar scroll-smooth' : 'overflow-visible'} select-none ${isMouseDown ? 'cursor-grabbing' : 'cursor-grab'}`}
       >
-        <div className="grid grid-flow-col auto-cols-max items-center min-w-max pb-2 pt-1 px-1">
+        <div className="grid grid-flow-col auto-cols-max items-center min-w-max py-3 px-2">
             {phases.map((p, idx) => {
+              const canEditThisPhase = Boolean(canManagePhases || p.isPhasePic);
               const isSelected = idx === activePhaseIndex;
               const isCompleted = p.displayStatus === 'completed';
               const isActive = p.displayStatus === 'active';
-              const isDropTargetActive = Boolean(draggingTaskId) && dragOverPhaseId === p.id;
+              const isPhaseDragTarget = Boolean(draggingPhaseId && draggingPhaseId !== p.id) && dragOverPhaseId === p.id;
+              const isTaskDragTarget = Boolean(draggingTaskId) && dragOverPhaseId === p.id;
+              const isDropTargetActive = isPhaseDragTarget || isTaskDragTarget;
 
               return (
                 <React.Fragment key={p.id}>
@@ -102,12 +114,29 @@ export function WorkflowStageTimeline({
                   <div
                     role="button"
                     tabIndex={0}
+                    draggable={canManagePhases}
+                    data-phase-draggable={canManagePhases ? 'true' : undefined}
                     aria-label={`${isEn ? 'Select phase' : 'Chọn chặng'}: ${p.title}`}
                     aria-pressed={isSelected}
                     onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); handlePhaseClick(idx); } }}
                     onClick={() => { if (!hasDragged) handlePhaseClick(idx); }}
+                    onDragStart={(e) => {
+                      if (!canManagePhases) return;
+                      if ((e.target as HTMLElement).closest('input, textarea, [data-no-phase-drag="true"]')) {
+                        e.preventDefault();
+                        return;
+                      }
+                      setDraggingPhaseId(p.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('application/x-workflow-phase', p.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingPhaseId(null);
+                      setDragOverPhaseId(null);
+                    }}
                     onDragOver={(e) => {
-                      if (!canManagePhases || ['completed', 'cancelled'].includes(p.status)) return;
+                      if (!canManagePhases) return;
+                      if (!draggingPhaseId && ['completed', 'cancelled'].includes(p.status)) return;
                       e.preventDefault();
                       e.dataTransfer.dropEffect = 'move';
                       if (dragOverPhaseId !== p.id) {
@@ -115,7 +144,8 @@ export function WorkflowStageTimeline({
                       }
                     }}
                     onDragEnter={(e) => {
-                      if (!canManagePhases || ['completed', 'cancelled'].includes(p.status)) return;
+                      if (!canManagePhases) return;
+                      if (!draggingPhaseId && ['completed', 'cancelled'].includes(p.status)) return;
                       e.preventDefault();
                       setDragOverPhaseId(p.id);
                     }}
@@ -127,9 +157,26 @@ export function WorkflowStageTimeline({
                       }
                     }}
                     onDrop={(e) => {
-                      if (!canManagePhases || ['completed', 'cancelled'].includes(p.status)) return;
+                      if (!canManagePhases) return;
                       e.preventDefault();
                       setDragOverPhaseId(null);
+                      const droppedPhaseId = e.dataTransfer.getData('application/x-workflow-phase') || draggingPhaseId;
+                      if (droppedPhaseId) {
+                        setDraggingPhaseId(null);
+                        if (droppedPhaseId !== p.id) {
+                          const currentIds = phases.map(ph => ph.id);
+                          const fromIdx = currentIds.indexOf(droppedPhaseId);
+                          const toIdx = currentIds.indexOf(p.id);
+                          if (fromIdx !== -1 && toIdx !== -1) {
+                            const nextOrder = [...currentIds];
+                            nextOrder.splice(fromIdx, 1);
+                            nextOrder.splice(toIdx, 0, droppedPhaseId);
+                            void handleReorderPhases(nextOrder);
+                          }
+                        }
+                        return;
+                      }
+                      if (['completed', 'cancelled'].includes(p.status)) return;
                       const taskId = e.dataTransfer.getData('text/plain') || draggingTaskId;
                       if (!taskId) return;
                       const task = unplanned.find(t => t.id === taskId) || allTasks.find(t => t.id === taskId);
@@ -139,8 +186,10 @@ export function WorkflowStageTimeline({
                       setDraggingTaskId?.(null);
                     }}
                     onMouseMove={handleMagneticMove}
-                    className={`hover-magnetic-card ${isCampaign ? 'magnetic-amber' : 'magnetic-violet'} w-48 sm:w-56 p-3.5 rounded-[8px] border transition-all cursor-pointer relative grid grid-cols-1 justify-items-center text-center shrink-0 group ${
-                      isDropTargetActive
+                    className={`hover-magnetic-card ${isCampaign ? 'magnetic-amber' : 'magnetic-violet'} w-48 sm:w-56 p-3.5 rounded-[8px] border transition-all ${canManagePhases ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} relative grid grid-cols-1 justify-items-center text-center shrink-0 group ${
+                      draggingPhaseId === p.id
+                        ? 'opacity-45 scale-[0.97]'
+                        : isDropTargetActive
                         ? 'ring-2 ring-primary border-primary bg-primary/10 scale-[1.03]'
                         : isSelected
                         ? isCampaign
@@ -154,13 +203,17 @@ export function WorkflowStageTimeline({
                     {isDropTargetActive && (
                       <div className="absolute inset-0 z-30 rounded-[8px] bg-primary/15 backdrop-blur-[1px] border-2 border-primary border-dashed grid items-center justify-center p-2 text-center pointer-events-none transition-all">
                         <span className="text-[11px] font-extrabold text-primary dark:text-sky-300 bg-white/95 dark:bg-[#0a192f]/95 px-2.5 py-1.5 rounded-[6px] shadow-md border border-primary/30">
-                          {isEn ? '+ Drop to assign to phase' : '+ Thả để gắn vào chặng'}
+                          {isPhaseDragTarget
+                            ? (isEn ? 'Drop to reorder phase' : 'Thả để đổi thứ tự chặng')
+                            : (isEn ? '+ Drop to assign to phase' : '+ Thả để gắn vào chặng')}
                         </span>
                       </div>
                     )}
                     {/* Header Row: Chặng order & Edit / Delete action buttons on hover */}
-                    <div className="w-full grid grid-flow-col auto-cols-max items-center justify-center mb-1">
-                      <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full whitespace-nowrap transition-all duration-200 ${
+                    <div className="w-full min-h-[24px] grid grid-flow-col auto-cols-max items-center justify-center mb-1">
+                      <span
+                        title={canManagePhases ? (isEn ? 'Drag phase card to reorder' : 'Giữ và kéo thẻ chặng để đổi thứ tự') : undefined}
+                        className={`min-h-[24px] inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full whitespace-nowrap transition-all duration-200 ${
                         isCompleted
                           ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                           : isActive
@@ -169,11 +222,11 @@ export function WorkflowStageTimeline({
                             : 'bg-violet-500/10 text-violet-600 dark:text-violet-400'
                           : 'bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-gray-400'
                       }`}>
-                        {isEn ? `Phase ${p.position}` : `Chặng ${p.position}`}{!canManagePhases && (isEn ? ' · assigned' : ' · được giao')}
+                        <span>{isEn ? `Phase ${p.position}` : `Chặng ${p.position}`}{!canManagePhases && (isEn ? ' · assigned' : ' · được giao')}</span>
                       </span>
 
-                      {canManagePhases && (
-                        <div className="grid grid-flow-col auto-cols-max items-center gap-0.5 max-w-0 overflow-hidden opacity-0 pointer-events-none group-hover:max-w-[56px] group-hover:opacity-100 group-hover:pointer-events-auto group-hover:ml-1.5 group-focus-within:max-w-[56px] group-focus-within:opacity-100 group-focus-within:pointer-events-auto group-focus-within:ml-1.5 transition-all duration-200 ease-out">
+                      {canEditThisPhase && (
+                        <div className={`min-h-[24px] grid grid-flow-col auto-cols-max items-center gap-0.5 overflow-hidden transition-all duration-200 ease-out ${isSelected ? 'max-w-[56px] opacity-100 pointer-events-auto ml-1.5 xl:max-w-0 xl:opacity-0 xl:pointer-events-none xl:ml-0' : 'max-w-0 opacity-0 pointer-events-none'} group-hover:max-w-[56px] group-hover:opacity-100 group-hover:pointer-events-auto group-hover:ml-1.5 xl:group-hover:max-w-[56px] xl:group-hover:opacity-100 xl:group-hover:pointer-events-auto xl:group-hover:ml-1.5 group-focus-within:max-w-[56px] group-focus-within:opacity-100 group-focus-within:pointer-events-auto group-focus-within:ml-1.5`}>
                           <button
                             type="button"
                             onClick={(e) => {
@@ -185,17 +238,19 @@ export function WorkflowStageTimeline({
                           >
                             <Pencil size={12} />
                           </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeletePhase(idx, e);
-                            }}
-                            className="p-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
-                            title={isEn ? `Delete phase: ${p.name}` : `Xóa giai đoạn: ${p.name}`}
-                          >
-                            <Trash2 size={12} />
-                          </button>
+                          {canManagePhases && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeletePhase(idx, e);
+                              }}
+                              className="p-1 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                              title={isEn ? `Delete phase: ${p.name}` : `Xóa giai đoạn: ${p.name}`}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -239,7 +294,21 @@ export function WorkflowStageTimeline({
                     </div>
 
                     {/* Status Pill */}
-                    <ActionButton mobileOnlyIcon icon={isCompleted ? <Check size={16}/> : p.status === 'cancelled' ? <CircleX size={16}/> : p.status === 'on_hold' ? <Pause size={16}/> : p.status === 'in_review' ? <ScanEye size={16}/> : <Circle size={16}/>} onClick={e => e.stopPropagation()} className={`text-[10px] font-bold px-2 py-0.5 rounded-full mb-1 ${
+                    <ActionButton
+                      data-interactive="true"
+                      mobileOnlyIcon
+                      icon={isCompleted ? <Check size={16}/> : p.status === 'cancelled' ? <CircleX size={16}/> : p.status === 'on_hold' ? <Pause size={16}/> : p.status === 'in_review' ? <ScanEye size={16}/> : <Circle size={16}/>}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!canEditThisPhase) return;
+                        setPhaseQuickEdit((cur) =>
+                          cur?.phaseId === p.id && cur.field === 'status'
+                            ? null
+                            : { phaseId: p.id, field: 'status', anchorEl: e.currentTarget }
+                        );
+                      }}
+                      title={canEditThisPhase ? (isEn ? 'Click to change phase status' : 'Bấm để đổi trạng thái chặng') : undefined}
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full mb-1 ${canEditThisPhase ? 'cursor-pointer hover:ring-2 hover:ring-primary/25 transition-all' : ''} ${
                       isCompleted
                         ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                         : isActive
@@ -248,23 +317,89 @@ export function WorkflowStageTimeline({
                           : 'bg-violet-500/10 text-violet-600 dark:text-violet-400'
                         : 'bg-gray-100 dark:bg-slate-700 text-gray-400'
                     }`}>
-                      {isCompleted ? (isEn ? '✓ Completed' : '✓ Hoàn thành') : p.status === 'cancelled' ? (isEn ? 'Canceled' : 'Đã hủy') : p.status === 'on_hold' ? (isEn ? 'On Hold' : 'Tạm dừng') : p.status === 'in_review' ? (isEn ? 'In Review' : 'Đang nghiệm thu') : isActive ? (isEn ? '● In Progress' : '● Đang triển khai') : (isEn ? '○ Not Started' : '○ Chờ bắt đầu')}
+                      {isCompleted ? (isEn ? '✓ Completed' : '✓ Hoàn thành') : p.status === 'cancelled' ? (isEn ? 'Canceled' : 'Đã hủy') : p.status === 'on_hold' ? (isEn ? 'On Hold' : 'Tạm dừng') : p.status === 'in_review' ? (isEn ? 'In Review' : 'Đang nghiệm thu') : isActive ? (isEn ? 'In Progress' : 'Đang triển khai') : (isEn ? 'Not Started' : 'Chờ bắt đầu')}
                     </ActionButton>
 
                     {/* Phase Name & Desc */}
-                    <b className={`text-xs block line-clamp-1 w-full ${
-                      isSelected
-                        ? (isCampaign ? 'text-amber-600 dark:text-amber-400' : 'text-violet-600 dark:text-violet-400')
-                        : 'text-gray-900 dark:text-white'
-                    }`} title={p.name}>
-                      {p.name}
-                    </b>
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 block line-clamp-1 mt-0.5 w-full" title={p.desc}>
-                      {p.desc}
-                    </span>
+                    <div data-interactive="true" data-no-phase-drag="true" onClick={(e) => e.stopPropagation()} className="w-full min-w-0 max-w-full overflow-hidden grid grid-cols-1 gap-1 min-h-[54px] content-start px-0.5">
+                      <InlineDirectText
+                        value={String(p.title || '').replace(/^\s*\d+\.\s*/, '').trim() || p.title}
+                        displayText={p.name}
+                        canEdit={canEditThisPhase}
+                        disableOnMobile
+                        title={canEditThisPhase ? (isEn ? 'Click to edit phase name' : 'Bấm để sửa tên chặng') : p.name}
+                        className={`text-xs font-bold block w-full max-w-full text-center whitespace-normal break-words line-clamp-2 leading-snug ${
+                          isSelected
+                            ? (isCampaign ? 'text-amber-600 dark:text-amber-400' : 'text-violet-600 dark:text-violet-400')
+                            : 'text-gray-900 dark:text-white'
+                        }`}
+                        inputClassName="text-xs font-bold text-center"
+                        onSave={(nextTitle) =>
+                          handleQuickPatchPhase(
+                            p,
+                            { title: nextTitle },
+                            isEn ? 'Phase title updated' : 'Đã cập nhật tên chặng'
+                          )
+                        }
+                      />
+                      {(p.desc || canEditThisPhase) && (
+                        <InlineDirectText
+                          value={p.desc || ''}
+                          displayText={p.desc || (isEn ? '+ Add description...' : '+ Thêm mô tả...')}
+                          canEdit={canEditThisPhase}
+                          disableOnMobile
+                          title={canEditThisPhase ? (isEn ? 'Click to edit description' : 'Bấm để sửa mô tả') : p.desc}
+                          className={`text-[10px] block w-full max-w-full text-center whitespace-normal break-words line-clamp-2 leading-snug ${
+                            p.desc ? 'text-gray-500 dark:text-gray-400' : 'italic text-gray-400 dark:text-slate-500'
+                          }`}
+                          inputClassName="text-[10px] text-center"
+                          onSave={(nextDesc) =>
+                            handleQuickPatchPhase(
+                              p,
+                              { description: nextDesc },
+                              isEn ? 'Phase description updated' : 'Đã cập nhật mô tả chặng'
+                            )
+                          }
+                        />
+                      )}
+                    </div>
 
-                    <WorkflowPhaseDates start={p.start_date || currentEntity.start_date} due={p.due_date || currentEntity.due_date} status={p.status} en={isEn} inherited={(!p.start_date && !!currentEntity.start_date) || (!p.due_date && !!currentEntity.due_date)}/>
-                    <WorkflowPeopleRows pics={p.members.filter(member => member.role === 'pic')} contributors={workflowPhaseContributors(p.members, allTasks.filter(task => task.workflow_phase_id === p.id), hub.people)} en={isEn} isCampaign={isCampaign}/>
+                    <button
+                      type="button"
+                      data-interactive="true"
+                      disabled={!canEditThisPhase}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!canEditThisPhase) return;
+                        setPhaseQuickEdit((cur) =>
+                          cur?.phaseId === p.id && cur.field === 'dates'
+                            ? null
+                            : { phaseId: p.id, field: 'dates', anchorEl: e.currentTarget }
+                        );
+                      }}
+                      title={canEditThisPhase ? (isEn ? 'Click to edit phase dates' : 'Bấm để sửa lịch chặng') : undefined}
+                      className={`w-full rounded-[6px] transition-colors ${canEditThisPhase ? 'hover:bg-slate-100/80 dark:hover:bg-slate-700/50 cursor-pointer' : 'cursor-default'}`}
+                    >
+                      <WorkflowPhaseDates start={p.start_date || currentEntity.start_date} due={p.due_date || currentEntity.due_date} status={p.status} en={isEn} inherited={(!p.start_date && !!currentEntity.start_date) || (!p.due_date && !!currentEntity.due_date)}/>
+                    </button>
+                    <button
+                      type="button"
+                      data-interactive="true"
+                      disabled={!canEditThisPhase}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!canEditThisPhase) return;
+                        setPhaseQuickEdit((cur) =>
+                          cur?.phaseId === p.id && cur.field === 'people'
+                            ? null
+                            : { phaseId: p.id, field: 'people', anchorEl: e.currentTarget }
+                        );
+                      }}
+                      title={canEditThisPhase ? (isEn ? 'Click to edit phase PIC / Sub-PIC' : 'Bấm để sửa PIC / Sub-PIC chặng') : undefined}
+                      className={`w-full rounded-[6px] transition-colors ${canEditThisPhase ? 'hover:bg-slate-100/80 dark:hover:bg-slate-700/50 cursor-pointer' : 'cursor-default'}`}
+                    >
+                      <WorkflowPeopleRows pics={p.members.filter(member => member.role === 'pic')} contributors={workflowPhaseContributors(p.members, allTasks.filter(task => task.workflow_phase_id === p.id), hub.people)} en={isEn} isCampaign={isCampaign}/>
+                    </button>
 
                     {/* Visualized Task Progress Bar (Mức xanh chạy lên trực quan theo % hoàn thành) */}
                     {(() => {
@@ -369,6 +504,86 @@ export function WorkflowStageTimeline({
             </div>}
             </div>
           </div>
+          {phaseQuickEdit && (() => {
+            const targetPhase = phases.find((ph) => ph.id === phaseQuickEdit.phaseId);
+            if (!targetPhase) return null;
+            const closePopover = () => setPhaseQuickEdit(null);
+            if (phaseQuickEdit.field === 'status') {
+              return (
+                <InlineStatusPopover
+                  key={`${targetPhase.id}-status`}
+                  anchorRef={phaseQuickAnchorRef}
+                  value={targetPhase.status}
+                  allowClosingOverride
+                  options={[
+                    { value: 'todo', label: isEn ? 'Not Started' : 'Chờ bắt đầu' },
+                    { value: 'in_progress', label: isEn ? 'In Progress' : 'Đang triển khai' },
+                    { value: 'completed', label: isEn ? 'Completed' : 'Hoàn thành' },
+                    { value: 'cancelled', label: isEn ? 'Canceled' : 'Đã hủy' },
+                  ]}
+                  onSelect={(nextStatus) =>
+                    handleQuickPatchPhase(
+                      targetPhase,
+                      { status: nextStatus },
+                      isEn ? 'Phase status updated' : 'Đã cập nhật trạng thái chặng'
+                    )
+                  }
+                  onClose={closePopover}
+                />
+              );
+            }
+            if (phaseQuickEdit.field === 'dates') {
+              return (
+                <InlineDatePopover
+                  key={`${targetPhase.id}-dates`}
+                  anchorRef={phaseQuickAnchorRef}
+                  startDate={targetPhase.start_date || currentEntity.start_date}
+                  endDate={targetPhase.due_date || currentEntity.due_date}
+                  mode="range"
+                  onSave={(nextStart, nextEnd) =>
+                    handleQuickPatchPhase(
+                      targetPhase,
+                      { start_date: nextStart || null, due_date: nextEnd || null },
+                      isEn ? 'Phase dates updated' : 'Đã cập nhật lịch chặng'
+                    )
+                  }
+                  onClose={closePopover}
+                />
+              );
+            }
+            if (phaseQuickEdit.field === 'people') {
+              const picIds = targetPhase.members.filter((m) => m.role === 'pic').map((m) => String(m.id));
+              const subIds = targetPhase.members.filter((m) => m.role === 'sub_pic').map((m) => String(m.id));
+              return (
+                <InlinePeoplePopover
+                  key={`${targetPhase.id}-people`}
+                  anchorRef={phaseQuickAnchorRef}
+                  title={isEn ? 'Phase PIC / Sub-PIC' : 'PIC / Sub-PIC chặng'}
+                  multiple
+                  showPrimarySubRoles
+                  entityKind={isCampaign ? 'campaign' : 'project'}
+                  people={(model.taskPeople || []).map((person: any) => ({
+                    id: person.id,
+                    name: person.name,
+                    avatar_url: person.avatar_url,
+                    departmentName: person.departments?.name,
+                  }))}
+                  selectedIds={picIds}
+                  subSelectedIds={subIds}
+                  onSave={() => {}}
+                  onSaveRoles={(nextPicIds, nextSubIds) =>
+                    handleQuickPatchPhase(
+                      targetPhase,
+                      { pic_ids: nextPicIds, sub_pic_ids: nextSubIds },
+                      isEn ? 'Phase members updated' : 'Đã cập nhật nhân sự chặng'
+                    )
+                  }
+                  onClose={closePopover}
+                />
+              );
+            }
+            return null;
+          })()}
         </div>
   );
 }

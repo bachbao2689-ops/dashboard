@@ -17,8 +17,9 @@ export interface SidebarUniversalSearchProps {
   query: string;
   onClose: () => void;
   onClearQuery: () => void;
-  anchorRef: React.RefObject<HTMLElement | null>;
+  anchorRef?: React.RefObject<HTMLElement | null>;
   anchorPosition?: 'bottom' | 'side';
+  inline?: boolean;
   enrichedTasks: EnrichedSidebarTask[];
   enrichedTracks: EnrichedProjectTrack[];
   users: Array<{
@@ -61,6 +62,7 @@ export const SidebarUniversalSearch: React.FC<SidebarUniversalSearchProps> = ({
   onClearQuery,
   anchorRef,
   anchorPosition = 'bottom',
+  inline = false,
   enrichedTasks,
   enrichedTracks,
   users,
@@ -188,7 +190,7 @@ export const SidebarUniversalSearch: React.FC<SidebarUniversalSearchProps> = ({
           avatarUrl: u.avatar_url || undefined,
           icon: <Users size={14} />,
           onSelect: () => {
-            navigate('/team');
+            navigate('/members');
             onClose();
             onClearQuery();
           }
@@ -287,15 +289,15 @@ export const SidebarUniversalSearch: React.FC<SidebarUniversalSearchProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [flatList, selectedIndex, onClose, navigate, query, onClearQuery]);
 
-  // Click outside listener
+  // Click outside listener (skipped in inline mode; host container handles backdrop)
   useEffect(() => {
+    if (inline) return;
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
         panelRef.current && 
         !panelRef.current.contains(target) &&
-        anchorRef.current && 
-        !anchorRef.current.contains(target)
+        (!anchorRef?.current || !anchorRef.current.contains(target))
       ) {
         onClose();
       }
@@ -303,13 +305,13 @@ export const SidebarUniversalSearch: React.FC<SidebarUniversalSearchProps> = ({
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [onClose, anchorRef]);
+  }, [onClose, anchorRef, inline]);
 
   if (!cleanQuery) return null;
 
   // Calculate position
   const getPositionStyle = (): React.CSSProperties => {
-    if (!anchorRef.current) return { top: 60, left: 20 };
+    if (!anchorRef?.current) return { top: 60, left: 20 };
     const rect = anchorRef.current.getBoundingClientRect();
 
     if (anchorPosition === 'side') {
@@ -332,13 +334,17 @@ export const SidebarUniversalSearch: React.FC<SidebarUniversalSearchProps> = ({
 
   let globalItemIndex = 0;
 
-  return createPortal(
+  const panelNode = (
     <div
       ref={panelRef}
-      style={getPositionStyle()}
+      style={inline ? undefined : getPositionStyle()}
       role="listbox"
       aria-label={isEn ? 'Search Results' : 'Kết quả tìm kiếm'}
-      className="dropdown-liquid-glass fixed z-[10000] bg-white dark:bg-[#0a192f] border border-slate-200/90 dark:border-slate-700/80 rounded-[8px] shadow-2xl overflow-hidden grid grid-rows-[1fr_auto] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
+      className={
+        inline
+          ? "w-full overflow-hidden grid grid-rows-[minmax(0,1fr)_auto] max-h-[calc(100dvh-140px)]"
+          : "dropdown-liquid-glass fixed z-[10000] bg-white dark:bg-[#0a192f] border border-slate-200/90 dark:border-slate-700/80 rounded-[8px] shadow-2xl overflow-hidden grid grid-rows-[1fr_auto] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
+      }
     >
       {/* Scrollable Results List: Zero Flexbox (100% CSS Grid) */}
       <div className="overflow-y-auto p-2 grid grid-cols-1 gap-2.5 max-h-[420px] custom-scrollbar">
@@ -442,7 +448,12 @@ export const SidebarUniversalSearch: React.FC<SidebarUniversalSearchProps> = ({
           <span>Esc {isEn ? 'close' : 'đóng'}</span>
         </span>
       </div>
-    </div>,
-    document.body
+    </div>
   );
+
+  if (inline) {
+    return panelNode;
+  }
+
+  return createPortal(panelNode, document.body);
 };

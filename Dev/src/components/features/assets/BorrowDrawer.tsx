@@ -1,3 +1,4 @@
+import { BodyPortal } from '../../common/BodyPortal';
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../../../services/supabase';
 import { useAuthStore } from '../../../store/authStore';
@@ -108,7 +109,7 @@ export const BorrowDrawer: React.FC<BorrowDrawerProps> = ({ isOpen, onClose, car
   };
 
   return (
-    <>
+    <BodyPortal><>
       {isOpen && (
         <div 
           className="fixed inset-0 bg-slate-900/30 dark:bg-slate-900/60 z-[65] xl:hidden backdrop-blur-xs transition-opacity"
@@ -120,18 +121,19 @@ export const BorrowDrawer: React.FC<BorrowDrawerProps> = ({ isOpen, onClose, car
         style={{ '--drawer-width': `${width}px` } as React.CSSProperties}
         className={`dashboard-detail-drawer bg-white dark:bg-slate-800 shrink-0 ${isOpen ? 'w-full max-w-full md:max-w-[calc(100vw-32px)] md:w-[var(--drawer-width)] xl:max-w-[min(var(--drawer-width),50vw)] shadow-drawer-task border border-blue-500/20 opacity-100 pointer-events-auto drawer-slide-in' : 'w-0 min-w-0 shadow-none border-0 opacity-0 pointer-events-none'} z-[70] transition-[width,opacity] duration-300 ease-out`}
       >
-        <div className="flex justify-between items-center px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
-          <h3 className="font-bold text-xl text-gray-900 dark:text-white">{t('borrow.slipTitle')}</h3>
-          <button 
-            disabled={loading}
-            onClick={onClose} 
-            className="p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
-          >
-            <X className="w-5 h-5 text-gray-500" />
-          </button>
-        </div>
+        <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] h-full min-h-0 overflow-hidden">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
+            <h3 className="font-bold text-xl text-gray-900 dark:text-white">{t('borrow.slipTitle')}</h3>
+            <button 
+              disabled={loading}
+              onClick={onClose} 
+              className="p-2 rounded-[8px] hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors"
+            >
+              <X className="w-5 h-5 text-gray-500" />
+            </button>
+          </div>
 
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
+          <div className="min-h-0 overflow-y-auto custom-scrollbar p-6 space-y-6">
           <section className="bg-gray-50 dark:bg-slate-800/50 p-4 rounded-[8px] border border-gray-200 dark:border-slate-700">
             <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">{t('borrow.borrowerInfo')}</h4>
             <div className="flex items-center gap-3">
@@ -234,25 +236,26 @@ export const BorrowDrawer: React.FC<BorrowDrawerProps> = ({ isOpen, onClose, car
           </form>
         </div>
 
-        <div className="p-4 md:p-5 border-t border-gray-200 dark:border-slate-700 flex gap-3 shrink-0 bg-white dark:bg-slate-800" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-          <button 
-            type="button" 
-            disabled={loading} 
-            onClick={onClose} 
-            className="flex-1 px-4 py-2.5 border border-gray-200 dark:border-slate-700 rounded-[8px] font-bold text-sm hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
-          >
-            {t('common.cancel')}
-          </button>
-          <button 
-            type="submit" 
-            form="borrow-form"
-            disabled={loading || !profile || cartAssets.length === 0 || !dueDate || !purpose.trim()}
-            className="flex-1 px-4 py-2.5 bg-[#002e6d] hover:bg-[#001f4d] disabled:opacity-50 text-white font-bold text-sm rounded-[8px] transition-colors shadow-sm"
-          >
-            {loading ? t('borrow.submitting') : t('borrow.submit')}
-          </button>
+          <div className="p-4 md:p-5 border-t border-gray-200 dark:border-slate-700 grid grid-cols-2 gap-3 shrink-0 bg-white dark:bg-slate-800" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+            <button 
+              type="button" 
+              disabled={loading} 
+              onClick={onClose} 
+              className="px-4 py-2.5 border border-gray-200 dark:border-slate-700 rounded-[8px] font-bold text-sm hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
+            >
+              {t('common.cancel')}
+            </button>
+            <button 
+              type="submit" 
+              form="borrow-form"
+              disabled={loading || !profile || cartAssets.length === 0 || !dueDate || !purpose.trim()}
+              className="px-4 py-2.5 bg-[#002e6d] hover:bg-[#001f4d] disabled:opacity-50 text-white font-bold text-sm rounded-[8px] transition-colors shadow-sm"
+            >
+              {loading ? t('borrow.submitting') : t('borrow.submit')}
+            </button>
+          </div>
         </div>
       </div>
-    </>
+    </></BodyPortal>
   );
 };

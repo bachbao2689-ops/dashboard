@@ -95,17 +95,32 @@ export const TaskListToolbar: React.FC<TaskListToolbarProps> = ({
   ];
 
   return (
-    <div className="grid grid-cols-1 2xl:grid-cols-[auto_minmax(0,1fr)] items-start 2xl:items-center justify-between gap-3 mb-4 w-full">
-      <div className="grid grid-flow-col auto-cols-max items-center gap-2.5 min-w-0">
-        <ListTodo className="w-6 h-6 text-[#002e6d] dark:text-sky-400" />
-        <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none whitespace-nowrap">
-          {t('tasks.title')}
-        </h1>
+    <div className="grid grid-cols-1 gap-2.5 pb-3 mb-3 border-b border-gray-200/70 dark:border-slate-800/80 w-full">
+      {/* Row 1: Icon + All Tasks left, + Create Task right */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-[36px] min-w-0">
+        <div className="grid grid-flow-col auto-cols-max items-center gap-2.5 min-w-0">
+          <ListTodo className="w-6 h-6 text-[#002e6d] dark:text-sky-400" />
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none whitespace-nowrap">
+            {t('tasks.title')}
+          </h1>
+        </div>
+
+        {/* Add New Task Button */}
+        {canCreateTask && !readOnly && (
+          <ActionButton icon={<Plus className="w-4 h-4" />}
+            type="button"
+            onClick={onCreate}
+            className="btn-add-new !inline-grid grid-flow-col auto-cols-max place-content-center place-items-center text-center h-[32px] !py-0 !px-3.5 !rounded-[8px] text-[12px] font-semibold transition-all shadow-sm cursor-pointer text-white leading-none shrink-0"
+          >
+            <span>{t('tasks.createBtn')}</span>
+          </ActionButton>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center justify-start 2xl:justify-end 2xl:justify-self-end gap-2 max-w-full min-w-0">
+      {/* Row 2: Filter Icons Flush Left (compact ~10% smaller) */}
+      <div className="tl-compact-filters grid grid-flow-col auto-cols-max items-center justify-start gap-1.5 max-w-full min-w-0 overflow-x-auto no-scrollbar">
         <SlidingToolbarGroup
-          className="mobile-actions-row inline-grid grid-flow-col auto-cols-max items-center justify-start gap-2 overflow-x-auto max-w-full min-w-0 no-scrollbar"
+          className="mobile-actions-row !p-0 !m-0 inline-grid grid-flow-col auto-cols-max items-center justify-start gap-1.5 overflow-x-auto max-w-full min-w-0 no-scrollbar"
           showHoverPill={true}
           showActivePill={false}
         >
@@ -187,17 +202,6 @@ export const TaskListToolbar: React.FC<TaskListToolbarProps> = ({
           </ActionButton>
         )}
       </SlidingToolbarGroup>
-
-      {/* 8. Add New Task Button */}
-      {canCreateTask && !readOnly && (
-        <ActionButton icon={<Plus className="w-4 h-4" />}
-          type="button"
-          onClick={onCreate}
-          className="btn-add-new !inline-grid grid-flow-col auto-cols-max place-content-center place-items-center text-center h-9 !py-0 !px-3.5 !rounded-[8px] text-xs sm:text-sm font-semibold transition-all shadow-sm cursor-pointer text-white leading-none shrink-0"
-        >
-          <span>{t('tasks.createBtn')}</span>
-        </ActionButton>
-      )}
       </div>
     </div>
   );

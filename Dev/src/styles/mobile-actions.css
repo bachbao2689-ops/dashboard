@@ -53,6 +53,29 @@
   .mobile-icon-action .mobile-icon-action-label {
     display: none !important;
   }
+  .mobile-filter-box-with-text .mobile-icon-action {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    padding: 0 8px !important;
+    grid-auto-flow: column !important;
+    grid-template-columns: auto auto !important;
+    grid-template-rows: auto !important;
+    gap: 4px !important;
+  }
+  .mobile-filter-box-with-text .mobile-icon-action .mobile-icon-action-glyph {
+    width: auto !important;
+    height: auto !important;
+  }
+  .mobile-filter-box-with-text .mobile-icon-action .mobile-icon-action-label {
+    display: inline-grid !important;
+    grid-auto-flow: column !important;
+    align-items: center !important;
+    gap: 3px !important;
+  }
   .mobile-icon-action .mobile-action-badge,
   .mobile-action-badge {
     display: grid !important;

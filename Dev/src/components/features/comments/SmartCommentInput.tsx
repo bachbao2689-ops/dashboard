@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowUp,
   AtSign,
@@ -77,8 +78,20 @@ interface RichSpan {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  strike?: boolean;
+  code?: boolean;
   color?: string;
   link?: string;
+}
+
+export interface SmartCommentActiveFormats {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  code?: boolean;
+  color?: string;
+  link?: boolean;
 }
 
 /**
@@ -164,15 +177,19 @@ function serializeTextWithRichSpans(text: string, spans: RichSpan[]): string {
     const isBold = active.some(a => a.bold);
     const isItalic = active.some(a => a.italic);
     const isUnderline = active.some(a => a.underline);
+    const isStrike = active.some(a => a.strike);
+    const isCode = active.some(a => a.code);
     const colorSpan = [...active].reverse().find(a => a.color);
     const linkSpan = [...active].reverse().find(a => a.link);
 
     const formatLine = (line: string) => {
       if (!line) return '';
       let formatted = line;
+      if (isCode) formatted = `\`${formatted}\``;
       if (isBold && isItalic) formatted = `***${formatted}***`;
       else if (isBold) formatted = `**${formatted}**`;
       else if (isItalic) formatted = `*${formatted}*`;
+      if (isStrike) formatted = `~~${formatted}~~`;
       if (isUnderline) formatted = `<u>${formatted}</u>`;
       if (colorSpan?.color) formatted = `[color:${colorSpan.color}]${formatted}[/color]`;
       if (linkSpan?.link) formatted = `[${formatted}](${linkSpan.link})`;
@@ -188,17 +205,22 @@ function serializeTextWithRichSpans(text: string, spans: RichSpan[]): string {
 /**
  * Render WYSIWYG styled segments for the live mirror layer inside the input bar
  */
-function renderMirrorSegments(text: string, spans: RichSpan[]): React.ReactNode {
-  if (!text) return null;
-  if (spans.length === 0) return text;
-
-  const points = new Set<number>([0, text.length]);
+function renderMirrorInlineRange(
+  text: string,
+  rangeStart: number,
+  rangeEnd: number,
+  spans: RichSpan[],
+  keyPrefix: string
+): React.ReactNode {
+  if (rangeEnd <= rangeStart) return null;
+  const points = new Set<number>([rangeStart, rangeEnd]);
   spans.forEach(sp => {
-    points.add(Math.max(0, Math.min(text.length, sp.start)));
-    points.add(Math.max(0, Math.min(text.length, sp.end)));
+    if (sp.end > rangeStart && sp.start < rangeEnd) {
+      points.add(Math.max(rangeStart, Math.min(rangeEnd, sp.start)));
+      points.add(Math.max(rangeStart, Math.min(rangeEnd, sp.end)));
+    }
   });
   const sorted = Array.from(points).sort((a, b) => a - b);
-
   const nodes: React.ReactNode[] = [];
   for (let i = 0; i < sorted.length - 1; i++) {
     const segStart = sorted[i];
@@ -206,15 +228,15 @@ function renderMirrorSegments(text: string, spans: RichSpan[]): React.ReactNode 
     if (segEnd <= segStart) continue;
     const segText = text.slice(segStart, segEnd);
     const active = spans.filter(sp => sp.start <= segStart && sp.end >= segEnd);
-
     if (active.length === 0) {
-      nodes.push(<React.Fragment key={i}>{segText}</React.Fragment>);
+      nodes.push(<React.Fragment key={`${keyPrefix}-${i}`}>{segText}</React.Fragment>);
       continue;
     }
-
     const isBold = active.some(a => a.bold);
     const isItalic = active.some(a => a.italic);
     const isUnderline = active.some(a => a.underline);
+    const isStrike = active.some(a => a.strike);
+    const isCode = active.some(a => a.code);
     const colorSpan = [...active].reverse().find(a => a.color);
     const linkSpan = [...active].reverse().find(a => a.link);
 
@@ -224,22 +246,111 @@ function renderMirrorSegments(text: string, spans: RichSpan[]): React.ReactNode 
       ? '#38bdf8'
       : undefined;
 
+    const decorations: string[] = [];
+    if (isUnderline || linkSpan?.link) decorations.push('underline');
+    if (isStrike) decorations.push('line-through');
+
     nodes.push(
       <span
-        key={i}
+        key={`${keyPrefix}-${i}`}
         style={{
           fontWeight: isBold ? 700 : undefined,
           fontStyle: isItalic ? 'italic' : undefined,
-          textDecoration:
-            isUnderline || linkSpan?.link ? 'underline' : undefined,
+          textDecoration: decorations.length ? decorations.join(' ') : undefined,
           textUnderlineOffset: isUnderline || linkSpan?.link ? '2px' : undefined,
           color: colorHex,
+          fontFamily: isCode ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : undefined,
+          backgroundColor: isCode ? 'rgba(148, 163, 184, 0.24)' : undefined,
+          borderRadius: isCode ? '4px' : undefined,
         }}
       >
         {segText}
       </span>
     );
   }
+  return nodes;
+}
+
+function renderMirrorSegments(text: string, spans: RichSpan[]): React.ReactNode {
+  if (!text) return null;
+  const lines = text.split('\n');
+  let offset = 0;
+  let inCodeBlock = false;
+  const nodes: React.ReactNode[] = [];
+
+  lines.forEach((line, idx) => {
+    const lineStart = offset;
+    const lineEnd = lineStart + line.length;
+    const suffix = idx < lines.length - 1 ? '\n' : '';
+    offset = lineEnd + (suffix ? 1 : 0);
+
+    if (line.trim().startsWith('```')) {
+      inCodeBlock = !inCodeBlock;
+      nodes.push(
+        <span
+          key={`l-${idx}`}
+          style={{
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            opacity: 0.45,
+          }}
+        >
+          {line}
+          {suffix}
+        </span>
+      );
+      return;
+    }
+
+    if (inCodeBlock) {
+      nodes.push(
+        <span
+          key={`l-${idx}`}
+          style={{
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            backgroundColor: 'rgba(148, 163, 184, 0.2)',
+            borderRadius: '3px',
+          }}
+        >
+          {line}
+          {suffix}
+        </span>
+      );
+      return;
+    }
+
+    const quoteMatch = line.match(/^(>\s?)/);
+    if (quoteMatch) {
+      const prefixLen = quoteMatch[1].length;
+      nodes.push(
+        <span key={`l-${idx}`} style={{ fontStyle: 'italic', opacity: 0.85 }}>
+          <span style={{ color: '#38bdf8', fontWeight: 700 }}>{quoteMatch[1]}</span>
+          {renderMirrorInlineRange(text, lineStart + prefixLen, lineEnd, spans, `q-${idx}`)}
+          {suffix}
+        </span>
+      );
+      return;
+    }
+
+    const listMatch = line.match(/^((?:\d+\.|[-*•])\s)/);
+    if (listMatch) {
+      const prefixLen = listMatch[1].length;
+      nodes.push(
+        <React.Fragment key={`l-${idx}`}>
+          <span style={{ color: '#38bdf8', fontWeight: 700 }}>{listMatch[1]}</span>
+          {renderMirrorInlineRange(text, lineStart + prefixLen, lineEnd, spans, `li-${idx}`)}
+          {suffix}
+        </React.Fragment>
+      );
+      return;
+    }
+
+    nodes.push(
+      <React.Fragment key={`l-${idx}`}>
+        {renderMirrorInlineRange(text, lineStart, lineEnd, spans, `p-${idx}`)}
+        {suffix}
+      </React.Fragment>
+    );
+  });
 
   return nodes;
 }
@@ -299,7 +410,7 @@ const BUBBLE_TOOLS: BubbleToolItem[] = [
     label: 'Text color (Màu chữ)',
     shortcut: 'Chọn màu chữ',
     icon: (
-      <span className="inline-flex flex-col items-center leading-none font-serif font-bold text-[12px]">
+      <span className="inline-grid justify-items-center leading-none font-serif font-bold text-[12px]">
         <span>A</span>
         <span className="w-3.5 h-0.5 rounded-full bg-gradient-to-r from-blue-400 via-amber-400 to-rose-400 mt-0.5" />
       </span>
@@ -377,6 +488,29 @@ async function fileToCompactDataUrl(file: File): Promise<string> {
   });
 }
 
+export type SmartCommentFormatKind =
+  | 'bold'
+  | 'italic'
+  | 'underline'
+  | 'strike'
+  | 'link'
+  | 'ordered'
+  | 'bullet'
+  | 'quote'
+  | 'code'
+  | 'codeblock';
+
+export interface SmartCommentComposerApi {
+  applyFormat: (kind: SmartCommentFormatKind) => void;
+  applyColor: (colorKey: string) => void;
+  applyLink: (url: string, label?: string) => void;
+  openAt: () => void;
+  triggerAttach: () => void;
+  submit: () => void;
+  insertText: (text: string) => void;
+  focus: () => void;
+}
+
 export interface SmartCommentInputProps {
   value: string;
   onChange: (nextValue: string) => void;
@@ -388,8 +522,14 @@ export interface SmartCommentInputProps {
   saving?: boolean;
   placeholder?: string;
   inputRef?: React.RefObject<HTMLTextAreaElement | null>;
+  chatMessageId?: string;
   autoFocusTrigger?: string | number;
   ariaLabel?: string;
+  hideRightActions?: boolean;
+  embeddedBare?: boolean;
+  composerApiRef?: React.MutableRefObject<SmartCommentComposerApi | null>;
+  onCanSendChange?: (canSend: boolean) => void;
+  onActiveFormatsChange?: (formats: SmartCommentActiveFormats) => void;
 }
 
 export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
@@ -403,8 +543,14 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
   saving = false,
   placeholder,
   inputRef: externalRef,
+  chatMessageId,
   autoFocusTrigger,
   ariaLabel,
+  hideRightActions = false,
+  embeddedBare = false,
+  composerApiRef,
+  onCanSendChange,
+  onActiveFormatsChange,
 }) => {
   const { lang } = useTranslation();
   const isEn = lang === 'en';
@@ -454,7 +600,9 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
   const internalRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRef = (externalRef || internalRef) as React.RefObject<HTMLTextAreaElement | null>;
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const mentionPopoverRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [mentionPopoverRect, setMentionPopoverRect] = useState<{ left: number; bottom: number; width: number } | null>(null);
 
   const [caretPos, setCaretPos] = useState<number>(value.length);
   const [forceMentionOpen, setForceMentionOpen] = useState(false);
@@ -467,6 +615,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
 
   // Clean WYSIWYG inline formatting spans (so `value` never shows ugly `[color:rose]...[/color]` or `**...**` code!)
   const [richSpans, setRichSpans] = useState<RichSpan[]>([]);
+  const [typingFormat, setTypingFormat] = useState<SmartCommentActiveFormats>({});
 
   // Floating Bubble Toolbar state on text selection
   const [selectionRange, setSelectionRange] = useState<{ start: number; end: number } | null>(null);
@@ -490,10 +639,51 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
 
   const updateValueAndSpans = useCallback(
     (nextValue: string) => {
-      setRichSpans(prev => adjustSpansForTextEdit(prev, value, nextValue));
+      setRichSpans(prev => {
+        const adjusted = adjustSpansForTextEdit(prev, value, nextValue);
+        const hasTypingFmt = Boolean(
+          typingFormat.bold ||
+            typingFormat.italic ||
+            typingFormat.underline ||
+            typingFormat.strike ||
+            typingFormat.code ||
+            typingFormat.color
+        );
+        if (hasTypingFmt && nextValue.length > value.length) {
+          let prefixLen = 0;
+          const minLen = Math.min(value.length, nextValue.length);
+          while (prefixLen < minLen && value[prefixLen] === nextValue[prefixLen]) {
+            prefixLen++;
+          }
+          let oldSuffix = value.length;
+          let newSuffix = nextValue.length;
+          while (
+            oldSuffix > prefixLen &&
+            newSuffix > prefixLen &&
+            value[oldSuffix - 1] === nextValue[newSuffix - 1]
+          ) {
+            oldSuffix--;
+            newSuffix--;
+          }
+          if (newSuffix > prefixLen) {
+            const newSpan: RichSpan = {
+              start: prefixLen,
+              end: newSuffix,
+              ...(typingFormat.bold ? { bold: true } : {}),
+              ...(typingFormat.italic ? { italic: true } : {}),
+              ...(typingFormat.underline ? { underline: true } : {}),
+              ...(typingFormat.strike ? { strike: true } : {}),
+              ...(typingFormat.code ? { code: true } : {}),
+              ...(typingFormat.color ? { color: typingFormat.color } : {}),
+            };
+            return [...adjusted, newSpan];
+          }
+        }
+        return adjusted;
+      });
       onChange(nextValue);
     },
-    [value, onChange]
+    [value, onChange, typingFormat]
   );
 
   // Auto-focus when requested by parent
@@ -839,7 +1029,12 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
   // Close menus on outside click
   useEffect(() => {
     const handlePointerDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        rootRef.current &&
+        !rootRef.current.contains(target) &&
+        (!mentionPopoverRef.current || !mentionPopoverRef.current.contains(target))
+      ) {
         setForceMentionOpen(false);
         setHoveredCandidateId(null);
         setSelectionRange(null);
@@ -851,24 +1046,122 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, []);
 
-  // Apply WYSIWYG formatting from Floating Bubble Toolbar (without injecting raw tags into `value`!)
+  // Portal coordinates for @Mention Popover so ancestor backdrop-filter (composer bezel / drawer) never blocks blur
+  useLayoutEffect(() => {
+    if (!isMentionPopoverOpen || candidates.length === 0) {
+      setMentionPopoverRect(null);
+      return;
+    }
+    const updateRect = () => {
+      const el = rootRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setMentionPopoverRect({
+        left: rect.left,
+        bottom: window.innerHeight - rect.top + 8,
+        width: rect.width,
+      });
+    };
+    updateRect();
+    window.addEventListener('resize', updateRect);
+    window.addEventListener('scroll', updateRect, true);
+    return () => {
+      window.removeEventListener('resize', updateRect);
+      window.removeEventListener('scroll', updateRect, true);
+    };
+  }, [isMentionPopoverOpen, candidates.length, value, mentionPills.length]);
+
+  // Apply WYSIWYG formatting from Toolbar or Floating Bubble (never injects raw markdown tags into `value`!)
   const applyFormatting = useCallback(
-    (toolId: BubbleToolItem['id'], extraArg?: string) => {
+    (
+      toolId: BubbleToolItem['id'] | 'strike' | 'code',
+      extraArg?: string,
+      extraLabel?: string
+    ) => {
       const el = textareaRef.current;
-      if (!el || !selectionRange) return;
-      const { start, end } = selectionRange;
-      if (end <= start) return;
+      const start =
+        el && typeof el.selectionStart === 'number'
+          ? el.selectionStart
+          : selectionRange?.start ?? value.length;
+      const end =
+        el && typeof el.selectionEnd === 'number'
+          ? el.selectionEnd
+          : selectionRange?.end ?? value.length;
+
+      // No text selected -> toggle active typingFormat (or insert WYSIWYG link)
+      if (end <= start) {
+        if (
+          toolId === 'bold' ||
+          toolId === 'italic' ||
+          toolId === 'underline' ||
+          toolId === 'strike' ||
+          toolId === 'code'
+        ) {
+          setTypingFormat(prev => ({ ...prev, [toolId]: !prev[toolId] }));
+          requestAnimationFrame(() => el?.focus());
+          return;
+        }
+        if (toolId === 'color') {
+          const colorName = extraArg || 'blue';
+          setTypingFormat(prev => ({
+            ...prev,
+            color: prev.color === colorName ? undefined : colorName,
+          }));
+          requestAnimationFrame(() => el?.focus());
+          return;
+        }
+        if (toolId === 'link') {
+          const rawUrl = (extraArg || '').trim();
+          if (!rawUrl) return;
+          const url =
+            rawUrl.startsWith('http://') ||
+            rawUrl.startsWith('https://') ||
+            rawUrl.startsWith('/')
+              ? rawUrl
+              : `https://${rawUrl}`;
+          const display = (extraLabel || '').trim() || rawUrl;
+          const next = value.slice(0, start) + display + value.slice(start);
+          setRichSpans(prev => [
+            ...adjustSpansForTextEdit(prev, value, next),
+            { start, end: start + display.length, link: url },
+          ]);
+          onChange(next);
+          setShowLinkInput(false);
+          requestAnimationFrame(() => {
+            if (!el) return;
+            el.focus();
+            const pos = start + display.length;
+            el.setSelectionRange(pos, pos);
+          });
+          return;
+        }
+        return;
+      }
 
       setRichSpans(prev => {
         const existingIdx = prev.findIndex(s => s.start === start && s.end === end);
 
-        if (toolId === 'bold' || toolId === 'italic' || toolId === 'underline') {
+        if (
+          toolId === 'bold' ||
+          toolId === 'italic' ||
+          toolId === 'underline' ||
+          toolId === 'strike' ||
+          toolId === 'code'
+        ) {
+          const overlappingHas = prev.some(
+            sp => sp.start <= start && sp.end >= end && Boolean(sp[toolId])
+          );
           if (existingIdx >= 0) {
             const updated = [...prev];
             const curr = { ...updated[existingIdx] };
-            curr[toolId] = !curr[toolId];
+            curr[toolId] = !overlappingHas;
             updated[existingIdx] = curr;
             return updated;
+          }
+          if (overlappingHas) {
+            return prev.map(sp =>
+              sp.start <= start && sp.end >= end ? { ...sp, [toolId]: false } : sp
+            );
           }
           return [...prev, { start, end, [toolId]: true }];
         }
@@ -904,15 +1197,17 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
         return prev;
       });
 
+      setSelectionRange({ start, end });
       setShowLinkInput(false);
       setShowColorMenu(false);
 
       requestAnimationFrame(() => {
+        if (!el) return;
         el.focus();
         el.setSelectionRange(start, end);
       });
     },
-    [selectionRange, textareaRef]
+    [selectionRange, textareaRef, value, onChange]
   );
 
   // Trigger `@` button click on the right of the input bar
@@ -954,6 +1249,14 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
     const sizeLabel = formatBytes(file.size);
 
     try {
+      if (chatMessageId) {
+        if (!profile?.id) throw new Error('Missing chat profile');
+        const path = `${profile.id}/${chatMessageId}/${crypto.randomUUID()}-${cleanName}`;
+        const {error} = await supabase.storage.from('dashboard-chat').upload(path,file);
+        if (error) throw error;
+        setAttachments(prev=>[...prev,{id:path,name:file.name.replace(/[\[\]]/g,'_'),url:'chat-file:'+path,isImage:isImg,sizeLabel}]);
+        return;
+      }
       const { data, error } = await supabase.storage
         .from('attachments')
         .upload(`comments/${Date.now()}-${cleanName}`, file, { upsert: false });
@@ -994,6 +1297,10 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
         toast.success(isEn ? `Attached ${file.name}` : `Đã đính kèm ${file.name}`);
       }
     } catch {
+      if (chatMessageId) {
+        toast.error(isEn ? 'Chat attachment upload failed.' : 'Chưa tải được tệp chat.');
+        return;
+      }
       let fallbackUrl = `#attachment-${cleanName}`;
       if (isImg) {
         try {
@@ -1038,12 +1345,146 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
     const combined = [textWithPills, attachmentMarkdown].filter(Boolean).join('\n');
     setMentionPills([]);
     setRichSpans([]);
+    setTypingFormat({});
     setAttachments([]);
     setForceMentionOpen(false);
     setSelectionRange(null);
     onChange('');
     await onSubmit(combined);
   };
+
+  useEffect(() => {
+    onCanSendChange?.(canSend);
+  }, [canSend, onCanSendChange]);
+
+  const insertTextAtCursor = useCallback(
+    (textToInsert: string) => {
+      const el = textareaRef.current;
+      const start = el ? el.selectionStart ?? value.length : value.length;
+      const end = el ? el.selectionEnd ?? value.length : value.length;
+      const next = value.slice(0, start) + textToInsert + value.slice(end);
+      setRichSpans((prev) => adjustSpansForTextEdit(prev, value, next));
+      onChange(next);
+      window.requestAnimationFrame(() => {
+        const target = textareaRef.current;
+        if (!target) return;
+        target.focus();
+        const pos = start + textToInsert.length;
+        target.setSelectionRange(pos, pos);
+      });
+    },
+    [value, onChange]
+  );
+
+  useEffect(() => {
+    if (!composerApiRef) return;
+    const onInsertMention = (ev: Event) => {
+      const custom = ev as CustomEvent<{ name?: string }>;
+      const name = custom.detail?.name?.trim();
+      if (!name) return;
+      insertTextAtCursor(`@${name} `);
+    };
+    window.addEventListener('kcoffee:chat-insert-mention', onInsertMention);
+    return () => window.removeEventListener('kcoffee:chat-insert-mention', onInsertMention);
+  }, [composerApiRef, insertTextAtCursor]);
+
+  const toggleBlockFormat = useCallback(
+    (kind: 'ordered' | 'bullet' | 'quote' | 'codeblock') => {
+      const el = textareaRef.current;
+      const start = el ? el.selectionStart ?? value.length : value.length;
+      const end = el ? el.selectionEnd ?? value.length : value.length;
+
+      if (kind === 'codeblock') {
+        const selected = value.slice(start, end);
+        const beforeHasNewline = start === 0 || value[start - 1] === '\n';
+        const prefix = beforeHasNewline ? '' : '\n';
+        const inserted = `${prefix}\`\`\`\n${selected}\n\`\`\``;
+        const next = value.slice(0, start) + inserted + value.slice(end);
+        setRichSpans(prev => adjustSpansForTextEdit(prev, value, next));
+        onChange(next);
+        const caretTarget = start + prefix.length + 4 + selected.length;
+        window.requestAnimationFrame(() => {
+          if (!el) return;
+          el.focus();
+          el.setSelectionRange(
+            selected ? start + prefix.length + 4 : caretTarget,
+            caretTarget
+          );
+        });
+        return;
+      }
+
+      // Line-based toggle: ordered (1. ), bullet (- ), quote (> )
+      const lineStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+      const nextNl = value.indexOf('\n', end);
+      const lineEnd = nextNl === -1 ? value.length : nextNl;
+      const blockText = value.slice(lineStart, lineEnd);
+      const lines = blockText.split('\n');
+
+      const matcher =
+        kind === 'ordered'
+          ? /^\d+\.\s/
+          : kind === 'bullet'
+          ? /^[-*•]\s/
+          : /^>\s?/;
+
+      const allPrefixed = lines.every(l => matcher.test(l));
+      const transformed = lines
+        .map((line, i) => {
+          if (allPrefixed) return line.replace(matcher, '');
+          const clean = line.replace(/^(?:\d+\.\s|[-*•]\s|>\s?)/, '');
+          const pfx = kind === 'ordered' ? `${i + 1}. ` : kind === 'bullet' ? '- ' : '> ';
+          return `${pfx}${clean}`;
+        })
+        .join('\n');
+
+      const next = value.slice(0, lineStart) + transformed + value.slice(lineEnd);
+      setRichSpans(prev => adjustSpansForTextEdit(prev, value, next));
+      onChange(next);
+      const newEnd = lineStart + transformed.length;
+      window.requestAnimationFrame(() => {
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(newEnd, newEnd);
+      });
+    },
+    [value, onChange, textareaRef]
+  );
+
+  useEffect(() => {
+    if (!composerApiRef) return;
+    composerApiRef.current = {
+      applyFormat: (kind) => {
+        if (
+          kind === 'bold' ||
+          kind === 'italic' ||
+          kind === 'underline' ||
+          kind === 'strike' ||
+          kind === 'code'
+        ) {
+          applyFormatting(kind);
+          return;
+        }
+        if (kind === 'link') {
+          applyFormatting('link', 'https://');
+          return;
+        }
+        if (kind === 'ordered' || kind === 'bullet' || kind === 'quote' || kind === 'codeblock') {
+          toggleBlockFormat(kind);
+        }
+      },
+      applyColor: (colorKey) => applyFormatting('color', colorKey),
+      applyLink: (url, label) => applyFormatting('link', url, label),
+      openAt: () => handleAtButtonClick(),
+      triggerAttach: () => fileInputRef.current?.click(),
+      submit: () => void triggerSend(),
+      insertText: insertTextAtCursor,
+      focus: () => textareaRef.current?.focus(),
+    };
+    return () => {
+      composerApiRef.current = null;
+    };
+  });
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Rich formatting keyboard shortcuts when text is selected
@@ -1127,30 +1568,39 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
   };
 
   // Check if current selection has active formatting for toolbar button highlight
-  const activeSelectionFormats = useMemo(() => {
-    if (!selectionRange) return {};
+  const activeSelectionFormats = useMemo<SmartCommentActiveFormats>(() => {
+    if (!selectionRange || selectionRange.end <= selectionRange.start) {
+      return typingFormat;
+    }
     const { start, end } = selectionRange;
     const overlapping = richSpans.filter(s => s.start <= start && s.end >= end);
+    const colorSpan = [...overlapping].reverse().find(s => s.color);
     return {
       bold: overlapping.some(s => s.bold),
       italic: overlapping.some(s => s.italic),
       underline: overlapping.some(s => s.underline),
+      strike: overlapping.some(s => s.strike),
+      code: overlapping.some(s => s.code),
       link: overlapping.some(s => Boolean(s.link)),
-      color: overlapping.some(s => Boolean(s.color)),
+      color: colorSpan?.color,
     };
-  }, [selectionRange, richSpans]);
+  }, [selectionRange, richSpans, typingFormat]);
+
+  useEffect(() => {
+    onActiveFormatsChange?.(activeSelectionFormats);
+  }, [activeSelectionFormats, onActiveFormatsChange]);
 
   const dateCandidates = candidates.filter(c => c.category === 'date');
   const personCandidates = candidates.filter(c => c.category === 'person');
   const pageCandidates = candidates.filter(c => c.category === 'page');
-  const hasMirroredFormatting = richSpans.length > 0 && value.length > 0;
+  const hasMirroredFormatting = value.length > 0 && (richSpans.length > 0 || /(?:^|\n)(?:> |- |\d+\. |```)/.test(value));
 
   return (
     <div ref={rootRef} className="smart-comment-root relative">
       {/* ========================================================
           FEATURE 2: FLOATING SELECTION BUBBLE TOOLBAR (5 tools: B, I, U, Link, Color)
          ======================================================== */}
-      {selectionRange && (
+      {!embeddedBare && selectionRange && (
         <div
           role="toolbar"
           aria-label="Text formatting toolbar"
@@ -1162,7 +1612,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
           className="smart-comment-bubble-toolbar"
         >
           {showLinkInput ? (
-            <div className="flex items-center gap-1.5 px-1.5 py-0.5">
+            <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 px-1.5 py-0.5">
               <Link2 size={13} className="text-blue-400 shrink-0" />
               <input
                 type="url"
@@ -1200,7 +1650,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-0.5 relative">
+            <div className="grid grid-flow-col auto-cols-max items-center gap-0.5 relative">
               {BUBBLE_TOOLS.map(tool => {
                 const isActive = Boolean(
                   activeSelectionFormats[tool.id as keyof typeof activeSelectionFormats]
@@ -1243,7 +1693,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
 
               {/* Compact Color Swatch Menu */}
               {showColorMenu && (
-                <div className="absolute bottom-full right-0 mb-2 flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 shadow-xl z-50">
+                <div className="absolute bottom-full right-0 mb-2 grid grid-flow-col auto-cols-max items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 shadow-xl z-50">
                   {TEXT_COLOR_PRESETS.map(preset => (
                     <button
                       key={preset.id}
@@ -1264,12 +1714,25 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
       {/* ========================================================
           FEATURE 1: `@` MENTION POPOVER WITH LIVE GHOST PREVIEW
          ======================================================== */}
-      {isMentionPopoverOpen && candidates.length > 0 && (
-        <div
-          role="listbox"
-          aria-label="Mention suggestions"
-          className="smart-mention-popover custom-scrollbar"
-        >
+      {isMentionPopoverOpen && candidates.length > 0 && mentionPopoverRect && typeof document !== 'undefined' && (() => {
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+        const popoverW = embeddedBare ? Math.min(400, Math.max(300, mentionPopoverRect.width), vw - 24) : mentionPopoverRect.width;
+        const clampedLeft = embeddedBare ? Math.max(12, Math.min(mentionPopoverRect.left, vw - popoverW - 12)) : mentionPopoverRect.left;
+        return createPortal(
+          <div
+            ref={mentionPopoverRef}
+            role="listbox"
+            aria-label="Mention suggestions"
+            style={{
+              position: 'fixed',
+              left: clampedLeft,
+              bottom: mentionPopoverRect.bottom,
+              right: 'auto',
+              width: popoverW,
+              zIndex: 9999,
+            }}
+            className={`smart-mention-popover custom-scrollbar ${embeddedBare ? 'smart-mention-popover--compact' : ''}`}
+          >
           {/* Category 1: Date / Reminder (Same colored pills as rendered in input & chat!) */}
           {dateCandidates.length > 0 && (
             <div className="mb-1.5">
@@ -1295,7 +1758,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                     className={`smart-mention-item justify-between ${isHighlighted ? 'is-active' : ''}`}
                   >
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-xs font-bold ${pillTone}`}
+                      className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2 py-0.5 rounded-md border text-xs font-bold ${pillTone}`}
                     >
                       {item.icon}
                       <span>@{item.label}</span>
@@ -1333,7 +1796,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                       src={item.person?.avatar_url || undefined}
                       className="w-6 h-6 text-[10px] shrink-0"
                     />
-                    <span className="min-w-0 flex-1 text-left">
+                    <span className="min-w-0 text-left">
                       <span className="block text-xs font-bold text-gray-900 dark:text-white truncate">
                         {item.label}
                       </span>
@@ -1366,10 +1829,10 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                     onClick={() => commitCandidate(item)}
                     className={`smart-mention-item ${isHighlighted ? 'is-active' : ''}`}
                   >
-                    <span className="w-6 h-6 rounded-lg bg-gray-100 dark:bg-slate-700/80 inline-flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-lg bg-gray-100 dark:bg-slate-700/80 inline-grid place-items-center">
                       {item.icon}
                     </span>
-                    <span className="min-w-0 flex-1 text-left">
+                    <span className="min-w-0 text-left">
                       <span className="block text-xs font-bold truncate">{item.label}</span>
                       {item.sublabel && (
                         <span className="block text-[10.5px] text-gray-400 dark:text-slate-400 truncate">
@@ -1382,14 +1845,16 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
               })}
             </div>
           )}
-        </div>
-      )}
+        </div>,
+        document.body
+        );
+      })()}
 
       {/* ========================================================
           ATTACHED FILE / IMAGE CHIPS (Bold filename, Hover mini image preview, Click full image modal)
          ======================================================== */}
       {attachments.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-2">
+        <div className="grid grid-flow-col auto-cols-max justify-start items-center gap-1.5 mb-2 overflow-x-auto">
           {attachments.map(att => {
             const isHovered = hoveredAttachmentId === att.id;
             return (
@@ -1406,7 +1871,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                     window.open(att.url, '_blank', 'noopener,noreferrer');
                   }
                 }}
-                className="relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-blue-50/90 hover:bg-blue-100/80 text-blue-800 border border-blue-200 dark:bg-slate-800 dark:text-blue-200 dark:border-slate-700 cursor-pointer transition-colors"
+                className="relative inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-blue-50/90 hover:bg-blue-100/80 text-blue-800 border border-blue-200 dark:bg-slate-800 dark:text-blue-200 dark:border-slate-700 cursor-pointer transition-colors"
               >
                 {att.isImage ? (
                   <ImageIcon size={13} className="text-blue-600 dark:text-blue-400 shrink-0" />
@@ -1419,7 +1884,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                 )}
                 <button
                   type="button"
-                  title="Gỡ tệp đính kèm"
+                  title={isEn ? 'Remove attachment' : 'Gỡ tệp đính kèm'}
                   onClick={e => {
                     e.stopPropagation();
                     setAttachments(prev => prev.filter(x => x.id !== att.id));
@@ -1433,18 +1898,18 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                 {isHovered && att.isImage && att.url && !att.url.startsWith('#') && (
                   <div
                     role="tooltip"
-                    className="smart-inline-hover-card bottom-full left-0 mb-2 p-1.5 rounded-xl bg-slate-900/95 text-white shadow-2xl border border-white/15 z-[95] pointer-events-none flex flex-col gap-1 w-40"
+                    className="smart-inline-hover-card popup-liquid-glass bottom-full left-0 mb-2 p-1.5 rounded-xl text-slate-900 dark:text-slate-100 shadow-2xl border z-[95] pointer-events-none grid grid-cols-1 gap-1 w-40"
                   >
                     <img
                       src={att.url}
                       alt={att.name}
-                      className="w-full h-24 object-cover rounded-lg bg-slate-800"
+                      className="w-full h-24 object-cover rounded-lg bg-slate-200/70 dark:bg-slate-800"
                     />
-                    <span className="text-[10px] font-bold truncate px-0.5 text-slate-100">
+                    <span className="text-[10px] font-bold truncate px-0.5 text-slate-900 dark:text-slate-100">
                       {att.name}
                     </span>
-                    <span className="text-[9.5px] text-slate-400 px-0.5">
-                      Nhấn để xem thông tin ảnh
+                    <span className="text-[9.5px] text-slate-500 dark:text-slate-400 px-0.5">
+                      {isEn ? 'Click to view image info' : 'Nhấn để xem thông tin ảnh'}
                     </span>
                   </div>
                 )}
@@ -1457,7 +1922,13 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
       {/* ========================================================
           BASE INPUT BAR (Clean single-line layout with inline visual MentionPills & WYSIWYG formatted text)
          ======================================================== */}
-      <div className="smart-comment-bar">
+      <div
+        className={
+          embeddedBare
+            ? 'smart-comment-bar !border-0 !bg-transparent !shadow-none !p-0 !rounded-none !backdrop-blur-none'
+            : 'smart-comment-bar'
+        }
+      >
         {/* Left: Current User Circular Avatar */}
         <Avatar
           name={profile?.name || 'User'}
@@ -1466,8 +1937,10 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
         />
 
         {/* Middle: Inline Visual Pills (Date/Reminder & Project/Campaign) + WYSIWYG Textarea Input */}
-        <div className="relative flex-1 min-w-0 flex flex-wrap items-center gap-1.5 min-h-[28px]">
-          {mentionPills.map(pill => {
+        <div className={`relative min-w-0 grid items-center gap-1.5 min-h-[28px] ${mentionPills.length > 0 ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]'}`}>
+          {mentionPills.length > 0 && (
+            <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 overflow-x-auto max-w-full">
+              {mentionPills.map(pill => {
             const isHovered = hoveredPillId === pill.id;
             const toneClass =
               pill.kind === 'date'
@@ -1485,7 +1958,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                 key={pill.id}
                 onMouseEnter={() => setHoveredPillId(pill.id)}
                 onMouseLeave={() => setHoveredPillId(prev => (prev === pill.id ? null : prev))}
-                className={`relative inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-bold shrink-0 select-none ${toneClass}`}
+                className={`relative inline-grid grid-flow-col auto-cols-max items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-bold select-none ${toneClass}`}
               >
                 {pill.kind === 'date' ? (
                   pill.dateKind === 'today' ? (
@@ -1508,7 +1981,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                 </span>
                 <button
                   type="button"
-                  title="Xoá thẻ"
+                  title={isEn ? 'Remove tag' : 'Xoá thẻ'}
                   onClick={() => setMentionPills(prev => prev.filter(p => p.id !== pill.id))}
                   className="ml-0.5 opacity-60 hover:opacity-100 transition-opacity"
                 >
@@ -1519,7 +1992,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                 {isHovered && (
                   <span
                     role="tooltip"
-                    className="smart-inline-hover-card bottom-full left-0 mb-1.5 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-xl border border-white/15 z-[95] pointer-events-none"
+                    className="smart-inline-hover-card popup-liquid-glass bottom-full left-0 mb-1.5 px-2.5 py-1 rounded-lg text-slate-900 dark:text-slate-100 text-[11px] font-semibold whitespace-nowrap shadow-xl border z-[95] pointer-events-none"
                   >
                     {pill.kind === 'date'
                       ? `📅 ${pill.sublabel}`
@@ -1533,8 +2006,10 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
               </span>
             );
           })}
+            </div>
+          )}
 
-          <div className="relative flex-1 min-w-[110px] flex items-center">
+          <div className="relative min-w-[110px] w-full grid items-center">
             {/* WYSIWYG Formatted Mirror Layer (renders Bold, Italic, Underline, Color, Link directly in place without raw tags!) */}
             {hasMirroredFormatting && (
               <div aria-hidden="true" className="smart-comment-rich-mirror">
@@ -1546,7 +2021,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
             {isMentionPopoverOpen && ghostSuffix && mentionMatch && !value.includes('\n') && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none select-none absolute inset-0 flex items-center overflow-hidden whitespace-pre text-sm leading-6"
+                className="pointer-events-none select-none absolute inset-0 grid items-center overflow-hidden whitespace-pre text-sm leading-6"
               >
                 <span className="invisible">{value.slice(0, mentionMatch.endIndex)}</span>
                 <span className="text-gray-400/75 dark:text-slate-400 font-medium">
@@ -1586,7 +2061,7 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
                   ? isEn
                     ? 'Write a message...'
                     : 'Nhập nội dung...'
-                  : placeholder || (isEn ? 'Add a comment...' : 'Add a comment...')
+                  : placeholder || (isEn ? 'Add a comment...' : 'Thêm bình luận...')
               }
               aria-label={ariaLabel || (isEn ? 'Add a comment' : 'Viết bình luận')}
               className={`smart-comment-textarea ${hasMirroredFormatting ? 'is-mirrored' : ''}`}
@@ -1595,48 +2070,49 @@ export const SmartCommentInput: React.FC<SmartCommentInputProps> = ({
         </div>
 
         {/* Right: Cluster of 3 Action Icons (Paperclip, @, Circular Up-Arrow Send) */}
-        <div className="flex items-center gap-1.5 shrink-0 self-center">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
-            className="sr-only"
-            onChange={e => void handleFileUpload(e.target.files?.[0])}
-          />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
+          className="sr-only"
+          onChange={e => void handleFileUpload(e.target.files?.[0])}
+        />
+        {!hideRightActions && (
+          <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 self-center">
+            <button
+              type="button"
+              disabled={disabled || uploadingFile}
+              title={isEn ? 'Attach image or file' : 'Đính kèm ảnh hoặc tệp'}
+              aria-label={isEn ? 'Attach file' : 'Đính kèm tệp'}
+              onClick={() => fileInputRef.current?.click()}
+              className="smart-comment-icon-btn"
+            >
+              <Paperclip size={16} />
+            </button>
 
-          <button
-            type="button"
-            disabled={disabled || uploadingFile}
-            title={isEn ? 'Attach image or file' : 'Đính kèm ảnh hoặc tệp'}
-            aria-label={isEn ? 'Attach file' : 'Đính kèm tệp'}
-            onClick={() => fileInputRef.current?.click()}
-            className="smart-comment-icon-btn"
-          >
-            <Paperclip size={16} />
-          </button>
+            <button
+              type="button"
+              disabled={disabled}
+              title={isEn ? 'Mention someone, date or project (@)' : 'Gắn thẻ người dùng, thời gian hoặc dự án (@)'}
+              aria-label={isEn ? 'Mention (@)' : 'Gắn thẻ (@)'}
+              onClick={handleAtButtonClick}
+              className={`smart-comment-icon-btn ${isMentionPopoverOpen ? 'is-active' : ''}`}
+            >
+              <AtSign size={16} />
+            </button>
 
-          <button
-            type="button"
-            disabled={disabled}
-            title={isEn ? 'Mention someone, date or project (@)' : 'Gắn thẻ người dùng, thời gian hoặc dự án (@)'}
-            aria-label={isEn ? 'Mention (@)' : 'Gắn thẻ (@)'}
-            onClick={handleAtButtonClick}
-            className={`smart-comment-icon-btn ${isMentionPopoverOpen ? 'is-active' : ''}`}
-          >
-            <AtSign size={16} />
-          </button>
-
-          <button
-            type="button"
-            disabled={!canSend}
-            title={saving ? (isEn ? 'Sending…' : 'Đang gửi…') : isEn ? 'Send comment' : 'Gửi bình luận'}
-            aria-label={isEn ? 'Send comment' : 'Gửi bình luận'}
-            onClick={() => void triggerSend()}
-            className={`smart-comment-send-circle ${canSend ? 'is-active' : 'is-disabled'}`}
-          >
-            <ArrowUp size={14} strokeWidth={2.6} />
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={!canSend}
+              title={saving ? (isEn ? 'Sending…' : 'Đang gửi…') : isEn ? 'Send comment' : 'Gửi bình luận'}
+              aria-label={isEn ? 'Send comment' : 'Gửi bình luận'}
+              onClick={() => void triggerSend()}
+              className={`smart-comment-send-circle ${canSend ? 'is-active' : 'is-disabled'}`}
+            >
+              <ArrowUp size={14} strokeWidth={2.6} />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Full Image Info Lightbox Modal */}

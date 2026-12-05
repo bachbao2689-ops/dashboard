@@ -14,8 +14,8 @@ const loadEntities = (userId?: number | string | null) => {
     Boolean(entry && typeof entry === 'object' && ['project', 'campaign'].includes(entry.kind) && typeof entry.id === 'string' && typeof entry.name === 'string')) : [];
 };
 const loadNavIds = (userId?: number | string | null) => {
-  const value = userCache.get<unknown>(userId, 'pinnedNavIds', []);
-  return Array.isArray(value) ? value.map(String) : [];
+  if (userId != null) userCache.set(userId, 'pinnedNavIds', []);
+  return [] as string[];
 };
 
 interface SidebarPinState {
@@ -97,15 +97,11 @@ export const useSidebarPinStore = create<SidebarPinState>((set, get) => ({
     userCache.set(key, 'pinnedEntities', nextEntities);
     set({ ownerId: key, pinnedEntities: nextEntities });
   },
-  toggleNavPin: (navId, userId) => {
+  toggleNavPin: (_navId, userId) => {
     const key = userId != null ? String(userId) : get().ownerId;
-    get().syncOwner(key);
-    const current = get().pinnedNavIds;
-    const exists = current.includes(navId);
-    const next = exists ? current.filter(id => id !== navId) : [navId, ...current];
-    userCache.set(key, 'pinnedNavIds', next);
-    set({ ownerId: key, pinnedNavIds: next });
-    return !exists;
+    if (key) userCache.set(key, 'pinnedNavIds', []);
+    set({ pinnedNavIds: [] });
+    return false;
   },
   isNavPinned: (navId) => get().pinnedNavIds.includes(navId),
   reorderPinnedNavs: (nextNavIds, userId) => {

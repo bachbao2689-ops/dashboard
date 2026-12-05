@@ -22,7 +22,8 @@ const legacy=parseEnv(fs.readFileSync(path.join(root,'backend/.env'),'utf8'));
 if(legacy.DATABASE_URL!==runtime.DB_URL) throw Error('Legacy backend env does not match local runtime.');
 const health=await fetch(runtime.API_URL+'/auth/v1/health',{headers:{apikey:runtime.ANON_KEY},signal:AbortSignal.timeout(5000)});
 if(!health.ok) throw Error('Local Auth health failed: '+health.status);
-const rest=await fetch(runtime.API_URL+'/rest/v1/departments?select=id&limit=0',{headers:{apikey:runtime.ANON_KEY,Authorization:'Bearer '+runtime.ANON_KEY},signal:AbortSignal.timeout(5000)});
+// Probe the API itself; an anonymous caller no longer has access to departments.
+const rest=await fetch(runtime.API_URL+'/rest/v1/',{method:'HEAD',headers:{apikey:runtime.ANON_KEY,Authorization:'Bearer '+runtime.ANON_KEY},signal:AbortSignal.timeout(5000)});
 if(!rest.ok) throw Error('Local REST health failed: '+rest.status);
 const db=new pg.Client({connectionString:runtime.DB_URL,ssl:false,connectionTimeoutMillis:5000});
 try {

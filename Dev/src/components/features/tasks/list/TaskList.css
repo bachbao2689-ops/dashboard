@@ -1,16 +1,15 @@
 /* All Tasks presentation. Layout belongs here; data and permissions stay in existing hooks. */
 .all-tasks-page .task-list-toolbar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
   padding-block: .625rem;
   margin-bottom: 1rem;
   width: 100%;
 }
 .all-tasks-page .task-list-toolbar-actions {
-  @apply flex flex-wrap items-center gap-2 sm:gap-2.5 relative z-50 w-full sm:w-auto;
+  @apply inline-grid grid-flow-col auto-cols-max items-center gap-2 sm:gap-2.5 relative z-50 w-full sm:w-auto;
 }
 .all-tasks-page .task-list-search-icon {
   @apply w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400;
@@ -22,69 +21,88 @@
   @apply h-10 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl px-3 text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 appearance-none cursor-pointer;
 }
 .all-tasks-page .task-list-filter-count {
-  @apply ml-1 flex items-center justify-center w-5 h-5 text-[10px] font-bold bg-white text-primary rounded-full;
+  @apply ml-1 grid place-items-center w-5 h-5 text-[10px] font-bold bg-white text-primary rounded-full;
 }
 .all-tasks-page .task-list-export-button {
-  @apply h-10 flex items-center space-x-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 px-3.5 sm:px-4 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors;
+  @apply h-10 inline-grid grid-flow-col auto-cols-max items-center gap-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 px-3.5 sm:px-4 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors;
 }
 .all-tasks-page .task-list-create-button {
-  @apply h-10 flex items-center gap-2 px-4 rounded-xl font-medium text-sm;
+  @apply h-10 inline-grid grid-flow-col auto-cols-max items-center gap-2 px-4 rounded-xl font-medium text-sm;
 }
 .all-tasks-page .task-list-scope {
   @apply text-sm text-primary border rounded-xl px-4 py-2 mb-4;
 }
 .all-tasks-page .task-list-empty-icon {
-  @apply w-16 h-16 bg-gray-100 dark:bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-4;
+  @apply w-16 h-16 bg-gray-100 dark:bg-slate-700 rounded-full grid place-items-center mx-auto mb-4;
 }
 .all-tasks-page .task-list-group-header {
-  @apply bg-gray-50/80 hover:bg-gray-100/80 dark:bg-slate-800 dark:hover:bg-slate-700 px-4 py-3 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center cursor-pointer transition-colors;
+  @apply bg-gray-50/80 hover:bg-gray-100/80 dark:bg-slate-800 dark:hover:bg-slate-700 px-4 py-3 border-b border-gray-200 dark:border-slate-700 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 cursor-pointer transition-colors;
 }
 .all-tasks-page .task-list-group-heading {
-  @apply flex flex-wrap items-center gap-2 sm:gap-3 relative z-50 w-full sm:w-auto;
+  @apply inline-grid grid-flow-col auto-cols-max items-center gap-2 sm:gap-3 relative z-50 w-full sm:w-auto;
 }
 .all-tasks-page .task-list-group-toggle {
-  @apply text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors flex items-center justify-center;
+  @apply text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors grid place-items-center;
 }
 .all-tasks-page .task-list-group-count {
   @apply bg-white dark:bg-slate-700 px-2 py-1 rounded-md text-xs font-medium text-gray-500 dark:text-gray-300 shadow-sm border border-black/5 dark:border-slate-600;
 }
 .all-tasks-page .task-list-mobile-title {
-  @apply flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold text-gray-900 dark:text-gray-100;
+  @apply grid grid-cols-[auto_minmax(0,1fr)] min-w-0 items-center gap-2 text-left text-sm font-semibold text-gray-900 dark:text-gray-100;
 }
 .all-tasks-page .task-list-mobile-meta {
-  @apply ml-6 mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400;
+  @apply ml-6 mt-1 inline-grid grid-flow-col auto-cols-max min-w-0 items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400;
 }
 .all-tasks-page .task-list-mobile-status {
-  @apply ml-6 mt-2 flex min-w-0 items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400;
+  @apply ml-6 mt-2 inline-grid grid-flow-col auto-cols-max min-w-0 items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400;
 }
 .all-tasks-page .task-list-project-badge {
-  @apply inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800 max-w-full;
+  @apply inline-grid grid-flow-col auto-cols-max items-center px-2.5 py-1 rounded-md text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800 max-w-full;
 }
 .all-tasks-page .task-list-campaign-badge {
-  @apply inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 max-w-full;
+  @apply inline-grid grid-flow-col auto-cols-max items-center px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 max-w-full;
 }
 .all-tasks-page .task-list-row-menu {
   @apply p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl hover:bg-gray-200 dark:hover:bg-slate-700;
 }
+@keyframes lgIslandPopIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
 .all-tasks-page .task-list-bulk {
-  @apply fixed bottom-[calc(88px+env(safe-area-inset-bottom))] left-1/2 z-50 grid grid-flow-col auto-cols-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 rounded-full border px-3 py-2 animate-fade-in-up sm:gap-6 sm:px-6 sm:py-3 xl:bottom-6;
+  @apply fixed bottom-[calc(88px+env(safe-area-inset-bottom))] left-1/2 z-50 grid grid-flow-col auto-cols-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 rounded-full border px-3 py-2 sm:gap-6 sm:px-6 sm:py-3 xl:bottom-6;
+  animation: lgIslandPopIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 html:not(.dark) .all-tasks-page .task-list-bulk {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.90) 0%, rgba(242, 248, 255, 0.80) 100%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  backdrop-filter: blur(24px) saturate(190%);
-  border-color: rgba(255, 255, 255, 0.94);
+  background: linear-gradient(var(--lg-sheen-angle, 145deg), rgb(255 255 255 / var(--lg-opacity, 0.76)) 0%, rgb(240 247 255 / calc(var(--lg-opacity, 0.76) * 0.92)) 100%);
+  -webkit-backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  border-color: rgba(255, 255, 255, 0.96);
   color: #0f172a;
   box-shadow:
     inset 0 1.5px 1px 0 rgba(255, 255, 255, 1),
     inset 0 -1px 1px 0 rgba(191, 219, 254, 0.45),
-    0 12px 32px -6px rgba(0, 46, 109, 0.14),
-    0 4px 12px -2px rgba(15, 23, 42, 0.05);
+    0 18px 42px -8px rgba(0, 46, 109, 0.22),
+    0 4px 12px -2px rgba(15, 23, 42, 0.08);
 }
 
 .dark .all-tasks-page .task-list-bulk {
-  @apply border-gray-700 bg-gray-900/95 text-white backdrop-blur-xl shadow-2xl;
+  background: linear-gradient(var(--lg-sheen-angle, 145deg), rgb(20 34 56 / var(--lg-opacity, 0.76)) 0%, rgb(11 21 38 / min(0.96, calc(var(--lg-opacity, 0.76) + 0.08))) 100%);
+  -webkit-backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  border-color: rgba(148, 197, 255, 0.26);
+  color: #f8fafc;
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(195, 231, 255, 0.22),
+    0 20px 48px -10px rgba(0, 0, 0, 0.72);
 }
 
 .all-tasks-page .task-list-bulk-count {
@@ -100,10 +118,10 @@ html:not(.dark) .all-tasks-page .task-list-bulk {
 }
 
 .all-tasks-page { position: relative; min-height: 100%; min-width: 0; }
-.all-tasks-page .task-list-main { position: relative; display: flex; flex-direction: column; min-width: 0; padding-right: 4px; }
+.all-tasks-page .task-list-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; padding-right: 4px; }
 
 .all-tasks-page .task-list-search-field {
-  display: flex;
+  display: grid;
   align-items: center;
   overflow: hidden;
   width: 0;
@@ -112,11 +130,11 @@ html:not(.dark) .all-tasks-page .task-list-bulk {
 }
 .all-tasks-page .task-list-search-field[data-expanded="true"] { width: 10rem; opacity: 1; margin-right: .5rem; }
 .all-tasks-page .task-list-search-toggle {
-  @apply h-10 w-10 rounded-xl border transition-colors flex items-center justify-center shrink-0;
+  @apply h-10 w-10 rounded-xl border transition-colors grid place-items-center;
   @apply bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700;
 }
 .all-tasks-page .task-list-filter-toggle {
-  @apply h-10 flex items-center space-x-2 border px-3.5 sm:px-4 rounded-xl transition-colors;
+  @apply h-10 inline-grid grid-flow-col auto-cols-max items-center gap-2 border px-3.5 sm:px-4 rounded-xl transition-colors;
   @apply bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700;
 }
 .all-tasks-page .task-list-search-toggle[data-active="true"],
@@ -143,7 +161,7 @@ html.dark .all-tasks-page .task-list-row:hover {
 .all-tasks-page .task-list-row[data-completed="true"] { @apply bg-emerald-50/30 dark:bg-emerald-900/10 hover:bg-emerald-50/60 dark:hover:bg-emerald-900/20; }
 .all-tasks-page .task-list-row-title { @apply max-w-[360px] truncate font-medium cursor-pointer hover:text-primary transition-colors text-gray-900 dark:text-gray-100; }
 .all-tasks-page .task-list-row[data-completed="true"] .task-list-row-title { @apply line-through text-gray-400 dark:text-gray-500; }
-.all-tasks-page .task-list-priority { @apply inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold; }
+.all-tasks-page .task-list-priority { @apply inline-grid grid-flow-col auto-cols-max items-center px-2 py-1 rounded-md text-xs font-semibold; }
 .all-tasks-page .task-list-priority[data-priority="high"] { @apply bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400; }
 .all-tasks-page .task-list-priority[data-priority="medium"] { @apply bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400; }
 .all-tasks-page .task-list-priority[data-priority="low"] { @apply bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400; }
@@ -155,7 +173,7 @@ html.dark .all-tasks-page .task-list-row:hover {
   .all-tasks-page .task-list-main[data-detail-open="true"] { display: none; }
   .all-tasks-page .task-list-toolbar { padding-block: .5rem; }
   .all-tasks-page .task-list-table-scroll { display: none; }
-  .all-tasks-page .task-list-bulk { gap: .5rem; border-radius: 1rem; flex-wrap: wrap; justify-content: center; width: max-content; }
+  .all-tasks-page .task-list-bulk { gap: .5rem; border-radius: 1rem; justify-content: center; width: max-content; }
 }
 @media (min-width: 1024px) {
   .all-tasks-page .task-list-main { padding-right: 1rem; }

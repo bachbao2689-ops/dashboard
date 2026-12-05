@@ -7,7 +7,7 @@ export function TaskListLayout({ panelKey, children }: { panelKey: string | null
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root || !panelKey) return;
-    const panel = root.querySelector<HTMLElement>('.dashboard-detail-drawer:not([aria-hidden="true"])');
+    const panel = root.querySelector<HTMLElement>('.dashboard-detail-drawer:not([aria-hidden="true"])') || document.querySelector<HTMLElement>('.dashboard-detail-drawer:not([aria-hidden="true"])');
     if (!panel) return;
     const measure = () => {
       const reserved = Math.max(0, root.getBoundingClientRect().right - panel.getBoundingClientRect().left);

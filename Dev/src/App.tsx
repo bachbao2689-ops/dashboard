@@ -1,10 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
+import { DashboardToastHost } from './components/common/DashboardToastHost';
 import { useAuthStore } from './store/authStore';
 import {initializeDevicePush,resetDevicePush} from './store/devicePushStore';
-import { ProtectedRoute, AdminRoute, TeamManagementRoute } from './components/auth/ProtectedRoute';
-import {canViewTeamManagement} from './lib/roleScope';
+import { ProtectedRoute, AdminRoute } from './components/auth/ProtectedRoute';
 import {userCache} from './lib/userCache';
 import { LoadingSplashScreen } from './components/common/LoadingSplashScreen';
 const Login=lazy(()=>import('./pages/auth/Login').then(module=>({default:module.Login})));
@@ -12,12 +11,14 @@ const Register=lazy(()=>import('./pages/auth/Register').then(module=>({default:m
 import { DashboardLayout } from './components/layouts/DashboardLayout';
 const Overview=lazy(()=>import('./pages/Overview').then(module=>({default:module.Overview})));
 const WorkflowManagement=lazy(()=>import('./pages/WorkflowManagement').then(module=>({default:module.WorkflowManagement})));
-const Dashboard=lazy(()=>import('./pages/Dashboard').then(module=>({default:module.Dashboard})));
+const HomePage=lazy(()=>import('./pages/HomePage').then(module=>({default:module.HomePage})));
+const ChatPage=lazy(()=>import('./pages/ChatPage').then(module=>({default:module.ChatPage})));
+const InboxPage=lazy(()=>import('./pages/InboxPage').then(module=>({default:module.InboxPage})));
+const UpdatesPage=lazy(()=>import('./pages/UpdatesPage').then(module=>({default:module.UpdatesPage})));
+const OrgChartPage=lazy(()=>import('./pages/OrgChartPage').then(module=>({default:module.OrgChartPage})));
 const TaskList=lazy(()=>import('./pages/TaskList').then(module=>({default:module.TaskList})));
 const AssetInventory=lazy(()=>import('./pages/AssetInventory').then(module=>({default:module.AssetInventory})));
 const BorrowRequests=lazy(()=>import('./pages/BorrowRequests').then(module=>({default:module.BorrowRequests})));
-const MyTasks=lazy(()=>import('./pages/MyTasks').then(module=>({default:module.MyTasks})));
-const TeamWorkload=lazy(()=>import('./pages/TeamWorkload').then(module=>({default:module.TeamWorkload})));
 const Reports=lazy(()=>import('./pages/Reports').then(module=>({default:module.Reports})));
 const MemberManagement=lazy(()=>import('./pages/MemberManagement').then(module=>({default:module.MemberManagement})));
 const Projects=lazy(()=>import('./pages/Projects').then(module=>({default:module.Projects})));
@@ -28,7 +29,6 @@ import { useLocation } from 'react-router-dom';
 import { useUiStore } from './store/uiStore';
 
 function RootRedirect() {
-  const profile = useAuthStore(state => state.profile);
   const loading = useAuthStore(state => state.loading);
   const location = useLocation();
 
@@ -45,26 +45,17 @@ function RootRedirect() {
     return <Navigate to="/mobile-home" replace />;
   }
 
-  if (canViewTeamManagement(profile)) {
-    return <Navigate to="/ui-dashboard" replace />;
-  }
-
-  // Regular staff / Nhân viên -> Profile (my-tasks)
-  return <Navigate to="/my-tasks" replace />;
+  return <Navigate to="/home" replace />;
 }
 
 function MobileHomeRoute({ children }: { children: React.ReactNode }) {
-  const profile = useAuthStore(state => state.profile);
   const loading = useAuthStore(state => state.loading);
 
   if (loading) return null;
 
   const isDesktopViewport = typeof window !== 'undefined' && window.innerWidth >= 1280;
   if (isDesktopViewport) {
-    if (canViewTeamManagement(profile)) {
-      return <Navigate to="/ui-dashboard" replace />;
-    }
-    return <Navigate to="/my-tasks" replace />;
+    return <Navigate to="/home" replace />;
   }
 
   return <>{children}</>;
@@ -178,9 +169,9 @@ function App() {
           onSkip={handleSkipSplash}
         />
       )}
-      <Toaster position="top-right" />
+      <DashboardToastHost />
       <BrowserRouter basename={import.meta.env.BASE_URL}>
-        <Suspense fallback={<div role="status" className="grid min-h-screen place-items-center text-sm text-gray-500 dark:text-gray-400"><span className="flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Đang tải…</span></div>}><Routes>
+        <Suspense fallback={<div role="status" className="grid min-h-screen place-items-center text-sm text-gray-500 dark:text-gray-400"><span className="inline-grid grid-flow-col auto-cols-max items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Đang tải…</span></div>}><Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/reports/visualize" element={<Reports standalone />} />
@@ -191,19 +182,24 @@ function App() {
           }>
             <Route index element={<RootRedirect />} />
             <Route path="mobile-home" element={<MobileHomeRoute><MobileHomeHub /></MobileHomeRoute>} />
+            <Route path="home" element={<HomePage />} />
+            <Route path="chat" element={<ChatPage />} />
+            <Route path="inbox" element={<InboxPage />} />
+            <Route path="updates" element={<UpdatesPage />} />
+            <Route path="org-chart" element={<OrgChartPage />} />
             <Route path="workflow" element={<WorkflowManagement />} />
             <Route path="workflow-management-2" element={<Navigate to="/workflow" replace />} />
             <Route path="overview" element={<AdminRoute><Overview /></AdminRoute>} />
-            <Route path="ui-dashboard" element={<TeamManagementRoute><Dashboard /></TeamManagementRoute>} />
+            <Route path="ui-dashboard" element={<Navigate to="/home" replace />} />
             <Route path="tasks" element={<TaskList />} />
             <Route path="projects" element={<Projects />} />
             <Route path="agents" element={<Navigate to="/tasks" replace />} />
             <Route path="main-view" element={<MainReadOnly />} />
-            <Route path="my-tasks" element={<MyTasks />} />
+            <Route path="my-tasks" element={<Navigate to="/home" replace />} />
             <Route path="departments-2" element={<Navigate to="/tasks" replace />} />
             <Route path="assets" element={<AssetInventory />} />
             <Route path="borrow-requests" element={<BorrowRequests />} />
-            <Route path="team" element={<TeamWorkload />} />
+            <Route path="team" element={<Navigate to="/members" replace />} />
             <Route path="reports" element={<Reports />} />
             <Route path="members" element={<MemberManagement />} />
             <Route path="software-update" element={<SoftwareUpdate />} />

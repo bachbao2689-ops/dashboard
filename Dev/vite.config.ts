@@ -98,7 +98,19 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), appVersionPlugin(), devDatasetPlugin()],
     define: { __DASHBOARD_BACKEND_MODE__: JSON.stringify(backendMode) },
     // Development network requests (Auth/REST/Realtime) stay on this machine, including LAN previews.
-    server: { headers: { 'Content-Security-Policy': "connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* http://[::1]:* ws://[::1]:*" } },
+    server: {
+      headers: { 'Content-Security-Policy': "connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* http://[::1]:* ws://[::1]:* ws:" },
+      proxy: backendMode === 'local' && env.VITE_SUPABASE_URL
+        ? {
+            '/_local-supabase': {
+              target: env.VITE_SUPABASE_URL,
+              changeOrigin: true,
+              ws: true,
+              rewrite: (p: string) => p.replace(/^\/_local-supabase/, ''),
+            },
+          }
+        : undefined,
+    },
     build: {
       cssTarget: ['chrome107', 'edge107', 'firefox104', 'safari15'],
     },

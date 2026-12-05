@@ -3,6 +3,8 @@ import type { WorkflowModel } from '../../../hooks/useWorkflowManagement';
 import {
   Layers,
   Search,
+  ListFilter,
+  BarChart2,
   Clock,
   Building2,
   Users,
@@ -20,21 +22,17 @@ import {
 import { Avatar } from '../../common/Avatar';
 import { CalendarRangeSurface, groupPeopleByDepartment } from '../../common/filters';
 import { SlidingToolbarGroup } from '../../common/SlidingToolbarGroup';
+import { FilterPopover } from '../../common/filters/FilterPopover';
 import { useWorkspaceDirectory } from '../../../hooks/useWorkspaceData';
 import { isAdmin, isGlobalManager, isDepartmentLeader } from '../../../lib/roleScope';
-import { displayDate, daysUntil, isDone, parentTasks, computeWorkflowCardTimeline, getEntityScheduleMeta, classifyWorkflowHubStatusBucket } from '../../../lib/workflowHub';
+import { displayDate, daysUntil, isDone, parentTasks, computeWorkflowCardTimeline, getEntityScheduleMeta, classifyWorkflowHubStatusBucket, resolveWorkflowEntityPeople } from '../../../lib/workflowHub';
+import { taskContributors } from '../../../lib/workflowCalendar';
 import { statusMeta, getStatusLabel } from '../../../utils/statusTheme';
 import { priorityClass, getCampaignPriority } from '../projects/projectPresentation';
 import { checkDateMatch } from '../projects/CampaignPanel';
 import { useTranslation } from '../../../i18n/translations';
 import toast from 'react-hot-toast';
 import { getEntityPhasePermission } from '../../../lib/phasePermission';
-
-const handleMagneticMove = (e: React.MouseEvent<HTMLElement>) => {
-  const rect = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
-  e.currentTarget.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
-};
 
 interface WorkflowHubViewProps {
   model: WorkflowModel;
@@ -64,6 +62,43 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
   const [hubCalendar, setHubCalendar] = useState<string>('all');
   const [hubCustomStart, setHubCustomStart] = useState<string>('');
   const [hubCustomEnd, setHubCustomEnd] = useState<string>('');
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [showMobileKpis, setShowMobileKpis] = useState(false);
+  const mobileTabSurfaceRef = useRef<HTMLDivElement>(null);
+  const [mobileTabPill, setMobileTabPill] = useState<{ x: number; width: number; height: number; visible: boolean }>({
+    x: 0,
+    width: 0,
+    height: 0,
+    visible: false,
+  });
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const onChange = () => setIsDesktopViewport(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const mobileUnphasedRef = useRef<HTMLDivElement>(null);
+  const mobileDeptRef = useRef<HTMLDivElement>(null);
+  const mobilePicRef = useRef<HTMLDivElement>(null);
+  const mobileCalendarRef = useRef<HTMLDivElement>(null);
+  const mobileStatusRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const surface = mobileTabSurfaceRef.current;
+    if (!surface || mobileFilterOpen) return;
+    const activeEl = surface.querySelector<HTMLElement>('[data-active="true"]');
+    if (!activeEl) return;
+    setMobileTabPill({
+      x: activeEl.offsetLeft,
+      width: activeEl.offsetWidth,
+      height: activeEl.offsetHeight,
+      visible: true,
+    });
+  }, [hubTab, mobileFilterOpen, isEn]);
 
   const [unphasedSearchQuery, setUnphasedSearchQuery] = useState('');
   const [activePopup, setActivePopup] = useState<'dept' | 'pic' | 'calendar' | 'status' | 'unphased' | null>(null);
@@ -114,6 +149,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
 
 
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const unphasedAnchorRef = useRef<HTMLDivElement>(null);
+  const deptAnchorRef = useRef<HTMLDivElement>(null);
+  const picAnchorRef = useRef<HTMLDivElement>(null);
+  const calendarAnchorRef = useRef<HTMLDivElement>(null);
+  const statusAnchorRef = useRef<HTMLDivElement>(null);
+  const popupPanelRef = useRef<HTMLDivElement>(null);
 
   // Close popups when clicking outside or pressing Escape
   useEffect(() => {
@@ -497,15 +538,6 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
     [filteredHubEntities]
   );
 
-  // Formatted update time (HH:mm)
-  const [updateTimeStr] = useState(() => {
-    return new Intl.DateTimeFormat('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Asia/Ho_Chi_Minh',
-    }).format(new Date());
-  });
-
   const extractCleanPhaseTitle = (rawTitle?: string | null, phaseIndexZeroBased?: number) => {
     const num = (phaseIndexZeroBased ?? 0) + 1;
     const clean = (rawTitle || '').trim();
@@ -546,41 +578,11 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
 
     const totalPhases = entity.phases?.length || 0;
 
-    // Lead / PIC Info
-    const lead = (entity as any).lead || entity.pics?.[0] || entity.creator;
-    const leadName = lead?.name || (isEn ? 'Unassigned' : 'Chưa giao');
-    const leadAvatar = lead?.avatar_url || undefined;
-
-    // Sub-PICs (entity sub_pics + all phase sub_pics)
-    const subPicMap = new Map<string, { id: string | number; name: string; avatar_url?: string | null }>();
-    for (const p of entity.sub_pics || []) {
-      if (lead && String(p.id) === String(lead.id)) continue;
-      subPicMap.set(String(p.id), p);
-    }
-    for (const phase of entity.phases || []) {
-      for (const m of phase.members || []) {
-        if (m.role === 'sub_pic' && (!lead || String(m.id) !== String(lead.id))) {
-          subPicMap.set(String(m.id), m);
-        }
-      }
-    }
-    const allSubPics = Array.from(subPicMap.values());
-
-    // Other Member Avatar Stack (excluding Lead and Sub-PICs)
-    const otherMemberMap = new Map<string, { id: string | number; name: string; avatar_url?: string | null }>();
-    for (const p of entity.pics || []) {
-      if (lead && String(p.id) === String(lead.id)) continue;
-      if (subPicMap.has(String(p.id))) continue;
-      otherMemberMap.set(String(p.id), p);
-    }
-    for (const phase of entity.phases || []) {
-      for (const m of phase.members || []) {
-        if (lead && String(m.id) === String(lead.id)) continue;
-        if (subPicMap.has(String(m.id))) continue;
-        otherMemberMap.set(String(m.id), m);
-      }
-    }
-    const otherMembers = Array.from(otherMemberMap.values());
+    // Lead / PIC & SUB members (unified source shared with WorkflowScopeHeader)
+    const { primaryLeads, subMembers: allSubPics } = resolveWorkflowEntityPeople(
+      entity as any,
+      taskContributors(entityTasks, hub.people)
+    );
 
     const rawPriority =
       entity.type === 'campaign'
@@ -594,14 +596,13 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
         tabIndex={0}
         data-status={statusClass}
         onClick={() => handleSelectEntity(entity.id)}
-        onMouseMove={handleMagneticMove}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             handleSelectEntity(entity.id);
           }
         }}
-        className={`hover-magnetic-card p-4 sm:p-4.5 rounded-[12px] bg-white dark:bg-slate-900/90 border border-gray-200/90 dark:border-slate-800 transition-all duration-200 cursor-pointer text-left relative group/card hover:z-30 min-w-0 grid content-start gap-3 shadow-xs hover:shadow-md hover:-translate-y-0.5 ${cardBorderClass} ${magneticColor} ${
+        className={`wf-apple-liquid-glass hover-magnetic-card p-4 sm:p-4.5 rounded-[12px] bg-white dark:bg-slate-900/90 border border-gray-200/90 dark:border-slate-800 transition-all duration-200 cursor-pointer text-left relative group/card hover:z-50 focus-within:z-50 min-w-0 grid content-start gap-3 shadow-xs hover:shadow-md hover:-translate-y-0.5 ${cardBorderClass} ${magneticColor} ${
           isProject
             ? 'hover:border-violet-500/80 hover:shadow-violet-500/10 dark:hover:border-violet-400/80'
             : 'hover:border-amber-500/80 hover:shadow-amber-500/10 dark:hover:border-amber-400/80'
@@ -671,17 +672,6 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                 ? 'bg-rose-500/15 text-rose-700 border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40'
                 : 'bg-slate-100 text-slate-700 border-slate-300/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
 
-            const badgeDotClass =
-              dotMeta.tone === 'emerald'
-                ? 'bg-emerald-500'
-                : dotMeta.tone === 'sky'
-                ? 'bg-sky-500'
-                : dotMeta.tone === 'amber'
-                ? 'bg-amber-500'
-                : dotMeta.tone === 'rose'
-                ? 'bg-rose-500'
-                : 'bg-slate-400';
-
             return (
               <span
                 key={phase.id || idx}
@@ -700,7 +690,7 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                 <div
                   onClick={(e) => e.stopPropagation()}
                   onMouseDown={(e) => e.stopPropagation()}
-                  className={`absolute bottom-[calc(100%+8px)] ${dotAlignClass} z-50 w-56 sm:w-60 p-2.5 rounded-[10px] bg-[#ffffff]/95 dark:bg-[#0f172a]/95 text-slate-900 dark:text-slate-100 backdrop-blur-xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xl opacity-0 scale-95 pointer-events-none group-hover/dot:opacity-100 group-hover/dot:scale-100 group-hover/dot:pointer-events-auto hover:opacity-100 hover:scale-100 hover:pointer-events-auto after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-4 transition-all duration-200 ease-out origin-bottom cursor-auto select-text text-left max-w-[240px]`}
+                  className={`wf-phase-hover-popover absolute bottom-[calc(100%+8px)] ${dotAlignClass} z-[60] w-56 sm:w-60 p-2.5 rounded-[10px] bg-white dark:bg-[#0f1b2d] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-xl !backdrop-blur-none opacity-0 scale-95 pointer-events-none group-hover/dot:opacity-100 group-hover/dot:scale-100 group-hover/dot:pointer-events-auto hover:opacity-100 hover:scale-100 hover:pointer-events-auto after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-4 transition-all duration-200 ease-out origin-bottom cursor-auto select-text text-left max-w-[min(240px,calc(100vw-32px))]`}
                 >
                   <div className="grid grid-cols-[1fr_auto] items-center justify-between gap-1 pb-1.5 border-b border-slate-100 dark:border-slate-800">
                     <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
@@ -708,7 +698,6 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                         title={statusA11yLabel}
                         className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-extrabold uppercase tracking-tight border shrink-0 ${badgeToneClass}`}
                       >
-                        <span className={`w-1.5 h-1.5 rounded-full ${badgeDotClass}`} />
                         <span>Phase {idx + 1}</span>
                       </span>
                       <span
@@ -813,9 +802,10 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
 
         {/* Hàng 4: Cụm Lead bên trái | Trạng thái thời hạn + Priority bên phải */}
         <div className="pt-2.5 border-t border-gray-100 dark:border-slate-800/80 grid grid-cols-[minmax(0,1fr)_auto] items-center justify-between gap-2 min-w-0">
-          {/* Bên trái: Pill Lead + Avatar Lead + Pill SUB + Stack Avatar thành viên */}
+          {/* Bên trái: Pill Lead + Avatar Lead + Pill SUB */}
           <div className="grid grid-flow-col auto-cols-max items-center justify-start gap-1.5 min-w-0 overflow-hidden">
             <div
+              title={primaryLeads.length > 0 ? primaryLeads.map(p => p.name).join(', ') : (isEn ? 'Unassigned' : 'Chưa giao')}
               className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 pl-2 pr-0.5 py-0.5 rounded-full border w-fit ${
                 isProject
                   ? 'border-violet-500/35 bg-violet-500/10 text-violet-700 dark:bg-violet-950/50 dark:border-violet-500/40 dark:text-violet-300'
@@ -823,15 +813,29 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
               }`}
             >
               <span className="text-[10px] font-bold">Lead</span>
-              <Avatar
-                name={leadName}
-                src={leadAvatar}
-                className="w-4 h-4 rounded-full text-[8px]"
-              />
+              {primaryLeads.length > 0 ? (
+                <div className="grid grid-flow-col auto-cols-max items-center -space-x-1">
+                  {primaryLeads.map((p, idx) => (
+                    <span key={`${p.id}-${idx}`} title={p.name} className="rounded-full">
+                      <Avatar
+                        name={p.name}
+                        src={p.avatar_url || undefined}
+                        className="w-4 h-4 rounded-full text-[7.5px] ring-1 ring-white dark:ring-slate-900"
+                      />
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <Avatar
+                  name={isEn ? 'Unassigned' : 'Chưa giao'}
+                  className="w-4 h-4 rounded-full text-[7.5px]"
+                />
+              )}
             </div>
 
             {allSubPics.length > 0 && (
               <div
+                title={allSubPics.map(m => m.name).join(', ')}
                 className={`inline-grid grid-flow-col auto-cols-max items-center gap-1 pl-1.5 pr-0.5 py-0.5 rounded-full border w-fit ${
                   isProject
                     ? 'border-violet-500/25 bg-violet-500/5 text-violet-700 dark:bg-violet-950/30 dark:border-violet-500/30 dark:text-violet-300'
@@ -841,37 +845,20 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                 <span className="text-[9px] font-bold">SUB</span>
                 <div className="grid grid-flow-col auto-cols-max items-center -space-x-1">
                   {allSubPics.slice(0, 3).map((m, idx) => (
-                    <Avatar
-                      key={`${m.id}-${idx}`}
-                      name={m.name}
-                      src={m.avatar_url || undefined}
-                      className="w-4 h-4 rounded-full text-[7.5px] font-bold"
-                    />
+                    <span key={`${m.id}-${idx}`} title={m.name} className="rounded-full">
+                      <Avatar
+                        name={m.name}
+                        src={m.avatar_url || undefined}
+                        className="w-4 h-4 rounded-full text-[7.5px] font-bold ring-1 ring-white dark:ring-slate-900"
+                      />
+                    </span>
                   ))}
                   {allSubPics.length > 3 && (
-                    <span className="w-4 h-4 rounded-full bg-slate-700 text-white text-[7.5px] font-bold grid place-items-center">
+                    <span className="w-4 h-4 rounded-full bg-slate-700 text-white text-[7.5px] font-bold grid place-items-center ring-1 ring-white dark:ring-slate-900">
                       +{allSubPics.length - 3}
                     </span>
                   )}
                 </div>
-              </div>
-            )}
-
-            {otherMembers.length > 0 && (
-              <div className="grid grid-flow-col auto-cols-max items-center -space-x-1">
-                {otherMembers.slice(0, 3).map((m, idx) => (
-                  <Avatar
-                    key={`${m.id}-${idx}`}
-                    name={m.name}
-                    src={m.avatar_url || undefined}
-                    className="w-4 h-4 rounded-full text-[7.5px] font-bold"
-                  />
-                ))}
-                {otherMembers.length > 3 && (
-                  <span className="w-4 h-4 rounded-full bg-slate-700 text-white text-[7.5px] font-bold grid place-items-center">
-                    +{otherMembers.length - 3}
-                  </span>
-                )}
               </div>
             )}
           </div>
@@ -900,20 +887,21 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
   };
 
   return (
-    <section className="card-hub rounded-[12px] border border-gray-200/80 dark:border-slate-800 bg-white/90 dark:bg-[#0b1324]/95 shadow-sm overflow-visible w-full">
-      {/* Khu vực 1: Top Header & Toolbar (Bố cục cột trái gọn Toolbar + cột phải 5 Box Trạng Thái Thật) */}
-      <div ref={toolbarRef} className={`p-4 sm:p-5 border-b border-gray-100 dark:border-slate-800/80 grid grid-cols-1 xl:grid-cols-[minmax(275px,315px)_minmax(0,1fr)] gap-4 items-center relative transition-all ${
+    <section className="overflow-visible w-full min-h-full grid grid-rows-[auto_minmax(0,1fr)_auto]">
+      {/* Khu vực 1: Bố cục 2 cột trên cùng — Cột trái (Tiêu đề + Function flush-left), Cột phải (5 Box Trạng thái góc trên phải) */}
+      <div ref={toolbarRef} className={`pb-4 border-b border-gray-200/70 dark:border-slate-800/80 grid grid-cols-1 xl:grid-cols-[auto_minmax(0,1fr)] items-start gap-4 relative transition-all ${
         activePopup != null || activeInfoBox != null ? 'z-[80]' : 'z-30'
       }`}>
-        {/* Bên trái: Bố cục 3 hàng rõ ràng */}
-        <div className="grid content-between gap-2.5 min-w-0">
-          {/* Hàng 1: Tiêu đề */}
-          <div className="grid grid-flow-col auto-cols-max items-center gap-2.5">
-            <Layers size={24} className="text-primary dark:text-sky-400 shrink-0" />
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">
-              {isEn ? 'Workflow Management' : 'Quản lý tiến độ'}
-            </h1>
-            <div data-workflow-popover="true" className="relative inline-grid place-items-center">
+        {/* Cột trái: 2 hàng gọn sát trái */}
+        <div className="grid content-start gap-2.5 min-w-0">
+          {/* Hàng 1: Tiêu đề + nút Performance trên Mobile */}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-[36px] w-full">
+            <div className="grid grid-flow-col auto-cols-max items-center gap-2.5 min-w-0">
+              <Layers size={24} className="text-primary dark:text-sky-400 shrink-0" />
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-white leading-none truncate">
+                {isEn ? 'Workflow Management' : 'Quản lý tiến độ'}
+              </h1>
+              <div data-workflow-popover="true" className="relative inline-grid place-items-center">
               <button
                 type="button"
                 onClick={() => setActiveInfoBox(activeInfoBox === 999 ? null : 999)}
@@ -930,8 +918,9 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
 
               {activeInfoBox === 999 && (
                 <div
+                  data-filter-popover="true"
                   onClick={(e) => e.stopPropagation()}
-                  className="dropdown-liquid-glass fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:left-0 sm:top-[calc(100%+8px)] z-[100] w-auto sm:w-[620px] lg:w-[680px] p-4 rounded-[10px] bg-white/95 dark:bg-[#0b1324]/95 backdrop-blur-2xl border border-gray-200/90 dark:border-slate-700/90 shadow-2xl text-xs space-y-4 max-h-[82vh] overflow-y-auto custom-scrollbar"
+                  className="dropdown-liquid-glass fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:left-0 sm:top-[calc(100%+8px)] z-[100] w-auto sm:w-[620px] lg:w-[680px] p-4 rounded-[12px] text-xs space-y-4 max-h-[82vh] overflow-y-auto custom-scrollbar"
                 >
                   {/* Header */}
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start sm:items-center justify-between gap-3 pb-3 border-b border-gray-200/80 dark:border-slate-800">
@@ -1316,12 +1305,378 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                 </div>
               )}
             </div>
+            </div>
+
+            {/* Mobile-only Performance toggle button */}
+            <button
+              type="button"
+              onClick={() => setShowMobileKpis((v) => !v)}
+              aria-expanded={showMobileKpis}
+              className={`xl:hidden h-[30px] px-2.5 rounded-[8px] text-[11px] font-bold border shadow-2xs transition-colors inline-grid grid-flow-col auto-cols-max items-center gap-1 cursor-pointer shrink-0 ${
+                showMobileKpis
+                  ? 'bg-[#002e6d] text-white border-[#002e6d] dark:bg-[#0055b8] dark:border-[#0055b8]'
+                  : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-slate-300 border-gray-200/80 dark:border-slate-700/80'
+              }`}
+            >
+              <BarChart2 size={14} />
+              <span>Performance</span>
+              <ChevronDown size={12} className={`transition-transform duration-200 ${showMobileKpis ? 'rotate-180' : ''}`} />
+            </button>
           </div>
 
-          {/* Hàng 2: Segmented Tabs Tất cả | Projects | Campaigns */}
+          {/* Mobile Toolbar (Slide 6): 3 tabs trượt hoặc 1 box filter trượt */}
+          <div className="grid xl:hidden grid-cols-[minmax(0,1fr)_auto] items-center gap-2 w-full h-[36px] overflow-hidden no-crop-blur no-scroll-fade !backdrop-blur-none">
+            <div className="grid grid-flow-col auto-cols-max items-center min-w-0 h-[36px] overflow-hidden justify-self-start">
+              <div
+                ref={mobileTabSurfaceRef}
+                className={`relative inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-[10px] bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 transition-[max-width,opacity,transform] duration-300 ease-out overflow-hidden whitespace-nowrap ${
+                  !mobileFilterOpen
+                    ? 'p-1 max-w-[340px] opacity-100 translate-x-0'
+                    : 'h-0 max-w-0 opacity-0 -translate-x-4 pointer-events-none !p-0 !border-0'
+                }`}
+              >
+                <div
+                  aria-hidden="true"
+                  className="sb-sliding-active-pill"
+                  style={{
+                    transform: `translate3d(${mobileTabPill.x}px, 0, 0)`,
+                    width: `${mobileTabPill.width}px`,
+                    height: `${mobileTabPill.height}px`,
+                    opacity: mobileTabPill.visible ? 1 : 0,
+                    top: '4px',
+                    left: '0px',
+                  }}
+                />
+                {(
+                  [
+                    { key: 'all', label: isEn ? 'All' : 'Tất cả' },
+                    { key: 'project', label: 'Projects' },
+                    { key: 'campaign', label: 'Campaigns' },
+                  ] as const
+                ).map((item) => {
+                  const active = hubTab === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      data-active={active ? 'true' : 'false'}
+                      onClick={() => setHubTab(item.key)}
+                      className={`relative z-10 h-[26px] px-2.5 rounded-[7px] text-[11.5px] font-bold inline-grid grid-flow-col auto-cols-max items-center justify-center whitespace-nowrap transition-colors cursor-pointer ${
+                        active
+                          ? 'text-[#002e6d] dark:text-[#85df7d]'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                className={`no-crop-blur no-scroll-fade !backdrop-blur-none transition-[max-width,opacity,transform] duration-300 ease-out overflow-hidden whitespace-nowrap ${
+                  !mobileFilterOpen
+                    ? 'h-0 max-w-0 opacity-0 translate-x-6 pointer-events-none !border-0 !p-0'
+                    : 'h-[34px] max-w-[calc(100vw-64px)] opacity-100 translate-x-0 px-1 rounded-[10px] bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 inline-grid grid-flow-col auto-cols-max items-center divide-x divide-slate-200/80 dark:divide-slate-700/80 overflow-x-auto scrollbar-none [&_.filter-dropdown-trigger]:!border-0 [&_.filter-dropdown-trigger]:!bg-transparent [&_.filter-dropdown-trigger]:!shadow-none [&_.filter-dropdown-trigger]:!backdrop-blur-none [&_.filter-dropdown-trigger]:!h-[30px] [&_.filter-dropdown-trigger]:!rounded-none [&_.filter-dropdown-trigger]:!px-2'
+                }`}
+              >
+                {/* + Tạo Phase */}
+                <div ref={mobileUnphasedRef} className="relative" data-workflow-popover="true">
+                  <button
+                    type="button"
+                    onClick={() => setActivePopup((prev) => (prev === 'unphased' ? null : 'unphased'))}
+                    className="filter-dropdown-trigger inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[11px] font-semibold text-[#002e6d] dark:text-sky-300 whitespace-nowrap cursor-pointer"
+                  >
+                    <Plus size={13} strokeWidth={2.5} />
+                    <span>{isEn ? 'Create' : 'Tạo'}</span>
+                  </button>
+                  {!isDesktopViewport && activePopup === 'unphased' && (
+                    <FilterPopover
+                      anchorRef={mobileUnphasedRef}
+                      panelRef={popupPanelRef}
+                      onClose={() => setActivePopup(null)}
+                      data-workflow-popover="true"
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-72 p-3 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-2xl"
+                    >
+                      <div className="grid grid-cols-[1fr_auto] items-center pb-2 mb-2 border-b border-gray-100 dark:border-slate-800">
+                        <span className="text-[11px] font-bold text-gray-900 dark:text-white">
+                          {isEn ? 'Add Phase to Project / Campaign' : 'Tạo Phase cho Dự án / Chiến dịch'}
+                        </span>
+                        <button type="button" onClick={() => setActivePopup(null)} className="p-1 text-gray-400 cursor-pointer">
+                          <X size={13} />
+                        </button>
+                      </div>
+                      <div className="max-h-56 overflow-y-auto space-y-1">
+                        {unphasedEntities.length === 0 ? (
+                          <div className="py-4 text-center text-[11px] text-gray-400 italic">
+                            {isEn ? 'No unphased project or campaign' : 'Không có dự án/chiến dịch nào chưa có phase'}
+                          </div>
+                        ) : (
+                          unphasedEntities.map((e) => {
+                            const entityId = e.entity_id || e.id;
+                            const isStaffAllowed = getEntityPhasePermission(e.type, entityId);
+                            const isUserPic = Boolean(
+                              actorId &&
+                                (e.root ||
+                                  (e.pics || []).some((p: any) => String(p.id) === actorId) ||
+                                  ((e as any).lead && String((e as any).lead.id) === actorId) ||
+                                  ((e as any).creator && String((e as any).creator.id) === actorId))
+                            );
+                            const canUserCreatePhase = !isStaff || (isUserPic && isStaffAllowed);
+                            return (
+                              <button
+                                key={`${e.type}-${entityId}`}
+                                type="button"
+                                disabled={!canUserCreatePhase}
+                                onClick={() => {
+                                  if (!canUserCreatePhase) return;
+                                  handleSelectEntity(e.id);
+                                  setActivePopup(null);
+                                  setMobileFilterOpen(false);
+                                }}
+                                className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[auto_1fr] items-center gap-2 ${
+                                  canUserCreatePhase
+                                    ? 'hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-800 dark:text-slate-200 cursor-pointer'
+                                    : 'opacity-50 cursor-not-allowed text-gray-400'
+                                }`}
+                              >
+                                {e.type === 'project' ? <FolderKanban size={14} className="text-violet-500" /> : <Megaphone size={14} className="text-amber-500" />}
+                                <span className="truncate font-medium">{e.name}</span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </FilterPopover>
+                  )}
+                </div>
+
+                {/* Phòng ban */}
+                <div ref={mobileDeptRef} className="relative" data-workflow-popover="true">
+                  <button
+                    type="button"
+                    disabled={!availableDepartments.length}
+                    onClick={() => availableDepartments.length && setActivePopup((prev) => (prev === 'dept' ? null : 'dept'))}
+                    className={`filter-dropdown-trigger inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                      hubDept !== 'all' ? 'text-sky-600 dark:text-sky-400 font-semibold' : 'text-gray-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <Building2 size={12} />
+                    <span>{isEn ? 'Dept' : 'Phòng ban'}</span>
+                  </button>
+                  {!isDesktopViewport && activePopup === 'dept' && (
+                    <FilterPopover
+                      anchorRef={mobileDeptRef}
+                      panelRef={popupPanelRef}
+                      onClose={() => setActivePopup(null)}
+                      data-workflow-popover="true"
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-52 p-1.5 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-xl"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => { setHubDept('all'); setActivePopup(null); }}
+                        className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center gap-2 cursor-pointer ${
+                          hubDept === 'all' ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold' : 'text-gray-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <span>{isEn ? 'All Departments' : 'Tất cả phòng ban'}</span>
+                        {hubDept === 'all' && <Check size={13} />}
+                      </button>
+                      {availableDepartments.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => { setHubDept(String(d.id)); setActivePopup(null); }}
+                          className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center gap-2 cursor-pointer ${
+                            String(hubDept) === String(d.id) ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold' : 'text-gray-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className="truncate">{d.name}</span>
+                          {String(hubDept) === String(d.id) && <Check size={13} />}
+                        </button>
+                      ))}
+                    </FilterPopover>
+                  )}
+                </div>
+
+                {/* PIC */}
+                <div ref={mobilePicRef} className="relative" data-workflow-popover="true">
+                  <button
+                    type="button"
+                    onClick={() => setActivePopup((prev) => (prev === 'pic' ? null : 'pic'))}
+                    className={`filter-dropdown-trigger inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                      hubPic !== 'all' ? 'text-sky-600 dark:text-sky-400 font-semibold' : 'text-gray-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <Users size={12} />
+                    <span>PIC</span>
+                  </button>
+                  {!isDesktopViewport && activePopup === 'pic' && (
+                    <FilterPopover
+                      anchorRef={mobilePicRef}
+                      panelRef={popupPanelRef}
+                      onClose={() => setActivePopup(null)}
+                      data-workflow-popover="true"
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-56 p-1.5 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-xl max-h-64 overflow-y-auto"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => { setHubPic('all'); setActivePopup(null); }}
+                        className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center gap-2 cursor-pointer ${
+                          hubPic === 'all' ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold' : 'text-gray-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <span>{isEn ? 'All PICs' : 'Tất cả nhân sự'}</span>
+                        {hubPic === 'all' && <Check size={13} />}
+                      </button>
+                      {peopleList.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => { setHubPic(String(p.id)); setActivePopup(null); }}
+                          className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center gap-2 cursor-pointer ${
+                            String(hubPic) === String(p.id) ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold' : 'text-gray-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className="truncate">{p.name}</span>
+                          {String(hubPic) === String(p.id) && <Check size={13} />}
+                        </button>
+                      ))}
+                    </FilterPopover>
+                  )}
+                </div>
+
+                {/* Thời gian */}
+                <div ref={mobileCalendarRef} className="relative" data-workflow-popover="true">
+                  <button
+                    type="button"
+                    onClick={() => setActivePopup((prev) => (prev === 'calendar' ? null : 'calendar'))}
+                    className={`filter-dropdown-trigger inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                      hubCalendar !== 'all' || hubCustomStart || hubCustomEnd ? 'text-sky-600 dark:text-sky-400 font-semibold' : 'text-gray-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <CalendarIcon size={12} />
+                    <span>{isEn ? 'Dates' : 'Thời gian'}</span>
+                  </button>
+                  {!isDesktopViewport && activePopup === 'calendar' && (
+                    <FilterPopover
+                      anchorRef={mobileCalendarRef}
+                      panelRef={popupPanelRef}
+                      onClose={() => setActivePopup(null)}
+                      data-workflow-popover="true"
+                      onClick={(e) => e.stopPropagation()}
+                      className="rounded-[12px] p-0 overflow-x-hidden custom-scrollbar"
+                    >
+                      <CalendarRangeSurface
+                        calendarFilter={hubCalendar}
+                        customStartDate={hubCustomStart}
+                        customEndDate={hubCustomEnd}
+                        onSelectPreset={(preset) => {
+                          setHubCalendar(preset);
+                          setHubCustomStart('');
+                          setHubCustomEnd('');
+                        }}
+                        onSelectCustomRange={(start, end) => {
+                          setHubCalendar('custom');
+                          setHubCustomStart(start);
+                          setHubCustomEnd(end);
+                        }}
+                        onClear={handleCalClear}
+                        onClose={() => setActivePopup(null)}
+                      />
+                    </FilterPopover>
+                  )}
+                </div>
+
+                {/* Trạng thái */}
+                <div ref={mobileStatusRef} className="relative" data-workflow-popover="true">
+                  <button
+                    type="button"
+                    onClick={() => setActivePopup((prev) => (prev === 'status' ? null : 'status'))}
+                    className={`filter-dropdown-trigger inline-grid grid-flow-col auto-cols-max items-center gap-1 text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                      hubStatus !== 'all' ? 'text-sky-600 dark:text-sky-400 font-semibold' : 'text-gray-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <CheckCircle2 size={12} />
+                    <span>{isEn ? 'Status' : 'Trạng thái'}</span>
+                  </button>
+                  {!isDesktopViewport && activePopup === 'status' && (
+                    <FilterPopover
+                      anchorRef={mobileStatusRef}
+                      panelRef={popupPanelRef}
+                      onClose={() => setActivePopup(null)}
+                      data-workflow-popover="true"
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-52 p-1.5 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-xl"
+                    >
+                      {[
+                        { key: 'all', label: isEn ? 'All Statuses' : 'Tất cả trạng thái' },
+                        { key: 'open', label: isEn ? 'On Schedule' : 'Đúng tiến độ' },
+                        { key: 'due_soon', label: isEn ? 'Due Soon' : 'Sắp hạn' },
+                        { key: 'overdue', label: isEn ? 'Overdue' : 'Trễ' },
+                        { key: 'unphased', label: isEn ? 'No Phase' : 'Chưa có Phase' },
+                        { key: 'done', label: isEn ? 'Completed' : 'Xong' },
+                      ].map((s) => (
+                        <button
+                          key={s.key}
+                          type="button"
+                          onClick={() => { setHubStatus(s.key); setActivePopup(null); }}
+                          className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center gap-2 cursor-pointer ${
+                            hubStatus === s.key ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold' : 'text-gray-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <span>{s.label}</span>
+                          {hubStatus === s.key && <Check size={13} />}
+                        </button>
+                      ))}
+                    </FilterPopover>
+                  )}
+                </div>
+
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={handleClearAllFilters}
+                    className="h-[30px] px-2 text-[11px] font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap cursor-pointer"
+                  >
+                    {isEn ? 'Reset' : 'Xóa lọc'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (mobileFilterOpen) setActivePopup(null);
+                setMobileFilterOpen((v) => !v);
+              }}
+              aria-expanded={mobileFilterOpen}
+              aria-label={mobileFilterOpen ? (isEn ? 'Close filters' : 'Đóng bộ lọc') : (isEn ? 'Filters' : 'Bộ lọc')}
+              className="relative w-9 h-8 grid place-items-center bg-transparent text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white cursor-pointer"
+            >
+              {!mobileFilterOpen ? (
+                <>
+                  <ListFilter size={20} />
+                  {hasActiveFilter && (
+                    <span className="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-[#002e6d] dark:bg-sky-400" />
+                  )}
+                </>
+              ) : (
+                <X size={18} />
+              )}
+            </button>
+          </div>
+
+          {/* Hàng 2: Segmented Tabs + Filter Icons sát trái ngay dưới tiêu đề (Desktop only) */}
+          <div className="hidden xl:grid grid-cols-1 sm:grid-flow-col sm:auto-cols-max items-center justify-start gap-2 max-w-full overflow-x-auto scrollbar-none sm:overflow-visible">
+          {/* Segmented Tabs Tất cả | Projects | Campaigns (không box vỏ ngoài) */}
           <div className="inline-grid grid-flow-col auto-cols-max items-center justify-start gap-2.5 shrink-0 max-w-full">
             <SlidingToolbarGroup
-              className="p-0.5 rounded-[8px] bg-gray-100/90 dark:bg-slate-800/90 border border-gray-200/80 dark:border-slate-700/80 shadow-2xs inline-grid grid-flow-col auto-cols-max items-center gap-0.5 shrink-0"
+              className="wf-scope-switcher p-[1px] rounded-[8px] bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs inline-grid grid-flow-col auto-cols-max items-center gap-0.5 shrink-0"
               activeKey={hubTab}
               showHoverPill={true}
               showActivePill={false}
@@ -1329,10 +1684,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
               {/* Nút Tất cả */}
               <button
                 type="button"
+                data-scope-kind="all"
+                aria-pressed={hubTab === 'all'}
                 onClick={() => setHubTab('all')}
-                className={`h-[28px] px-2.5 py-0.5 rounded-[6px] text-[11.5px] font-bold transition-all duration-200 inline-grid grid-flow-col auto-cols-max items-center gap-1.5 cursor-pointer z-10 ${
+                className={`wf-scope-btn h-[26px] px-2.5 rounded-[6px] text-[11.5px] font-bold transition-all duration-200 inline-grid grid-flow-col auto-cols-max items-center gap-1.5 cursor-pointer z-10 ${
                   hubTab === 'all'
-                    ? 'bg-gradient-to-b from-blue-100/95 to-blue-200/80 text-blue-700 shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_2px_6px_rgba(37,99,235,.18)] ring-1 ring-blue-300/80 dark:from-sky-500/35 dark:to-blue-500/20 dark:!text-sky-100 dark:ring-sky-400/40'
+                    ? 'bg-gradient-to-b from-blue-100/95 to-blue-200/80 text-blue-700 ring-1 ring-inset ring-blue-300/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(195,231,255,0.22)] dark:bg-sky-500/20 dark:from-sky-500/35 dark:to-blue-500/20 dark:!text-sky-100 dark:ring-sky-400/40'
                     : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
                 }`}
               >
@@ -1342,44 +1699,44 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
               {/* Nút Projects */}
               <button
                 type="button"
+                data-scope-kind="project"
+                aria-pressed={hubTab === 'project'}
                 onClick={() => setHubTab('project')}
-                className={`h-[28px] px-2.5 py-0.5 rounded-[6px] text-[11.5px] font-bold transition-all duration-200 inline-grid grid-flow-col auto-cols-max items-center gap-1.5 cursor-pointer z-10 ${
+                className={`wf-scope-btn h-[26px] px-2.5 rounded-[6px] text-[11.5px] font-bold transition-all duration-200 inline-grid grid-flow-col auto-cols-max items-center gap-1.5 cursor-pointer z-10 ${
                   hubTab === 'project'
-                    ? 'bg-gradient-to-b from-blue-100/95 to-blue-200/80 text-blue-700 shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_2px_6px_rgba(37,99,235,.18)] ring-1 ring-blue-300/80 dark:from-violet-500/35 dark:to-purple-500/20 dark:!text-violet-100 dark:ring-violet-400/40'
+                    ? 'bg-gradient-to-b from-blue-100/95 to-blue-200/80 text-blue-700 ring-1 ring-inset ring-blue-300/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(195,231,255,0.22)] dark:from-violet-500/35 dark:to-purple-500/20 dark:!text-violet-100 dark:ring-violet-400/40'
                     : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
                 }`}
               >
-                <FolderKanban
-                  size={13}
-                  className={hubTab === 'project' ? 'text-blue-600 dark:text-violet-300' : ''}
-                />
+                <FolderKanban size={13} className="text-current" />
                 <span>Projects</span>
               </button>
 
               {/* Nút Campaigns */}
               <button
                 type="button"
+                data-scope-kind="campaign"
+                aria-pressed={hubTab === 'campaign'}
                 onClick={() => setHubTab('campaign')}
-                className={`h-[28px] px-2.5 py-0.5 rounded-[6px] text-[11.5px] font-bold transition-all duration-200 inline-grid grid-flow-col auto-cols-max items-center gap-1.5 cursor-pointer z-10 ${
+                className={`wf-scope-btn h-[26px] px-2.5 rounded-[6px] text-[11.5px] font-bold transition-all duration-200 inline-grid grid-flow-col auto-cols-max items-center gap-1.5 cursor-pointer z-10 ${
                   hubTab === 'campaign'
-                    ? 'bg-gradient-to-b from-blue-100/95 to-blue-200/80 text-blue-700 shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_2px_6px_rgba(37,99,235,.18)] ring-1 ring-blue-300/80 dark:from-amber-500/35 dark:to-orange-500/20 dark:!text-amber-100 dark:ring-amber-300/40'
+                    ? 'bg-gradient-to-b from-blue-100/95 to-blue-200/80 text-blue-700 ring-1 ring-inset ring-blue-300/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(195,231,255,0.22)] dark:from-amber-500/35 dark:to-orange-500/20 dark:!text-amber-100 dark:ring-amber-300/40'
                     : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
                 }`}
               >
-                <Megaphone
-                  size={13}
-                  className={hubTab === 'campaign' ? 'text-blue-600 dark:text-amber-300' : ''}
-                />
+                <Megaphone size={13} className="text-current" />
                 <span>Campaigns</span>
               </button>
             </SlidingToolbarGroup>
           </div>
 
+          <div className="w-px h-4 bg-gray-200 dark:bg-slate-700 mx-0.5 shrink-0" aria-hidden="true" />
+
           {/* Hàng 3: Cụm icon buttons (+ Tạo phase, Phòng ban, PIC, Trạng thái, Clear Filter) */}
           <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1 relative">
             <SlidingToolbarGroup className="mobile-actions-row gap-1" showHoverPill={true} showActivePill={false}>
               {/* 1. Nút + tìm Projects & Campaigns chưa tạo phase */}
-              <div className={`relative ${activePopup === 'unphased' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
+              <div ref={unphasedAnchorRef} className={`relative ${activePopup === 'unphased' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
                 <button
                   type="button"
                   onClick={() => {
@@ -1387,18 +1744,23 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                     setActivePopup((prev) => (prev === 'unphased' ? null : 'unphased'));
                   }}
                   title={isEn ? 'Add Phase to Project / Campaign' : 'Tạo Phase cho Dự án / Chiến dịch'}
-                  className={`w-[34px] h-[34px] rounded-[8px] grid place-items-center transition-colors cursor-pointer ${
+                  className={`filter-dropdown-trigger h-7 px-2.5 rounded-[7px] border text-[11px] font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                     activePopup === 'unphased'
-                      ? 'text-sky-600 dark:text-sky-400 bg-sky-500/10 ring-1 ring-sky-400/50'
-                      : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/60 dark:hover:bg-slate-800/50'
+                      ? 'border-sky-400/60 text-sky-600 dark:text-sky-400 bg-sky-500/10 ring-1 ring-sky-400/50 font-semibold'
+                      : 'border-gray-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/80 dark:hover:bg-slate-700/60'
                   }`}
                 >
-                  <Plus size={16} strokeWidth={2.5} />
+                  <Plus size={14} strokeWidth={2.5} />
+                  <span>{isEn ? 'Create' : 'Tạo'}</span>
                 </button>
-              {activePopup === 'unphased' && (
-                <div
+              {isDesktopViewport && activePopup === 'unphased' && (
+                <FilterPopover
+                  anchorRef={unphasedAnchorRef}
+                  panelRef={popupPanelRef}
+                  onClose={() => setActivePopup(null)}
+                  data-workflow-popover="true"
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-0 top-[calc(100%+8px)] z-50 max-w-[calc(100vw-24px)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:w-auto w-72 sm:w-80 p-3 rounded-[10px] bg-white/95 dark:bg-[#0b1324]/95 backdrop-blur-xl border border-gray-200/90 dark:border-slate-700/80 shadow-2xl origin-top-left transition-all duration-200 ease-out animate-in fade-in zoom-in-95"
+                  className="w-72 sm:w-80 p-3 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-2xl"
                 >
                   <div className="grid grid-cols-[1fr_auto] items-center justify-between pb-2 mb-2 border-b border-gray-100 dark:border-slate-800">
                     <span className="text-[11px] font-bold text-gray-900 dark:text-white">
@@ -1513,7 +1875,7 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                       </div>
                     </>
                   )}
-                </div>
+                </FilterPopover>
               )}
             </div>
 
@@ -1521,7 +1883,7 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
             <span className="w-px h-4 bg-gray-200 dark:bg-slate-700/60 mx-0.5" />
 
             {/* 2. Nút Phòng ban */}
-            <div className={`relative ${activePopup === 'dept' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
+            <div ref={deptAnchorRef} className={`relative ${activePopup === 'dept' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
               <button
                 type="button"
                 aria-expanded={activePopup === 'dept'}
@@ -1537,20 +1899,29 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                     ? (hub.profile?.department_name ? `Cố định: ${hub.profile.department_name}` : 'Cố định theo phòng ban')
                     : (isEn ? 'Filter by department' : 'Lọc theo phòng ban')
                 }
-                className={`filter-dropdown-trigger w-[34px] h-[34px] rounded-[8px] grid place-items-center transition-colors ${
+                className={`filter-dropdown-trigger h-7 px-2.5 rounded-[7px] border text-[11px] font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1.5 whitespace-nowrap transition-all ${
                   !availableDepartments.length
-                    ? 'opacity-50 cursor-not-allowed text-gray-400 dark:text-slate-500'
+                    ? 'opacity-50 cursor-not-allowed border-gray-200/70 dark:border-slate-700/70 text-gray-400 dark:text-slate-500'
                     : activePopup === 'dept' || (hubDept && hubDept !== 'all')
-                    ? 'text-sky-600 dark:text-sky-400 bg-sky-500/10 cursor-pointer'
-                    : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/60 dark:hover:bg-slate-800/50 cursor-pointer'
+                    ? 'border-sky-400/50 text-sky-600 dark:text-sky-400 bg-sky-500/10 font-semibold cursor-pointer'
+                    : 'border-gray-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/80 dark:hover:bg-slate-700/60 cursor-pointer'
                 }`}
               >
-                <Building2 size={15} />
+                <Building2 size={13} />
+                <span className="max-w-[96px] truncate">
+                  {hubDept && hubDept !== 'all'
+                    ? (availableDepartments.find((d) => String(d.id) === String(hubDept))?.name || (isEn ? 'Department' : 'Phòng ban'))
+                    : (isEn ? 'Department' : 'Phòng ban')}
+                </span>
               </button>
-              {activePopup === 'dept' && (
-                <div
+              {isDesktopViewport && activePopup === 'dept' && (
+                <FilterPopover
+                  anchorRef={deptAnchorRef}
+                  panelRef={popupPanelRef}
+                  onClose={() => setActivePopup(null)}
+                  data-workflow-popover="true"
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-0 top-[calc(100%+8px)] z-50 max-w-[calc(100vw-24px)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:w-auto w-60 p-1.5 rounded-[10px] bg-white/95 dark:bg-[#0b1324]/95 backdrop-blur-xl border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)] origin-top-left transition-all duration-200 ease-out animate-in fade-in zoom-in-95"
+                  className="w-60 p-1.5 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)]"
                 >
                   <button
                     type="button"
@@ -1585,12 +1956,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                       {String(hubDept) === String(d.id) && <Check size={13} />}
                     </button>
                   ))}
-                </div>
+                </FilterPopover>
               )}
             </div>
 
             {/* 3. Nút PIC */}
-            <div className={`relative ${activePopup === 'pic' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
+            <div ref={picAnchorRef} className={`relative ${activePopup === 'pic' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
               <button
                 type="button"
                 aria-expanded={activePopup === 'pic'}
@@ -1600,18 +1971,27 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                   setActivePopup((prev) => (prev === 'pic' ? null : 'pic'));
                 }}
                 title={isEn ? 'Filter by PIC' : 'Lọc theo PIC'}
-                className={`filter-dropdown-trigger w-[34px] h-[34px] rounded-[8px] grid place-items-center transition-colors cursor-pointer ${
+                className={`filter-dropdown-trigger h-7 px-2.5 rounded-[7px] border text-[11px] font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                   activePopup === 'pic' || (hubPic && hubPic !== 'all')
-                    ? 'text-sky-600 dark:text-sky-400 bg-sky-500/10'
-                    : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/60 dark:hover:bg-slate-800/50'
+                    ? 'border-sky-400/50 text-sky-600 dark:text-sky-400 bg-sky-500/10 font-semibold'
+                    : 'border-gray-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/80 dark:hover:bg-slate-700/60'
                 }`}
               >
-                <Users size={15} />
+                <Users size={13} />
+                <span className="max-w-[96px] truncate">
+                  {hubPic && hubPic !== 'all'
+                    ? (groupedPeople.flatMap((g) => g.members).find((p) => String(p.id) === String(hubPic))?.name || 'PIC')
+                    : 'PIC'}
+                </span>
               </button>
-              {activePopup === 'pic' && (
-                <div
+              {isDesktopViewport && activePopup === 'pic' && (
+                <FilterPopover
+                  anchorRef={picAnchorRef}
+                  panelRef={popupPanelRef}
+                  onClose={() => setActivePopup(null)}
+                  data-workflow-popover="true"
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-0 top-[calc(100%+8px)] z-50 max-w-[calc(100vw-24px)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:w-auto w-64 p-2 rounded-[10px] bg-white/95 dark:bg-[#0b1324]/95 backdrop-blur-xl border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)] origin-top-left transition-all duration-200 ease-out animate-in fade-in zoom-in-95"
+                  className="w-64 p-2 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)]"
                 >
                   <div className="relative mb-1.5">
                     <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
@@ -1667,12 +2047,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                       </div>
                     ))}
                   </div>
-                </div>
+                </FilterPopover>
               )}
             </div>
 
             {/* 4. Nút Lịch (Calendar Filter) */}
-            <div className={`relative ${activePopup === 'calendar' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
+            <div ref={calendarAnchorRef} className={`relative ${activePopup === 'calendar' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
               <button
                 type="button"
                 aria-expanded={activePopup === 'calendar'}
@@ -1682,18 +2062,27 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                   setActivePopup((prev) => (prev === 'calendar' ? null : 'calendar'));
                 }}
                 title={isEn ? 'Filter by calendar' : 'Lọc theo lịch'}
-                className={`filter-dropdown-trigger w-[34px] h-[34px] rounded-[8px] grid place-items-center transition-colors cursor-pointer ${
+                className={`filter-dropdown-trigger h-7 px-2.5 rounded-[7px] border text-[11px] font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                   activePopup === 'calendar' || hubCalendar !== 'all' || hubCustomStart || hubCustomEnd
-                    ? 'text-sky-600 dark:text-sky-400 bg-sky-500/10 ring-1 ring-sky-400/40'
-                    : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/60 dark:hover:bg-slate-800/50'
+                    ? 'border-sky-400/50 text-sky-600 dark:text-sky-400 bg-sky-500/10 ring-1 ring-sky-400/40 font-semibold'
+                    : 'border-gray-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/80 dark:hover:bg-slate-700/60'
                 }`}
               >
-                <CalendarIcon size={15} />
+                <CalendarIcon size={13} />
+                <span className="max-w-[96px] truncate">
+                  {hubCalendar !== 'all' || hubCustomStart || hubCustomEnd
+                    ? (isEn ? 'Filtered' : 'Đã lọc')
+                    : (isEn ? 'Dates' : 'Thời gian')}
+                </span>
               </button>
-              {activePopup === 'calendar' && (
-                <div
+              {isDesktopViewport && activePopup === 'calendar' && (
+                <FilterPopover
+                  anchorRef={calendarAnchorRef}
+                  panelRef={popupPanelRef}
+                  onClose={() => setActivePopup(null)}
+                  data-workflow-popover="true"
                   onClick={(e) => e.stopPropagation()}
-                  className="dropdown-liquid-glass rounded-[12px] p-0 overflow-x-hidden absolute left-0 top-[calc(100%+8px)] z-50 max-w-[calc(100vw-24px)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-h-[85vh] overflow-y-auto custom-scrollbar origin-top-left animate-in fade-in zoom-in-95 duration-200"
+                  className="rounded-[12px] p-0 overflow-x-hidden custom-scrollbar"
                 >
                   <CalendarRangeSurface
                     calendarFilter={hubCalendar}
@@ -1712,12 +2101,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                     onClear={handleCalClear}
                     onClose={() => setActivePopup(null)}
                   />
-                </div>
+                </FilterPopover>
               )}
             </div>
 
             {/* 5. Nút Trạng thái */}
-            <div className={`relative ${activePopup === 'status' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
+            <div ref={statusAnchorRef} className={`relative ${activePopup === 'status' ? 'z-[90]' : 'z-10'}`} data-workflow-popover="true">
               <button
                 type="button"
                 aria-expanded={activePopup === 'status'}
@@ -1727,18 +2116,35 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                   setActivePopup((prev) => (prev === 'status' ? null : 'status'));
                 }}
                 title={isEn ? 'Filter by status' : 'Lọc theo trạng thái'}
-                className={`filter-dropdown-trigger w-[34px] h-[34px] rounded-[8px] grid place-items-center transition-colors cursor-pointer ${
+                className={`filter-dropdown-trigger h-7 px-2.5 rounded-[7px] border text-[11px] font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                   activePopup === 'status' || (hubStatus && hubStatus !== 'all')
-                    ? 'text-sky-600 dark:text-sky-400 bg-sky-500/10'
-                    : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/60 dark:hover:bg-slate-800/50'
+                    ? 'border-sky-400/50 text-sky-600 dark:text-sky-400 bg-sky-500/10 font-semibold'
+                    : 'border-gray-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/80 dark:hover:bg-slate-700/60'
                 }`}
               >
-                <CheckCircle2 size={15} />
+                <CheckCircle2 size={13} />
+                <span className="max-w-[96px] truncate">
+                  {hubStatus === 'open'
+                    ? (isEn ? 'On Schedule' : 'Đúng tiến độ')
+                    : hubStatus === 'due_soon'
+                      ? (isEn ? 'Due Soon' : 'Sắp hạn')
+                      : hubStatus === 'overdue'
+                        ? (isEn ? 'Overdue' : 'Trễ')
+                        : hubStatus === 'unphased'
+                          ? (isEn ? 'No Phase' : 'Chưa có Phase')
+                          : hubStatus === 'done'
+                            ? (isEn ? 'Completed' : 'Xong')
+                            : (isEn ? 'Status' : 'Trạng thái')}
+                </span>
               </button>
-              {activePopup === 'status' && (
-                <div
+              {isDesktopViewport && activePopup === 'status' && (
+                <FilterPopover
+                  anchorRef={statusAnchorRef}
+                  panelRef={popupPanelRef}
+                  onClose={() => setActivePopup(null)}
+                  data-workflow-popover="true"
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-0 top-[calc(100%+8px)] z-50 max-w-[calc(100vw-24px)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:w-auto w-52 p-1.5 rounded-[10px] bg-white/95 dark:bg-[#0b1324]/95 backdrop-blur-xl border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)] origin-top-left transition-all duration-200 ease-out animate-in fade-in zoom-in-95"
+                  className="w-52 p-1.5 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)]"
                 >
                   {[
                     { key: 'all', label: isEn ? 'All Statuses' : 'Tất cả trạng thái', dot: 'bg-slate-400' },
@@ -1755,18 +2161,17 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                         setHubStatus(s.key);
                         setActivePopup(null);
                       }}
-                      className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[auto_1fr_auto] items-center gap-2 cursor-pointer transition-colors ${
+                      className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center gap-2 cursor-pointer transition-colors ${
                         hubStatus === s.key
                           ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold'
                           : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <span className={`w-2 h-2 rounded-full ${s.dot}`} />
                       <span>{s.label}</span>
                       {hubStatus === s.key && <Check size={13} />}
                     </button>
                   ))}
-                </div>
+                </FilterPopover>
               )}
             </div>
 
@@ -1775,20 +2180,22 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
               type="button"
               onClick={handleClearAllFilters}
               title={isEn ? 'Clear all filters' : 'Xóa tất cả bộ lọc'}
-              className={`w-[34px] h-[34px] rounded-[8px] grid place-items-center transition-colors cursor-pointer ${
+              className={`filter-dropdown-trigger h-7 px-2.5 rounded-[7px] border text-[11px] font-medium inline-grid grid-flow-col auto-cols-max items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                 hasActiveFilter
-                  ? 'text-rose-600 dark:text-rose-400 bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/50'
-                  : 'text-gray-400 dark:text-slate-500 hover:text-gray-700 dark:hover:text-slate-300 hover:bg-gray-100/60 dark:hover:bg-slate-800/50'
+                  ? 'text-rose-600 dark:text-rose-400 bg-rose-50/80 dark:bg-rose-950/30 border-rose-200/80 dark:border-rose-800/50 font-semibold'
+                  : 'border-gray-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100/80 dark:hover:bg-slate-700/60'
               }`}
             >
-              <RotateCcw size={14} className={hasActiveFilter ? 'animate-in spin-in-180 duration-200' : ''} />
+              <RotateCcw size={13} className={hasActiveFilter ? 'animate-in spin-in-180 duration-200' : ''} />
+              <span>{isEn ? 'Reset' : 'Xóa lọc'}</span>
             </button>
             </SlidingToolbarGroup>
           </div>
+          </div>
         </div>
 
-        {/* Bên phải: Cụm 5 Box Tổng hợp Trạng thái Thật (Button Filter + Container Query) */}
-        <div className="wf-status-boxes-host grid gap-2 min-w-0 w-full relative">
+        {/* Cột phải: Cụm 5 Box Tổng hợp Trạng thái Thật ở góc trên phải */}
+        <div className={`wf-status-boxes-host ${showMobileKpis ? 'grid' : 'hidden xl:grid'} gap-2 min-w-0 w-full xl:max-w-[780px] xl:justify-self-end relative`}>
           <div className="wf-status-boxes-grid gap-2 sm:gap-2.5 w-full">
             {statusSummaryBoxes.map((box, idx) => {
               const isActive = hubStatus === box.key;
@@ -1798,18 +2205,16 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                   type="button"
                   aria-pressed={isActive}
                   data-filtered={isActive ? 'true' : undefined}
-                  onMouseMove={handleMagneticMove}
                   onClick={() => {
                     setActivePopup(null);
                     setActiveInfoBox(null);
                     setHubStatus((prev) => (prev === box.key ? 'all' : box.key));
                   }}
-                  className={`hover-magnetic-card ${box.magneticClass} min-h-[44px] p-2 sm:px-2.5 sm:py-2 rounded-[10px] bg-slate-50/85 dark:bg-slate-800/60 border border-gray-200/80 dark:border-slate-700/80 grid grid-flow-row content-between gap-1 min-w-0 text-left shadow-2xs cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 ${box.hoverClass} ${
+                  className={`wf-apple-liquid-glass hover-magnetic-card ${box.magneticClass} min-h-[44px] p-2 sm:px-2.5 sm:py-2 rounded-[10px] bg-slate-50/85 dark:bg-slate-800/60 border border-gray-200/80 dark:border-slate-700/80 grid grid-flow-row content-between gap-1 min-w-0 text-left shadow-2xs cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 ${box.hoverClass} ${
                     idx === 4 ? 'wf-status-box-last' : ''
                   } ${isActive ? box.activeClass : ''}`}
                 >
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 w-full min-w-0">
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${box.dotClass}`} />
+                  <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-1.5 w-full min-w-0">
                     <span className="text-[10.5px] font-bold text-gray-700 dark:text-slate-200 truncate">
                       {box.label}
                     </span>
@@ -1831,7 +2236,7 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
       </div>
 
       {/* Khu vực 2: Lưới Thẻ Dự Án & Chiến Dịch (5 thẻ trên 1 hàng, tỉ lệ thoáng đãng chuẩn) */}
-      <div className="p-5 sm:p-6 space-y-6">
+      <div className="pt-4 space-y-5">
         {filteredHubEntities.length === 0 ? (
           <div className="py-20 text-center text-xs text-gray-400">
             {isEn ? 'No projects or campaigns match your filter' : 'Không có dự án hoặc chiến dịch nào phù hợp bộ lọc'}
@@ -1863,7 +2268,7 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                       {isEn ? 'No projects match your filter' : 'Không có dự án nào phù hợp bộ lọc'}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 sm:gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 sm:gap-6 px-1.5 py-1 overflow-visible">
                       {projectEntities.map(renderEntityCard)}
                     </div>
                   )
@@ -1896,7 +2301,7 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                       {isEn ? 'No campaigns match your filter' : 'Không có chiến dịch nào phù hợp bộ lọc'}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 sm:gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 sm:gap-6 px-1.5 py-1 overflow-visible">
                       {campaignEntities.map(renderEntityCard)}
                     </div>
                   )
@@ -1905,41 +2310,6 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
             )}
           </>
         )}
-      </div>
-
-      {/* Khu vực 3: Thanh Footer Chú Thích Màu + Giờ Cập Nhật */}
-      <div className="px-4 sm:px-5 py-3 border-t border-gray-100 dark:border-slate-800/80 grid grid-flow-col auto-cols-max items-center justify-start gap-x-5 gap-y-1.5 text-[11px] text-gray-500 dark:text-slate-400 overflow-x-auto">
-        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-blue-400 dark:!bg-[#61baff]" />
-          <span>Task</span>
-        </div>
-        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-violet-400 dark:!bg-[#6c2bff]" />
-          <span>Project</span>
-        </div>
-        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-400 dark:!bg-[#ffb500]" />
-          <span>Campaign</span>
-        </div>
-        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-sky-500 dark:!bg-sky-400" />
-          <span>{isEn ? 'On Track' : 'Đúng hạn'}</span>
-        </div>
-        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-500 dark:!bg-[#f59e0b]" />
-          <span>{isEn ? 'Due Soon' : 'Sắp hạn'}</span>
-        </div>
-        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-rose-500 dark:!bg-[#ff324b]" />
-          <span>{isEn ? 'Overdue' : 'Quá hạn'}</span>
-        </div>
-        <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 dark:!bg-[#4eb648]" />
-          <span>{isEn ? 'Completed' : 'Hoàn thành'}</span>
-        </div>
-        <span className="text-[11px] text-gray-400 dark:text-slate-500 pl-2 border-l border-gray-200 dark:border-slate-800">
-          {isEn ? `Updated ${updateTimeStr}` : `Cập nhật ${updateTimeStr}`}
-        </span>
       </div>
     </section>
   );
