@@ -15,16 +15,34 @@ function scopePrefix(n: {type?: string; entity_type?: string | null; metadata?: 
   return '[Task]';
 }
 
+function fallbackTitleFromMessage(message: string, tp: string): string {
+  if (tp === 'push_test') return 'Kết nối thông báo thành công';
+  const colonIdx = message.indexOf(':');
+  if (colonIdx > 0 && colonIdx < message.length - 1) {
+    const afterColon = message.slice(colonIdx + 1).trim();
+    if (afterColon) return afterColon;
+  }
+  return '';
+}
+
 export function notificationPayload(n: {id: string; type?: string; message?: string; entity_type?: string | null; entity_id?: string | null; metadata?: Record<string, unknown> | null}) {
+  const tp = String(n.type || '').toLowerCase();
+  const message = String(n.message || 'Bạn có thông báo mới.').trim();
   const chatTarget =
     typeof n.metadata?.channel_name === 'string' && n.metadata.channel_name.trim()
       ? `#${n.metadata.channel_name.trim().replace(/^#/, '')}`
       : typeof n.metadata?.chat_title === 'string'
         ? n.metadata.chat_title.trim()
         : '';
-  const label = (typeof n.metadata?.task_title === 'string' ? n.metadata.task_title.trim() : '') || chatTarget;
-  const message = String(n.message || 'Bạn có thông báo mới.').trim();
-  const actor = typeof n.metadata?.actor_name === 'string' ? n.metadata.actor_name : 'Một thành viên';
+  const explicitLabel =
+    (typeof n.metadata?.task_title === 'string' ? n.metadata.task_title.trim() : '') ||
+    (typeof n.metadata?.entity_title === 'string' ? n.metadata.entity_title.trim() : '') ||
+    chatTarget;
+  const label = explicitLabel || fallbackTitleFromMessage(message, tp);
+
+  const actor = typeof n.metadata?.actor_name === 'string' && n.metadata.actor_name.trim()
+    ? n.metadata.actor_name.trim()
+    : '';
   const action = ({
     task_assigned: 'đã giao công việc cho bạn',
     task_created: 'đã tạo công việc mới',
@@ -33,18 +51,34 @@ export function notificationPayload(n: {id: string; type?: string; message?: str
     task_comment: 'đã bình luận',
     project_assigned: 'đã giao bạn phụ trách dự án',
     campaign_assigned: 'đã giao bạn phụ trách chiến dịch',
-    weekly_report: 'đã cập nhật báo cáo',
+    weekly_report: 'đã cập nhật báo cáo tuần',
     chat_dm: 'đã nhắn tin riêng cho bạn',
     chat_channel: 'đã gửi tin nhắn mới',
     chat_mention: 'đã nhắc tên bạn trong kênh Chat',
     chat_post: 'đã đăng bài mới trong kênh',
-  } as Record<string, string>)[n.type || ''];
+    push_test: 'Thiết bị đã kết nối thông báo. Bấm để mở Dashboard.',
+  } as Record<string, string>)[tp];
 
   const prefix = scopePrefix(n);
-  const title = label ? `${prefix} ${label}`.slice(0, 120) : PUSH_TITLE;
-  const body = label
-    ? (action ? `${actor} ${action}` : message.replace(label, '').replace(/[:·\s]+$/, '') || message)
-    : message;
+  const title = label
+    ? `${prefix} ${label}`.slice(0, 120)
+    : `${prefix} Thông báo mới`.slice(0, 120);
+
+  let body = message;
+  if (tp === 'push_test') {
+    body = action;
+  } else if (tp.startsWith('chat_') && !message.startsWith(actor || '__')) {
+    body = message;
+  } else if (label && actor && action) {
+    body = `${actor} ${action}`;
+  } else if (label) {
+    const colonIdx = message.indexOf(':');
+    if (colonIdx > 0 && message.slice(colonIdx + 1).trim() === label) {
+      body = message.slice(0, colonIdx).trim() || message;
+    } else {
+      body = message.replace(label, '').replace(/[:·\s]+$/, '').trim() || message;
+    }
+  }
 
   return {
     title,

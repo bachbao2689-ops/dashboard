@@ -42,7 +42,21 @@ Deno.serve(async request=>{
    await Promise.all(deliveries.slice(offset,offset+5).map(async (item:any)=>{
     let status=400;
     if(allowedEndpoint(item.subscription.endpoint)&&cfg.allowed_origins.includes(item.origin)){
-     const notification=item.notification;
+     const notification=item.notification||{};
+     if(!notification.metadata?.task_title&&!notification.metadata?.entity_title&&notification.entity_id&&notification.entity_type){
+      const et=String(notification.entity_type).toLowerCase();
+      const eid=String(notification.entity_id);
+      let resolvedTitle='';
+      try{
+       if(et==='task'){const {data:r}=await db.from('tasks').select('title').eq('id',eid).maybeSingle();resolvedTitle=r?.title||'';}
+       else if(et==='project_subtask'){const {data:r}=await db.from('project_subtasks').select('title').eq('id',eid).maybeSingle();resolvedTitle=r?.title||'';}
+       else if(et==='campaign_subtask'){const {data:r}=await db.from('campaign_subtasks').select('title').eq('id',eid).maybeSingle();resolvedTitle=r?.title||'';}
+       else if(et==='project'){const {data:r}=await db.from('projects').select('name').eq('id',eid).maybeSingle();resolvedTitle=r?.name||'';}
+       else if(et==='campaign'){const {data:r}=await db.from('campaigns').select('name').eq('id',eid).maybeSingle();resolvedTitle=r?.name||'';}
+       else if(et==='asset'){const {data:r}=await db.from('assets').select('name').eq('id',eid).maybeSingle();resolvedTitle=r?.name||'';}
+      }catch{}
+      if(resolvedTitle){notification.metadata={...(notification.metadata||{}),entity_title:resolvedTitle};}
+     }
      try{
       const response=await webpush.sendNotification(item.subscription,JSON.stringify(notificationPayload(notification)),{TTL:3600,urgency:'normal',timeout:10000});
       status=response.statusCode;sent++;

@@ -8,7 +8,6 @@ import { useTranslation } from '../../i18n/translations';
 import { useSidebarTrackingData } from '../../hooks/useSidebarTrackingData';
 import { appUpdateService, type UpdateInfo } from '../../services/appUpdateService';
 import { isAssetApprover } from '../../lib/roleScope';
-import { PhoneLockScreenNotifTester } from '../features/notifications/PhoneLockScreenNotifTester';
 import { PushNotificationSettings } from '../features/notifications/PushNotificationSettings';
 import toast from 'react-hot-toast';
 import {
@@ -31,7 +30,6 @@ import {
   User,
   RotateCcw,
   Settings,
-  Smartphone,
   MessageSquare,
 } from '../common/icons';
 
@@ -101,7 +99,6 @@ export const GlobalRail: React.FC = () => {
   useEffect(() => {
     if (!showLiquidPopover) setActiveSettingsGroup(null);
   }, [showLiquidPopover]);
-  const [showPhoneNotifTester, setShowPhoneNotifTester] = useState(false);
   const [liquidPopoverPos, setLiquidPopoverPos] = useState<{ left: number; bottom: number }>({ left: 60, bottom: 12 });
   const liquidBtnRef = useRef<HTMLButtonElement>(null);
   const liquidPanelRef = useRef<HTMLDivElement>(null);
@@ -365,19 +362,8 @@ export const GlobalRail: React.FC = () => {
         </button>
       </div>
 
-      {/* Bottom: Phone Lock Screen Notif Tester + Unified Settings Button */}
+      {/* Bottom: Unified Settings Button */}
       <div className="railfoot">
-        <button
-          type="button"
-          onClick={() => setShowPhoneNotifTester(true)}
-          aria-expanded={showPhoneNotifTester}
-          title={lang === 'en' ? 'Test Phone Lock Screen Notifications' : 'Test thông báo màn khóa điện thoại'}
-          aria-label={lang === 'en' ? 'Test Phone Lock Screen Notifications' : 'Test thông báo màn khóa điện thoại'}
-          className={`rail-foot-btn${showPhoneNotifTester ? ' on' : ''}`}
-        >
-          <Smartphone size={16} />
-        </button>
-
         <button
           ref={liquidBtnRef}
           type="button"
@@ -787,11 +773,6 @@ export const GlobalRail: React.FC = () => {
           </div>,
           document.body
         )}
-
-      <PhoneLockScreenNotifTester
-        isOpen={showPhoneNotifTester}
-        onClose={() => setShowPhoneNotifTester(false)}
-      />
     </aside>
   );
 };
