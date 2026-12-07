@@ -8,6 +8,7 @@ import { useTranslation } from '../../i18n/translations';
 import { useSidebarTrackingData } from '../../hooks/useSidebarTrackingData';
 import { appUpdateService, type UpdateInfo } from '../../services/appUpdateService';
 import { isAssetApprover } from '../../lib/roleScope';
+import { PhoneLockScreenNotifTester } from '../features/notifications/PhoneLockScreenNotifTester';
 import { PushNotificationSettings } from '../features/notifications/PushNotificationSettings';
 import toast from 'react-hot-toast';
 import {
@@ -30,6 +31,7 @@ import {
   User,
   RotateCcw,
   Settings,
+  Smartphone,
   MessageSquare,
 } from '../common/icons';
 
@@ -99,6 +101,13 @@ export const GlobalRail: React.FC = () => {
   useEffect(() => {
     if (!showLiquidPopover) setActiveSettingsGroup(null);
   }, [showLiquidPopover]);
+  const [showPhoneNotifTester, setShowPhoneNotifTester] = useState(false);
+  const showLocalPhoneTester =
+    typeof window !== 'undefined' &&
+    (import.meta.env.DEV ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(window.location.hostname));
   const [liquidPopoverPos, setLiquidPopoverPos] = useState<{ left: number; bottom: number }>({ left: 60, bottom: 12 });
   const liquidBtnRef = useRef<HTMLButtonElement>(null);
   const liquidPanelRef = useRef<HTMLDivElement>(null);
@@ -362,8 +371,21 @@ export const GlobalRail: React.FC = () => {
         </button>
       </div>
 
-      {/* Bottom: Unified Settings Button */}
+      {/* Bottom: Local Phone Lock Screen Notif Tester + Unified Settings Button */}
       <div className="railfoot">
+        {showLocalPhoneTester && (
+          <button
+            type="button"
+            onClick={() => setShowPhoneNotifTester(true)}
+            aria-expanded={showPhoneNotifTester}
+            title={lang === 'en' ? 'Test Phone Lock Screen Notifications' : 'Test thông báo màn khóa điện thoại'}
+            aria-label={lang === 'en' ? 'Test Phone Lock Screen Notifications' : 'Test thông báo màn khóa điện thoại'}
+            className={`rail-foot-btn${showPhoneNotifTester ? ' on' : ''}`}
+          >
+            <Smartphone size={16} />
+          </button>
+        )}
+
         <button
           ref={liquidBtnRef}
           type="button"
@@ -555,8 +577,8 @@ export const GlobalRail: React.FC = () => {
                   </span>
                 </button>
 
-                <div className="mt-1 rounded-[10px] border border-slate-200/80 dark:border-slate-700/70 bg-slate-50/80 dark:bg-slate-900/60 overflow-hidden [&>.push-settings]:border-b-0 [&>.push-settings]:p-2.5">
-                  <PushNotificationSettings />
+                <div className="mt-1 rounded-[10px] border border-slate-200/80 dark:border-slate-700/70 bg-slate-50/80 dark:bg-slate-900/60 overflow-hidden [&>.push-settings]:border-b-0 [&>.push-settings]:p-2.5 [&:empty]:hidden">
+                  <PushNotificationSettings hideWhenEnabled />
                 </div>
               </>
             ) : activeSettingsGroup === 'liquid' ? (
@@ -773,6 +795,13 @@ export const GlobalRail: React.FC = () => {
           </div>,
           document.body
         )}
+
+      {showLocalPhoneTester && (
+        <PhoneLockScreenNotifTester
+          isOpen={showPhoneNotifTester}
+          onClose={() => setShowPhoneNotifTester(false)}
+        />
+      )}
     </aside>
   );
 };

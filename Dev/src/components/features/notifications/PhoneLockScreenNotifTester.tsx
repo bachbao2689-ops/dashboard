@@ -10,7 +10,9 @@ interface PhoneLockScreenNotifTesterProps {
 }
 
 type PushEventKey =
+  | 'task_created'
   | 'task_assigned'
+  | 'campaign_subtask'
   | 'task_comment'
   | 'task_completed'
   | 'task_updated'
@@ -67,20 +69,38 @@ function loadCustomTemplates(): CustomTemplateMap {
 
 const PUSH_PRESETS: PushPreset[] = [
   {
-    key: 'task_assigned',
-    labelVi: 'Giao công việc mới',
-    labelEn: 'New Task Assigned',
+    key: 'task_created',
+    labelVi: 'Tạo công việc mới',
+    labelEn: 'New Task Created',
     title: '[Project] Thiết kế Key Visual & Bộ Banner truyền thông',
-    body: 'ADMIN đã giao công việc cho bạn',
+    body: 'ADMIN đã tạo công việc trong dự án "REBRANDING BAO BÌ" cho bạn',
+    tag: 'kcoffee-task-created-demo-0',
+    url: '/tasks?task=demo-0',
+  },
+  {
+    key: 'task_assigned',
+    labelVi: 'Giao công việc (Dự án)',
+    labelEn: 'Task Assigned (Project)',
+    title: '[Project] Thiết kế Key Visual & Bộ Banner truyền thông',
+    body: 'ADMIN đã giao công việc trong dự án "REBRANDING BAO BÌ" cho bạn',
     tag: 'kcoffee-task-assigned-demo-1',
     url: '/tasks?task=demo-1',
+  },
+  {
+    key: 'campaign_subtask',
+    labelVi: 'Giao Subtask (Chiến dịch)',
+    labelEn: 'Campaign Subtask Assigned',
+    title: '[Campaign · Subtask] Kiểm tra mẫu in thử POSM Noel',
+    body: 'ADMIN đã giao subtask trong chiến dịch "NOEL 2026" cho bạn',
+    tag: 'kcoffee-campaign-subtask-demo-1b',
+    url: '/projects?campaign=demo-c1&subtask=demo-s1',
   },
   {
     key: 'task_comment',
     labelVi: 'Bình luận / Nhắc tên (@mention)',
     labelEn: 'Comment / @mention',
     title: '[Campaign] Rà soát bố cục bao bì Tết 2027',
-    body: 'Thái Đặng đã bình luận: "@BáchBảo check màu in giúp anh nhé"',
+    body: 'Thái Đặng đã bình luận: "@BáchBảo check màu in giúp anh nhé, bản final cần chốt trong chiều nay để kịp xưởng..."',
     tag: 'kcoffee-task-comment-demo-2',
     url: '/tasks?task=demo-2&focus=comments',
   },
@@ -98,7 +118,7 @@ const PUSH_PRESETS: PushPreset[] = [
     labelVi: 'Cập nhật tiến độ',
     labelEn: 'Progress Updated',
     title: '[Project] Chuẩn bị tài liệu bán hàng kênh MT',
-    body: 'Mai Phương đã cập nhật trạng thái công việc',
+    body: 'Mai Phương đã cập nhật trạng thái → Đang làm, hạn chót → 20/12/2026',
     tag: 'kcoffee-task-updated-demo-4',
     url: '/tasks?task=demo-4',
   },
