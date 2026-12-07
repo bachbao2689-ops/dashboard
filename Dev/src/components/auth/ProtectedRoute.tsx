@@ -4,6 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { isAdmin, canViewTeamManagement } from '../../lib/roleScope';
 import {ActionButton} from '../common/ActionButton';
 import {RefreshCw,LogOut} from '../common/icons';
+import { SESSION_EXPIRED_MESSAGE } from '../../lib/backendRequest';
 
 const AuthLoading: React.FC<{ message: string }> = ({ message }) => (
   <div role="status" className="grid min-h-screen place-items-center bg-slate-50 text-sm text-gray-500 dark:bg-[#0b1120] dark:text-gray-400">
@@ -35,12 +36,11 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
   if (loading||previewBusy) return <AuthLoading message={previewBusy?'Đang xác nhận phạm vi kiểm thử…':'Đang khởi tạo hệ thống…'} />;
 
-  if (authError || (user && !profile)) return <AuthUnavailable />;
-
-  if (!user) {
+  if (!user && (!authError || authError === SESSION_EXPIRED_MESSAGE)) {
     return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   }
 
+  if (authError || !profile) return <AuthUnavailable />;
   return <>{children}</>;
 };
 
