@@ -122,7 +122,7 @@ export const FloatingChatDock: React.FC = () => {
   const [bubbleMode, setBubbleMode] = useState<boolean>(() => readBubbleMode());
   const [uiMode, setUiMode] = useState<DockUiMode>(() => readDockUiMode());
   const messagesMap = useDmLatest(bubbleMode);
-  const unreadCounts = useChatUnreadCounts();
+  const unreadCounts = useChatUnreadCounts(bubbleMode);
   const [privacyBlur, setPrivacyBlur] = useState<boolean>(() => readPrivacyBlur());
   const [stackExpanded, setStackExpanded] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);

@@ -1,0 +1,32 @@
+name = "psc-dashboard-main"
+account_id = "656ae60c5867c22a75c3634be393b3ff"
+main = "production-worker.mjs"
+compatibility_date = "2026-12-07"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../dist-cloudflare-full"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/health", "/health/*", "/staff-activation"]
+
+[vars]
+GOOGLE_CLIENT_ID = "522638395885-kefmi5vinhmess6fko0q90l8l9pr7ap5.apps.googleusercontent.com"
+
+[[d1_databases]]
+binding = "PRODUCTION_DB"
+database_name = "psc-dashboard-production"
+database_id = "bec15d40-73ab-4283-9040-202fe9c5e3a1"
+remote = false
+
+[[ratelimits]]
+name = "AUTH_LIMITER"
+namespace_id = "910513"
+simple = { limit = 5, period = 60 }
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true

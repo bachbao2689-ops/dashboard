@@ -27,8 +27,8 @@ html[data-material="metal"][data-material]:not(.dark) :is(#sidebar, #rail, .app-
 html.dark[data-material="metal"][data-material] :is(#sidebar, #rail, .app-sidebar) .sb-sliding-active-pill {
   z-index: 2 !important;
   background: var(--lm-obsidian) !important;
-  border: 1px solid var(--metal-brand-rim) !important;
-  box-shadow: inset 0 1px 0 rgba(196, 230, 255, 0.26) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 1px 0 rgba(196, 230, 255, 0.22) !important;
 }
 html[data-material="metal"][data-material] .app-sidebar .has-sliding-pill > :not(.sb-sliding-active-pill):not(.sb-sliding-hover-pill) {
   position: relative;
@@ -53,23 +53,22 @@ html.dark[data-material="metal"][data-material] #rail :is(.railitem.on, .railite
 html[data-material="metal"][data-material]:not(.dark) #rail .rail-foot-btn.on,
 html.dark[data-material="metal"][data-material] #rail .rail-foot-btn.on {
   background: var(--lm-obsidian) !important;
-  border: 1px solid var(--metal-brand-rim) !important;
+  border-color: transparent !important;
   border-radius: 10px !important;
-  box-shadow: inset 0 1px 0 rgba(196, 230, 255, 0.26) !important;
+  box-shadow: inset 0 1px 0 rgba(196, 230, 255, 0.22) !important;
   color: #eef6ff !important;
 }
 html[data-material="metal"][data-material]:not(.dark) #rail .rail-foot-btn.on svg,
 html.dark[data-material="metal"][data-material] #rail .rail-foot-btn.on svg {
   color: #eef6ff !important;
 }
-html[data-material="metal"][data-material]:not(.dark) .app-sidebar :is(.sb-root-row.sidebar-link-active, .sb-root-row.sidebar-link-active:hover, .sidebar-link-active:not(.sb-profile-footer-card), .sidebar-link-active:not(.sb-profile-footer-card):hover),
-html.dark[data-material="metal"][data-material] .app-sidebar :is(.sb-root-row.sidebar-link-active, .sb-root-row.sidebar-link-active:hover, .sidebar-link-active:not(.sb-profile-footer-card), .sidebar-link-active:not(.sb-profile-footer-card):hover) {
+html[data-material="metal"][data-material]:not(.dark) .app-sidebar .has-sliding-pill :is(.sb-root-row.sidebar-link-active, .sb-root-row.sidebar-link-active:hover, .sidebar-link-active:not(.sb-profile-footer-card), .sidebar-link-active:not(.sb-profile-footer-card):hover),
+html.dark[data-material="metal"][data-material] .app-sidebar .has-sliding-pill :is(.sb-root-row.sidebar-link-active, .sb-root-row.sidebar-link-active:hover, .sidebar-link-active:not(.sb-profile-footer-card), .sidebar-link-active:not(.sb-profile-footer-card):hover) {
   position: relative;
   z-index: 3 !important;
-  background: var(--lm-obsidian) !important;
-  border: 1px solid var(--metal-brand-rim) !important;
-  border-radius: 10px !important;
-  box-shadow: inset 0 1px 0 rgba(196, 230, 255, 0.26) !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   color: #eef6ff !important;
 }
 html[data-material="metal"][data-material]:not(.dark) .app-sidebar :is(.sb-root-row.sidebar-link-active, .sb-root-row.sidebar-link-active:hover, .sidebar-link-active:not(.sb-profile-footer-card), .sidebar-link-active:not(.sb-profile-footer-card):hover) :is(span, svg),
@@ -135,6 +134,16 @@ html[data-material="metal"][data-material] :is(.dropdown-liquid-glass, .popup-li
   backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%)) !important;
   border-color: var(--material-rim) !important;
   box-shadow: inset 0 1px 1px var(--material-shine), 0 14px 38px -10px var(--material-depth) !important;
+}
+html:not(.dark)[data-material="metal"][data-material] :is(.dropdown-liquid-glass, .popup-liquid-glass, .modal-liquid-glass, [data-filter-popover="true"], [data-anchored-popover="true"]:not([role="alertdialog"]), [data-modal-surface="true"], .dashboard-detail-drawer, .smart-mention-popover, .notif-glass) {
+  background: linear-gradient(160deg, #ffffff 0%, #f8fbff 100%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-color: rgba(191, 219, 254, 0.9) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 24px 48px -12px rgba(15, 23, 42, 0.18),
+    0 8px 20px -6px rgba(0, 46, 109, 0.08) !important;
 }
 html[data-lg-mode="smooth"][data-material="metal"] :is(.app-sidebar-outer, .app-sidebar-inner, .chat-composer-bezel-outer, .chat-composer-bezel-inner, #rail, .app-sidebar.sb-work-flush, .dropdown-liquid-glass, .popup-liquid-glass, .modal-liquid-glass, .dashboard-detail-drawer, .home-widget-card, .smart-mention-popover, .notif-glass, .liquid-glass-header, .mobile-liquid-glass, .dashboard-frosted-glass) {
   -webkit-backdrop-filter: none !important;
@@ -272,15 +281,15 @@ html[data-material="metal"][data-material].dark :is(#rail, .app-sidebar.sb-work-
 html[data-material="metal"][data-material].dark .app-sidebar.sb-work-flush {
   border-left: 1px solid var(--line-dark-subtle) !important;
 }
-html[data-material="metal"][data-material]:not(.dark) .app-sidebar .sidebar-link-active:not(.sb-profile-footer-card),
-html.dark[data-material="metal"][data-material] .app-sidebar .sidebar-link-active:not(.sb-profile-footer-card),
-html[data-material="metal"][data-material]:not(.dark) .app-sidebar .sidebar-link-active:not(.sb-profile-footer-card):hover,
-html.dark[data-material="metal"][data-material] .app-sidebar .sidebar-link-active:not(.sb-profile-footer-card):hover {
+html[data-material="metal"][data-material]:not(.dark) .app-sidebar .sidebar-link-active:not(.sb-profile-footer-card):not(.has-sliding-pill *),
+html.dark[data-material="metal"][data-material] .app-sidebar .sidebar-link-active:not(.sb-profile-footer-card):not(.has-sliding-pill *),
+html[data-material="metal"][data-material]:not(.dark) .app-sidebar .sidebar-link-active:not(.sb-profile-footer-card):not(.has-sliding-pill *):hover,
+html.dark[data-material="metal"][data-material] .app-sidebar .sidebar-link-active:not(.sb-profile-footer-card):not(.has-sliding-pill *):hover {
   position: relative;
   isolation: isolate;
   border-radius: 10px !important;
   background: var(--lm-obsidian) !important;
-  border: 1px solid var(--metal-brand-rim) !important;
+  border-color: transparent !important;
   box-shadow: inset 0 1px 0 rgba(196, 230, 255, 0.26) !important;
   color: #eef6ff !important;
 }
@@ -1084,32 +1093,8 @@ html[data-material="metal"][data-material] .wf-scope-btn svg {
 /* ==========================================================================
    Cockpit Sliding Pill Tabs (/updates, /inbox, /home) & Active Filters
    ========================================================================== */
-html[data-material="metal"][data-material]:not(.dark) .main-shell .sb-sliding-active-pill,
-html.dark[data-material="metal"][data-material] .main-shell .sb-sliding-active-pill {
-  background: var(--lm-obsidian) !important;
-  border: 1px solid var(--metal-brand-rim) !important;
-  box-shadow: none !important;
-  border-radius: 8px !important;
-}
-
 html[data-material="metal"][data-material] .main-shell .sb-sliding-active-pill::before {
   opacity: 0;
-}
-
-html[data-material="metal"][data-material]:not(.dark) .main-shell :has(> .sb-sliding-active-pill) > :is(button[data-active="true"], button[aria-pressed="true"]):not([data-scope-kind="project"]):not([data-scope-kind="campaign"]),
-html.dark[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill) > :is(button[data-active="true"], button[aria-pressed="true"]):not([data-scope-kind="project"]):not([data-scope-kind="campaign"]) {
-  color: #eef6ff !important;
-}
-
-html[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill) > :is(button[data-active="true"], button[aria-pressed="true"]):not([data-scope-kind="project"]):not([data-scope-kind="campaign"]) svg {
-  color: currentColor !important;
-}
-
-html[data-material="metal"][data-material]:not(.dark) .main-shell .filter-dropdown-trigger:is([aria-expanded="true"], [data-active="true"], [data-filtered="true"]),
-html.dark[data-material="metal"][data-material] .main-shell .filter-dropdown-trigger:is([aria-expanded="true"], [data-active="true"], [data-filtered="true"]) {
-  background: var(--lm-obsidian) !important;
-  color: #eef6ff !important;
-  border-color: var(--metal-brand-rim) !important;
 }
 
 /* ==========================================================================
@@ -1180,12 +1165,23 @@ html.dark[data-material="metal"][data-material][data-lg-mode="smooth"] :is([data
   backdrop-filter: none !important;
 }
 
-html:not(.dark)[data-material="metal"][data-material]:not([data-lg-mode="smooth"]) :is(.home-widget-card:is(.hw-dragging-elastic, [data-overlapping="true"]), .dashboard-detail-drawer:not([data-lg-tint]), .dropdown-liquid-glass, [data-filter-popover="true"], [data-anchored-popover="true"]:not([role="alertdialog"]), .popup-liquid-glass, .modal-liquid-glass, [data-modal-surface="true"], .smart-mention-popover, .notif-glass) {
+html:not(.dark)[data-material="metal"][data-material]:not([data-lg-mode="smooth"]) .home-widget-card:is(.hw-dragging-elastic, [data-overlapping="true"]) {
   background: linear-gradient(var(--lg-sheen-angle, 155deg), rgb(255 255 255 / var(--lg-opacity, 0.76)), rgb(236 245 255 / calc(var(--lg-opacity, 0.76) * 0.92))) !important;
   -webkit-backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%)) !important;
   backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%)) !important;
   border-color: transparent !important;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07), 0 20px 44px rgba(15, 23, 42, 0.08) !important;
+}
+
+html:not(.dark)[data-material="metal"][data-material]:not([data-lg-mode="smooth"]) :is(.dashboard-detail-drawer:not([data-lg-tint]), .dropdown-liquid-glass, [data-filter-popover="true"], [data-anchored-popover="true"]:not([role="alertdialog"]), .popup-liquid-glass, .modal-liquid-glass, [data-modal-surface="true"], .smart-mention-popover, .notif-glass) {
+  background: linear-gradient(160deg, #ffffff 0%, #f8fbff 100%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-color: rgba(191, 219, 254, 0.9) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 24px 48px -12px rgba(15, 23, 42, 0.18),
+    0 8px 20px -6px rgba(0, 46, 109, 0.08) !important;
 }
 
 html.dark[data-material="metal"][data-material]:not([data-lg-mode="smooth"]) :is(.home-widget-card:is(.hw-dragging-elastic, [data-overlapping="true"]), .dashboard-detail-drawer:not([data-lg-tint]), .dropdown-liquid-glass, [data-filter-popover="true"], [data-anchored-popover="true"]:not([role="alertdialog"]), .popup-liquid-glass, .modal-liquid-glass, [data-modal-surface="true"], .smart-mention-popover, .notif-glass) {
@@ -1367,4 +1363,426 @@ html.dark[data-material="metal"][data-material] .kanban-drag-glass[data-board-ca
     border: none !important;
     box-shadow: none !important;
   }
+}
+
+/* ==========================================================================
+   Global Liquid Metal Blue Theme — Sliding Trays, Active Pills, Scope/Filter/Action Controls
+   (Settings-reactive: --lg-sheen-angle, --lg-rim-angle, --lg-rim-opacity, --lg-rim-width,
+    --lg-bevel-x/y, --lg-bounce-x/y, --lg-metal-intensity, --lg-blur, --lg-saturation, --lg-opacity)
+   ========================================================================== */
+html[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill) {
+  -webkit-backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+}
+
+html[data-material="metal"][data-material]:not(.dark) .main-shell :has(> .sb-sliding-active-pill) {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 145deg),
+    rgb(255 255 255 / calc(0.68 * var(--lg-opacity, 0.76))),
+    rgb(226 238 255 / calc(0.56 * var(--lg-opacity, 0.76)))
+  ) !important;
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(255, 255, 255, 0.85),
+    inset var(--lg-bevel-x-neg, 0.9px) var(--lg-bevel-y-neg, -0.9px) 1px rgba(0, 72, 168, 0.08);
+}
+
+html.dark[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill) {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 145deg),
+    rgb(18 33 56 / calc(0.75 * var(--lg-opacity, 0.76))),
+    rgb(10 20 36 / calc(0.85 * var(--lg-opacity, 0.76)))
+  ) !important;
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(203, 234, 255, 0.12),
+    inset var(--lg-bevel-x-neg, 0.9px) var(--lg-bevel-y-neg, -0.9px) 1px rgba(0, 0, 0, 0.45);
+}
+
+/* Default tone RGB for Metal sliding pills & controls */
+html[data-material="metal"][data-material]:not(.dark) .main-shell .sb-sliding-active-pill,
+html[data-material="metal"][data-material]:not(.dark) :is(#sidebar, #rail, .app-sidebar) .sb-sliding-active-pill {
+  --st-rgb: 37, 99, 235;
+}
+html.dark[data-material="metal"][data-material] .main-shell .sb-sliding-active-pill,
+html.dark[data-material="metal"][data-material] :is(#sidebar, #rail, .app-sidebar) .sb-sliding-active-pill {
+  --st-rgb: 14, 165, 233;
+}
+
+/* Status & scope tone overrides */
+html[data-material="metal"][data-material] .main-shell .sb-sliding-active-pill[data-tone="blue"] { --st-rgb: 37, 99, 235; }
+html[data-material="metal"][data-material] .main-shell .sb-sliding-active-pill[data-tone="sky"] { --st-rgb: 14, 165, 233; }
+html[data-material="metal"][data-material] .main-shell .sb-sliding-active-pill[data-tone="rose"] { --st-rgb: 244, 63, 94; }
+html[data-material="metal"][data-material] .main-shell .sb-sliding-active-pill[data-tone="emerald"] { --st-rgb: 16, 185, 129; }
+html[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill):has(> [data-scope-kind="project"][aria-pressed="true"]) > .sb-sliding-active-pill { --st-rgb: 124, 58, 237; }
+html[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill):has(> [data-scope-kind="campaign"][aria-pressed="true"]) > .sb-sliding-active-pill { --st-rgb: 217, 119, 6; }
+
+/* Active sliding pills: status/scope pills keep their semantic tint; default pills + sidebar/rail use Obsidian Liquid Metal */
+html:not(.dark)[data-material="metal"][data-material] .main-shell .sb-sliding-active-pill[data-tone],
+html:not(.dark)[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill):is(:has(> [data-scope-kind="project"][aria-pressed="true"]), :has(> [data-scope-kind="campaign"][aria-pressed="true"])) > .sb-sliding-active-pill {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 135deg),
+    rgba(255, 255, 255, calc(0.45 * var(--lg-opacity, 0.76))) 0%,
+    rgba(var(--st-rgb), calc(0.18 + 0.12 * var(--lg-opacity, 0.76))) 55%,
+    rgba(var(--st-rgb), 0.24) 100%
+  ) !important;
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(255, 255, 255, 0.85),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 8px -2px rgba(var(--st-rgb), calc(0.22 * var(--lg-metal-intensity, 0.77))),
+    0 3px 10px -3px rgba(var(--st-rgb), 0.25) !important;
+  border-radius: 8px !important;
+}
+
+html.dark[data-material="metal"][data-material] .main-shell .sb-sliding-active-pill[data-tone],
+html.dark[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill):is(:has(> [data-scope-kind="project"][aria-pressed="true"]), :has(> [data-scope-kind="campaign"][aria-pressed="true"])) > .sb-sliding-active-pill {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 135deg),
+    rgba(var(--st-rgb), calc(0.28 + 0.10 * var(--lg-opacity, 0.76))) 0%,
+    rgba(var(--st-rgb), 0.14) 55%,
+    rgba(255, 255, 255, 0.08) 100%
+  ) !important;
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(224, 242, 254, 0.22),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 10px -2px rgba(var(--st-rgb), calc(0.32 * var(--lg-metal-intensity, 0.77))),
+    0 4px 12px -3px rgba(var(--st-rgb), 0.32) !important;
+  border-radius: 8px !important;
+}
+
+/* Obsidian Liquid Metal for default active sliding pills across main-shell & sidebar/rail */
+html[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill):not(:has(> [data-scope-kind="project"][aria-pressed="true"])):not(:has(> [data-scope-kind="campaign"][aria-pressed="true"])) > .sb-sliding-active-pill:not([data-tone]),
+html[data-material="metal"][data-material] :is(#sidebar, #rail, .app-sidebar) .sb-sliding-active-pill {
+  background: var(--lm-obsidian) !important;
+  border-color: transparent !important;
+  box-shadow:
+    0 6px 16px -6px rgba(7, 24, 46, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  border-radius: 8px !important;
+}
+
+html.dark[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill):not(:has(> [data-scope-kind="project"][aria-pressed="true"])):not(:has(> [data-scope-kind="campaign"][aria-pressed="true"])) > .sb-sliding-active-pill:not([data-tone]),
+html.dark[data-material="metal"][data-material] :is(#sidebar, #rail, .app-sidebar) .sb-sliding-active-pill,
+html.dark[data-material="metal"][data-material] #rail .rail-foot-btn.on {
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(186, 230, 253, 0.24),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 10px -2px rgba(56, 189, 248, calc(0.24 * var(--lg-metal-intensity, 0.77))),
+    0 8px 20px -6px rgba(0, 0, 0, 0.55) !important;
+}
+
+html[data-material="metal"][data-material] :is(.main-shell, #sidebar, #rail, .app-sidebar) .sb-sliding-active-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--lg-rim-width, 0px);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: min(1, calc(var(--lg-rim-opacity, 0.35) * 1.15));
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--lg-rim-angle, 310deg) at 50% 50%,
+    rgba(255, 255, 255, 0.92) 0deg,
+    rgba(var(--st-rgb), 0.55) 65deg,
+    rgba(255, 255, 255, 0.18) 140deg,
+    rgba(255, 255, 255, 0.85) 210deg,
+    rgba(var(--st-rgb), 0.48) 290deg,
+    rgba(255, 255, 255, 0.92) 360deg
+  );
+}
+
+/* Readable #eef6ff text over Obsidian sliding pill */
+html:not(.dark)[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill) > :is(button[data-active="true"], button[aria-pressed="true"]):not([data-scope-kind="project"]):not([data-scope-kind="campaign"]):not([data-tone]),
+html.dark[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill) > :is(button[data-active="true"], button[aria-pressed="true"]):not([data-scope-kind="project"]):not([data-scope-kind="campaign"]):not([data-tone]) {
+  color: #eef6ff !important;
+}
+html[data-material="metal"][data-material] .main-shell :has(> .sb-sliding-active-pill) > :is(button[data-active="true"], button[aria-pressed="true"]):not([data-scope-kind="project"]):not([data-scope-kind="campaign"]):not([data-tone]) svg {
+  color: #eef6ff !important;
+}
+
+/* Primary Action Buttons (.hw-action-btn) & default pressed scope buttons -> Obsidian Liquid Metal [ + Thêm thiết bị ] */
+html[data-material="metal"][data-material] .main-shell :is(.hw-action-btn, .wf-scope-btn[aria-pressed="true"]:not([data-scope-kind="project"]):not([data-scope-kind="campaign"])) {
+  --st-rgb: 56, 189, 248;
+  position: relative;
+  background: var(--lm-obsidian) !important;
+  border-color: transparent !important;
+  box-shadow:
+    0 6px 16px -6px rgba(7, 24, 46, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  color: #eef6ff !important;
+}
+html.dark[data-material="metal"][data-material] .main-shell :is(.hw-action-btn, .wf-scope-btn[aria-pressed="true"]:not([data-scope-kind="project"]):not([data-scope-kind="campaign"]), .btn-add-new, .btn-new-task) {
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(186, 230, 253, 0.24),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 10px -2px rgba(56, 189, 248, calc(0.24 * var(--lg-metal-intensity, 0.77))),
+    0 8px 20px -6px rgba(0, 0, 0, 0.55) !important;
+}
+html[data-material="metal"][data-material] .main-shell :is(.hw-action-btn, .wf-scope-btn[aria-pressed="true"]:not([data-scope-kind="project"]):not([data-scope-kind="campaign"])) svg {
+  color: #eef6ff !important;
+}
+
+/* Active Filter Triggers (.filter-dropdown-trigger) -> fix icon blue on Light Metal & white on Dark Metal */
+html:not(.dark)[data-material="metal"][data-material] .main-shell .filter-dropdown-trigger:is([aria-expanded="true"], [data-active="true"], [data-filtered="true"]) {
+  --st-rgb: 37, 99, 235;
+  position: relative;
+  -webkit-backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  background: linear-gradient(
+    var(--lg-sheen-angle, 135deg),
+    rgba(255, 255, 255, calc(0.45 * var(--lg-opacity, 0.76))) 0%,
+    rgba(37, 99, 235, calc(0.18 + 0.12 * var(--lg-opacity, 0.76))) 55%,
+    rgba(37, 99, 235, 0.24) 100%
+  ) !important;
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(255, 255, 255, 0.85),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 8px -2px rgba(37, 99, 235, calc(0.22 * var(--lg-metal-intensity, 0.77))),
+    0 3px 10px -3px rgba(37, 99, 235, 0.22) !important;
+  color: #002e6d !important;
+}
+html:not(.dark)[data-material="metal"][data-material] .main-shell .filter-dropdown-trigger:is([aria-expanded="true"], [data-active="true"], [data-filtered="true"]) svg {
+  color: #002e6d !important;
+}
+
+html.dark[data-material="metal"][data-material] .main-shell .filter-dropdown-trigger:is([aria-expanded="true"], [data-active="true"], [data-filtered="true"]) {
+  --st-rgb: 14, 165, 233;
+  position: relative;
+  -webkit-backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%));
+  background: linear-gradient(
+    var(--lg-sheen-angle, 135deg),
+    rgba(14, 165, 233, calc(0.28 + 0.10 * var(--lg-opacity, 0.76))) 0%,
+    rgba(14, 165, 233, 0.14) 55%,
+    rgba(255, 255, 255, 0.08) 100%
+  ) !important;
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(224, 242, 254, 0.24),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 10px -2px rgba(14, 165, 233, calc(0.32 * var(--lg-metal-intensity, 0.77))),
+    0 4px 12px -3px rgba(14, 165, 233, 0.28) !important;
+  color: #eef6ff !important;
+}
+html.dark[data-material="metal"][data-material] .main-shell .filter-dropdown-trigger:is([aria-expanded="true"], [data-active="true"], [data-filtered="true"]) svg {
+  color: #eef6ff !important;
+}
+
+/* Scope buttons Project (violet) & Campaign (amber) keep semantic metallic tint */
+html[data-material="metal"][data-material] .main-shell .wf-scope-btn[data-scope-kind="project"][aria-pressed="true"] {
+  --st-rgb: 124, 58, 237;
+  position: relative;
+}
+html:not(.dark)[data-material="metal"][data-material] .main-shell .wf-scope-btn[data-scope-kind="project"][aria-pressed="true"] {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 135deg),
+    rgba(255, 255, 255, calc(0.45 * var(--lg-opacity, 0.76))) 0%,
+    rgba(124, 58, 237, calc(0.18 + 0.12 * var(--lg-opacity, 0.76))) 55%,
+    rgba(124, 58, 237, 0.24) 100%
+  ) !important;
+  border-color: transparent !important;
+  color: #5b21b6 !important;
+}
+html.dark[data-material="metal"][data-material] .main-shell .wf-scope-btn[data-scope-kind="project"][aria-pressed="true"] {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 135deg),
+    rgba(124, 58, 237, calc(0.28 + 0.10 * var(--lg-opacity, 0.76))) 0%,
+    rgba(124, 58, 237, 0.14) 55%,
+    rgba(255, 255, 255, 0.08) 100%
+  ) !important;
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(237, 233, 254, 0.22),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 10px -2px rgba(124, 58, 237, calc(0.32 * var(--lg-metal-intensity, 0.77))),
+    0 4px 12px -3px rgba(124, 58, 237, 0.28) !important;
+  color: #ede9fe !important;
+}
+
+html[data-material="metal"][data-material] .main-shell .wf-scope-btn[data-scope-kind="campaign"][aria-pressed="true"] {
+  --st-rgb: 217, 119, 6;
+  position: relative;
+}
+html:not(.dark)[data-material="metal"][data-material] .main-shell .wf-scope-btn[data-scope-kind="campaign"][aria-pressed="true"] {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 135deg),
+    rgba(255, 255, 255, calc(0.45 * var(--lg-opacity, 0.76))) 0%,
+    rgba(217, 119, 6, calc(0.18 + 0.12 * var(--lg-opacity, 0.76))) 55%,
+    rgba(217, 119, 6, 0.24) 100%
+  ) !important;
+  border-color: transparent !important;
+  color: #92400e !important;
+}
+html.dark[data-material="metal"][data-material] .main-shell .wf-scope-btn[data-scope-kind="campaign"][aria-pressed="true"] {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 135deg),
+    rgba(217, 119, 6, calc(0.28 + 0.10 * var(--lg-opacity, 0.76))) 0%,
+    rgba(217, 119, 6, 0.14) 55%,
+    rgba(255, 255, 255, 0.08) 100%
+  ) !important;
+  border-color: transparent !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(254, 243, 199, 0.22),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 10px -2px rgba(217, 119, 6, calc(0.32 * var(--lg-metal-intensity, 0.77))),
+    0 4px 12px -3px rgba(217, 119, 6, 0.28) !important;
+  color: #fef3c7 !important;
+}
+
+html[data-material="metal"][data-material] .main-shell :is(.wf-scope-btn[aria-pressed="true"], .filter-dropdown-trigger:is([aria-expanded="true"], [data-active="true"], [data-filtered="true"]), .hw-action-btn)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--lg-rim-width, 0px);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: min(1, calc(var(--lg-rim-opacity, 0) * 1.15));
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--lg-rim-angle, 310deg) at 50% 50%,
+    rgba(255, 255, 255, 0.92) 0deg,
+    rgba(var(--st-rgb), 0.55) 65deg,
+    rgba(255, 255, 255, 0.18) 140deg,
+    rgba(255, 255, 255, 0.85) 210deg,
+    rgba(var(--st-rgb), 0.48) 290deg,
+    rgba(255, 255, 255, 0.92) 360deg
+  );
+}
+
+/* ==========================================================================
+   Zero Static Stroke under Liquid Metal Blue (100% driven by Custom --lg-rim-*)
+   Only targets Theme Glass/Metal custom surfaces, trays, pills & custom buttons;
+   basic structural strokes (inputs, search, kbd, badges, inner rows, idle/secondary buttons) stay intact.
+   ========================================================================== */
+html[data-material="metal"][data-material] :is(
+  .home-widget-card,
+  .card-hub:not(.metal-fullbleed-list):not(:has(.task-list-table)):not(:has(table)),
+  .glass-panel:not(.metal-fullbleed-list):not(:has(.task-list-table)):not(:has(table)),
+  .wf-apple-liquid-glass,
+  [data-board-card="true"],
+  .liquid-glass-header,
+  #rail,
+  #sidebar:not(.sb-work-flush),
+  .app-sidebar:not(.sb-work-flush),
+  .app-sidebar-outer,
+  .app-sidebar-inner,
+  .dashboard-frosted-glass,
+  .mobile-liquid-glass,
+  .modal-liquid-glass,
+  [data-modal-surface="true"],
+  .popup-liquid-glass,
+  [data-filter-popover="true"],
+  [data-anchored-popover="true"]:not([role="alertdialog"]),
+  .dropdown-liquid-glass,
+  .dashboard-detail-drawer,
+  .smart-mention-popover,
+  .notif-glass,
+  .home-sliding-tabs,
+  .wf-scope-switcher,
+  .main-shell :has(> .sb-sliding-active-pill),
+  .sb-sliding-active-pill,
+  #rail .railitem.on,
+  #rail .rail-foot-btn.on,
+  .app-sidebar .sidebar-link-active,
+  .hw-action-btn,
+  .btn-add-new,
+  .btn-new-task,
+  .wf-scope-btn[aria-pressed="true"],
+  .filter-dropdown-trigger:is([aria-expanded="true"], [data-active="true"], [data-filtered="true"]),
+  .workflow-management-page :is(button.bg-\[\#002e6d\], button.dark\:bg-\[\#0055b8\])
+) {
+  border-color: transparent !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+/* ==========================================================================
+   Workflow Management (/workflow) — Liquid Metal Blue Surface, Cards & Buttons
+   ========================================================================== */
+html[data-material="metal"][data-material] .workflow-management-page :is(.wf-apple-liquid-glass, .wf-scope-switcher) {
+  position: relative;
+  -webkit-backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%)) !important;
+  backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-saturation, 160%)) !important;
+}
+
+html:not(.dark)[data-material="metal"][data-material] .workflow-management-page :is(.wf-apple-liquid-glass, .wf-scope-switcher) {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 155deg),
+    rgb(255 255 255 / var(--lg-opacity, 0.76)),
+    rgb(236 245 255 / calc(var(--lg-opacity, 0.76) * 0.9))
+  ) !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgb(255 255 255 / calc(0.76 + 0.24 * var(--lg-metal-intensity, 0.77))),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 10px -2px rgb(56 152 255 / calc(0.15 * var(--lg-bg-glow-strength, 1) * (0.45 + 0.75 * var(--lg-metal-intensity, 0.77)))),
+    inset var(--lg-bevel-x-neg, 0.9px) var(--lg-bevel-y-neg, -0.9px) 1px rgb(0 72 168 / calc(0.06 + 0.13 * var(--lg-metal-intensity, 0.77))),
+    0 8px 22px -10px rgb(0 46 109 / calc(0.11 + 0.10 * var(--lg-metal-intensity, 0.77))) !important;
+}
+
+html.dark[data-material="metal"][data-material] .workflow-management-page :is(.wf-apple-liquid-glass, .wf-scope-switcher) {
+  background: linear-gradient(
+    var(--lg-sheen-angle, 155deg),
+    rgb(24 43 66 / var(--lg-opacity, 0.72)),
+    rgb(11 22 38 / min(0.96, calc(var(--lg-opacity, 0.72) + 0.08)))
+  ) !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgb(203 234 255 / calc(0.10 + 0.26 * var(--lg-metal-intensity, 0.77))),
+    inset var(--lg-bounce-x, -3px) var(--lg-bounce-y, 3px) 12px -2px rgb(56 189 248 / calc(0.14 * var(--lg-bg-glow-strength, 1) * (0.40 + 0.80 * var(--lg-metal-intensity, 0.77)))),
+    inset var(--lg-bevel-x-neg, 0.9px) var(--lg-bevel-y-neg, -0.9px) 1px rgba(0, 0, 0, 0.45),
+    0 14px 36px rgba(0, 0, 0, 0.32) !important;
+}
+
+/* Primary / active buttons inside /workflow (Performance ^, + Tạo, etc.) -> Obsidian Metal */
+html[data-material="metal"][data-material] .workflow-management-page :is(button.bg-\[\#002e6d\], button.dark\:bg-\[\#0055b8\]) {
+  --st-rgb: 56, 189, 248;
+  position: relative;
+  background: var(--lm-obsidian) !important;
+  border-color: transparent !important;
+  color: #eef6ff !important;
+  box-shadow:
+    inset var(--lg-bevel-x, -1.1px) var(--lg-bevel-y, 1.1px) 0 rgba(186, 230, 253, 0.22),
+    0 6px 16px -6px rgba(7, 24, 46, 0.42) !important;
+}
+html[data-material="metal"][data-material] .workflow-management-page :is(button.bg-\[\#002e6d\], button.dark\:bg-\[\#0055b8\]) svg {
+  color: #eef6ff !important;
+}
+
+html[data-material="metal"][data-material] .workflow-management-page :is(.wf-apple-liquid-glass, .wf-scope-switcher, button.bg-\[\#002e6d\], button.dark\:bg-\[\#0055b8\])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--lg-rim-width, 0px);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: min(1, calc(var(--lg-rim-opacity, 0) * 1.15));
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--lg-rim-angle, 310deg) at 50% 50%,
+    rgba(255, 255, 255, 0.92) 0deg,
+    rgba(56, 189, 248, 0.45) 65deg,
+    rgba(255, 255, 255, 0.18) 140deg,
+    rgba(255, 255, 255, 0.85) 210deg,
+    rgba(56, 189, 248, 0.40) 290deg,
+    rgba(255, 255, 255, 0.92) 360deg
+  );
+}
+
+/* Keep sidebar active item transparent inside .has-sliding-pill so .sb-sliding-active-pill renders cleanly */
+html[data-material="metal"][data-material] .app-sidebar .has-sliding-pill :is(.sb-root-row.sidebar-link-active, .sb-root-row.sidebar-link-active:hover, .sidebar-link-active:not(.sb-profile-footer-card), .sidebar-link-active:not(.sb-profile-footer-card):hover) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #eef6ff !important;
+}
+
+/* Vertical divider line between GlobalRail (#rail) and Sidebar (.app-sidebar.sb-work-flush) */
+html:not(.dark)[data-material="metal"][data-material] .app-sidebar.sb-work-flush {
+  border-left: 1px solid rgba(15, 23, 42, 0.14) !important;
+}
+html.dark[data-material="metal"][data-material] .app-sidebar.sb-work-flush {
+  border-left: 1px solid rgba(148, 163, 184, 0.26) !important;
 }

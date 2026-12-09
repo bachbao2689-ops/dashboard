@@ -7,6 +7,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { GlobalRail } from './GlobalRail';
 import { MobileNav } from './MobileNav';
+import { PushNotificationPrompt } from '../features/notifications/PushNotificationPrompt';
 import { MobileTopBar } from './MobileTopBar';
 import { useUiStore } from '../../store/uiStore';
 import {PageErrorBoundary} from '../common/PageErrorBoundary';
@@ -104,7 +105,7 @@ export const DashboardLayout: React.FC = () => {
                   : isMobileHome
                   ? "px-0 pt-[calc(62px+env(safe-area-inset-top,0px))] pb-0 xl:px-5 xl:py-4"
                   : isMobileChatRoom
-                  ? "px-0 pt-[calc(6px+env(safe-area-inset-top,0px))] pb-[calc(6px+env(safe-area-inset-bottom,0px))] xl:px-5 xl:py-4 xl:pb-4"
+                  ? "px-0 pt-[calc(6px+env(safe-area-inset-top,0px))] pb-0 xl:px-5 xl:py-4 xl:pb-4"
                   : isChatRoute
                   ? "px-2 sm:px-3 pt-[calc(62px+env(safe-area-inset-top,0px))] pb-[calc(82px+env(safe-area-inset-bottom,0px))] xl:px-5 xl:py-4 xl:pb-4"
                   : "px-3 sm:px-4 pt-[calc(62px+env(safe-area-inset-top,0px))] xl:px-5 xl:py-4 pb-[calc(100px+env(safe-area-inset-bottom,0px))] xl:pb-8"
@@ -121,6 +122,7 @@ export const DashboardLayout: React.FC = () => {
         </div>
         <MobileNav scrollHidden={mobileChromeHidden || isScanMode} />
       </div>
+      <PushNotificationPrompt />
       <div className="hidden xl:contents"><FloatingChatDock /></div>
     </>
   );

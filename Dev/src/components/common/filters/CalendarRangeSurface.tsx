@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from '../icons';
+import { ChevronDown, ChevronLeft, ChevronRight } from '../icons';
 import { useTranslation } from '../../../i18n/translations';
 
 export type CalendarTheme = 'amber' | 'emerald' | 'blue' | 'violet';
@@ -41,6 +41,14 @@ const MONTHS_VI = [
 const MONTHS_EN = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
+];
+const MONTHS_SHORT_VI = [
+  'Thg 1', 'Thg 2', 'Thg 3', 'Thg 4', 'Thg 5', 'Thg 6',
+  'Thg 7', 'Thg 8', 'Thg 9', 'Thg 10', 'Thg 11', 'Thg 12',
+];
+const MONTHS_SHORT_EN = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const WEEKDAYS_EN = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -99,6 +107,7 @@ export const CalendarRangeSurface: React.FC<CalendarRangeSurfaceProps> = ({
   const anchorInitial = parseIso(customStartDate || displayStartDate) || new Date();
   const [viewYear, setViewYear] = useState(anchorInitial.getFullYear());
   const [viewMonth, setViewMonth] = useState(anchorInitial.getMonth());
+  const [showMonthYearPicker, setShowMonthYearPicker] = useState(false);
   const [tempStart, setTempStart] = useState(customStartDate || '');
   const [tempEnd, setTempEnd] = useState(customEndDate || '');
   const [activeField, setActiveField] = useState<'start' | 'end'>(
@@ -209,6 +218,10 @@ export const CalendarRangeSurface: React.FC<CalendarRangeSurfaceProps> = ({
 
   const prevMonth = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (showMonthYearPicker) {
+      setViewYear((y) => y - 1);
+      return;
+    }
     if (viewMonth === 0) {
       setViewMonth(11);
       setViewYear((y) => y - 1);
@@ -219,6 +232,10 @@ export const CalendarRangeSurface: React.FC<CalendarRangeSurfaceProps> = ({
 
   const nextMonth = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (showMonthYearPicker) {
+      setViewYear((y) => y + 1);
+      return;
+    }
     if (viewMonth === 11) {
       setViewMonth(0);
       setViewYear((y) => y + 1);
@@ -344,18 +361,35 @@ export const CalendarRangeSurface: React.FC<CalendarRangeSurfaceProps> = ({
         </div>
 
         <div className="cal-matrix-header">
-          <div className="cal-month-title">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowMonthYearPicker((v) => !v);
+            }}
+            aria-expanded={showMonthYearPicker}
+            title={isEn ? 'Select month & year' : 'Chọn nhanh tháng & năm'}
+            className="cal-month-title inline-grid grid-flow-col auto-cols-max items-center gap-1 px-1.5 py-0.5 -ml-1.5 rounded-[7px] hover:bg-slate-100/90 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+          >
             <span className="cal-month-name">
               {(isEn ? MONTHS_EN : MONTHS_VI)[viewMonth]}
             </span>{' '}
             <span className="cal-month-year">{viewYear}</span>
-          </div>
+            <ChevronDown
+              size={12}
+              className={`text-slate-400 transition-transform duration-200 ${showMonthYearPicker ? 'rotate-180' : ''}`}
+            />
+          </button>
           <div className="cal-nav-group">
             <button
               type="button"
               onClick={prevMonth}
               className="cal-nav"
-              aria-label={isEn ? 'Previous month' : 'Tháng trước'}
+              aria-label={
+                showMonthYearPicker
+                  ? isEn ? 'Previous year' : 'Năm trước'
+                  : isEn ? 'Previous month' : 'Tháng trước'
+              }
             >
               <ChevronLeft size={13} />
             </button>
@@ -363,20 +397,74 @@ export const CalendarRangeSurface: React.FC<CalendarRangeSurfaceProps> = ({
               type="button"
               onClick={nextMonth}
               className="cal-nav"
-              aria-label={isEn ? 'Next month' : 'Tháng tiếp theo'}
+              aria-label={
+                showMonthYearPicker
+                  ? isEn ? 'Next year' : 'Năm sau'
+                  : isEn ? 'Next month' : 'Tháng tiếp theo'
+              }
             >
               <ChevronRight size={13} />
             </button>
           </div>
         </div>
 
-        <div className="cal-weekdays">
-          {(isEn ? WEEKDAYS_EN : WEEKDAYS_VI).map((d, idx) => (
-            <span key={`${d}-${idx}`}>{d}</span>
-          ))}
-        </div>
+        {showMonthYearPicker ? (
+          <div className="py-1.5 grid gap-1.5" onClick={(e) => e.stopPropagation()}>
+            <div className="grid grid-cols-5 gap-1">
+              {[viewYear - 2, viewYear - 1, viewYear, viewYear + 1, viewYear + 2].map((yr) => {
+                const active = yr === viewYear;
+                return (
+                  <button
+                    key={yr}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setViewYear(yr);
+                    }}
+                    className={`py-1.5 rounded-[7px] text-[11px] font-bold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#002e6d] text-white dark:bg-sky-500 dark:text-white shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {yr}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 mt-2">
+              {(isEn ? MONTHS_SHORT_EN : MONTHS_SHORT_VI).map((mLabel, mIdx) => {
+                const active = mIdx === viewMonth;
+                return (
+                  <button
+                    key={mLabel}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setViewMonth(mIdx);
+                      setShowMonthYearPicker(false);
+                    }}
+                    className={`py-2 rounded-[8px] text-xs font-semibold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#002e6d] text-white border-[#002e6d] dark:bg-sky-500 dark:border-sky-500 dark:text-white shadow-2xs'
+                        : 'bg-slate-50/80 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200/70 dark:border-slate-700/60 hover:bg-blue-50 dark:hover:bg-sky-950/50 hover:border-blue-300/70 dark:hover:border-sky-500/40'
+                    }`}
+                  >
+                    {mLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="cal-weekdays">
+              {(isEn ? WEEKDAYS_EN : WEEKDAYS_VI).map((d, idx) => (
+                <span key={`${d}-${idx}`}>{d}</span>
+              ))}
+            </div>
 
-        <div className="cal-grid" onMouseLeave={() => setHoverDate('')}>
+            <div className="cal-grid" onMouseLeave={() => setHoverDate('')}>
           {Array.from({ length: firstDayOfWeek }).map((_, i) => (
             <span key={`empty-${i}`} className="cal-day cal-empty" aria-hidden="true" />
           ))}
@@ -425,7 +513,9 @@ export const CalendarRangeSurface: React.FC<CalendarRangeSurfaceProps> = ({
               </button>
             );
           })}
-        </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* 3. Footer Tray: Compact Quick Filter Pills + Clear */}

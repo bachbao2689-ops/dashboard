@@ -8,7 +8,10 @@
     "dev:local": "npm run dev --prefix Dev -- --host 0.0.0.0 --port 5174 --strictPort",
     "local:migrate": "node scripts/local-migrate.mjs",
     "dev": "npm run dev:local",
-    "local:check": "node scripts/check-local-backend.mjs"
+    "local:check": "node scripts/check-local-backend.mjs",
+    "dev:cf": "node scripts/cf-dev.mjs",
+    "deploy:cf": "node scripts/cf-deploy.mjs",
+    "seed:local": "node Data/import-local.mjs"
   },
   "engines": {
     "node": ">=22"

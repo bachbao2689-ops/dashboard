@@ -194,3 +194,39 @@
 .login-submit-btn:hover:not(:disabled) {
   background: linear-gradient(135deg, #27542d 0%, #17361d 100%);
 }
+
+.login-google-link {
+  width: 100%;
+  cursor: pointer;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #8e918f;
+  border-radius: 12px;
+  background: #131314;
+  color: #e3e3e3;
+  font-family: "Google Sans", Roboto, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.login-google-link:hover {
+  background: #232325;
+}
+
+.login-google-link:focus-visible {
+  outline: 2px solid #e3e3e3;
+  outline-offset: 3px;
+}
+
+.login-google-link img {
+  object-fit: contain;
+}

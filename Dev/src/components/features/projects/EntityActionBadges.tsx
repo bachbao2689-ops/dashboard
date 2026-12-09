@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Edit3, Settings, History, Lock, EyeOff, Trash2 } from '../../common/icons';
+import { Check, ChevronDown, Edit3, Settings, History, Lock, EyeOff, Trash2 } from '../../common/icons';
 import { FilterPopover } from '../../common/filters/FilterPopover';
 import { useTranslation } from '../../../i18n/translations';
-import { getStatusLabel, getStatusBadgeVisual, getStatusTextClass } from '../../../utils/statusTheme';
+import { getStatusLabel, getStatusBadgeVisual } from '../../../utils/statusTheme';
 import { priorityClass } from './projectPresentation';
 import { TaskActivityLogPopover } from '../tasks/TaskActivityLogPopover';
 import { StylizedPinIcon } from '../../common/StylizedPinIcon';
@@ -107,11 +107,34 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
   const currentStatus = (status || 'planning').toLowerCase();
 
   const priorityOptions = [
-    { value: 'urgent', label: isEn ? 'Urgent' : 'Khẩn cấp', dotClass: 'bg-rose-500' },
-    { value: 'high', label: isEn ? 'High' : 'Cao', dotClass: 'bg-red-500' },
-    { value: 'medium', label: isEn ? 'Medium' : 'Trung bình', dotClass: 'bg-amber-500' },
-    { value: 'low', label: isEn ? 'Low' : 'Thấp', dotClass: 'bg-slate-500' },
+    { value: 'urgent', label: isEn ? 'Urgent' : 'Khẩn cấp', dotClass: 'bg-red-500', pillClass: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/25' },
+    { value: 'high', label: isEn ? 'High' : 'Cao', dotClass: 'bg-rose-500', pillClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25' },
+    { value: 'medium', label: isEn ? 'Medium' : 'Trung bình', dotClass: 'bg-amber-500', pillClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25' },
+    { value: 'low', label: isEn ? 'Low' : 'Thấp', dotClass: 'bg-blue-500', pillClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/25' },
   ];
+
+  const statusToneFor = (val: string): { pill: string; dot: string } => {
+    const norm = (val || '').toLowerCase().trim().replace(/[ _]+/g, '-');
+    if (norm === 'planning' || norm === 'planned' || norm === 'backlog') {
+      return { pill: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/25', dot: 'bg-purple-500' };
+    }
+    if (['draft', 'todo', 'to-do', 'not-started', 'chưa-bắt-đầu'].includes(norm)) {
+      return { pill: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-400/25', dot: 'bg-slate-400' };
+    }
+    if (['active', 'in-progress', 'doing', 'đang-làm', 'đang-thực-hiện'].includes(norm)) {
+      return { pill: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25', dot: 'bg-sky-500' };
+    }
+    if (['pending-approval', 'in-qa', 'in-review', 'review', 'chờ-duyệt'].includes(norm)) {
+      return { pill: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25', dot: 'bg-amber-500' };
+    }
+    if (['on-hold', 'paused', 'holding', 'tạm-dừng'].includes(norm)) {
+      return { pill: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25', dot: 'bg-rose-500' };
+    }
+    if (['completed', 'done', 'complete', 'hoàn-thành'].includes(norm)) {
+      return { pill: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25', dot: 'bg-emerald-500' };
+    }
+    return { pill: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-400/25', dot: 'bg-slate-400' };
+  };
 
   const defaultStatusOptions: StatusOption[] = [
     { value: 'draft', label: isEn ? 'Draft / To-do' : 'Bản nháp', dotClass: 'bg-slate-400' },
@@ -165,6 +188,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
           aria-haspopup="listbox"
           title={isEn ? 'Change priority' : 'Đổi mức ưu tiên'}
         >
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${currentPriorityOpt.dotClass}`} />
           <span>{currentPriorityOpt.label}</span>
           {canManage && onPriorityChange && (
             <ChevronDown
@@ -180,28 +204,35 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
             panelRef={priorityPanelRef}
             align="left"
             onClose={() => setPriorityOpen(false)}
-            className="w-36 p-1 grid gap-0.5"
+            className="w-40 p-1.5 grid gap-0.5"
             role="listbox"
           >
-            {priorityOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => {
-                  setPriorityOpen(false);
-                  if (opt.value !== currentPriority) {
-                    onPriorityChange?.(opt.value);
-                  }
-                }}
-                className={`w-full text-left px-3 py-1.5 rounded-[7px] text-xs font-medium border border-transparent grid grid-cols-[minmax(0,1fr)] items-center transition-colors ${
-                  currentPriority === opt.value
-                    ? 'bg-primary/10 text-primary dark:text-blue-300 dark:bg-blue-950/40 font-bold'
-                    : 'text-gray-700 dark:text-gray-200 hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30'
-                }`}
-              >
-                <span className="truncate">{opt.label}</span>
-              </button>
-            ))}
+            {priorityOptions.map((opt) => {
+              const selected = currentPriority === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setPriorityOpen(false);
+                    if (!selected) {
+                      onPriorityChange?.(opt.value);
+                    }
+                  }}
+                  className={`w-full text-left px-2 py-1.5 rounded-[7px] border border-transparent grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-primary/5 dark:bg-primary/15'
+                      : 'hover:bg-slate-100/80 dark:hover:bg-slate-700/60'
+                  }`}
+                >
+                  <span className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border w-fit max-w-full justify-self-start whitespace-nowrap ${opt.pillClass}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${opt.dotClass}`} />
+                    <span className="truncate">{opt.label}</span>
+                  </span>
+                  {selected && <Check size={12} className="text-primary dark:text-blue-400 shrink-0" />}
+                </button>
+              );
+            })}
           </FilterPopover>
         )}
       </div>
@@ -229,6 +260,7 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
             aria-haspopup="listbox"
             title={isStatusLockedForStaff ? restrictedTooltip : (isEn ? 'Change status' : 'Đổi trạng thái')}
           >
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusToneFor(currentStatus).dot}`} />
             <span>{currentStatusLabel}</span>
             {canChangeStatus && (
               <ChevronDown
@@ -244,47 +276,89 @@ export const EntityActionBadges: React.FC<EntityActionBadgesProps> = ({
               panelRef={statusPanelRef}
               align="left"
               onClose={() => setStatusOpen(false)}
-              className="w-44 p-1 grid gap-0.5"
+              className="w-[196px] p-1.5 grid gap-0.5"
               role="listbox"
             >
-              {statusOptions.map((opt) => {
-                const isSelected =
-                  currentStatus === opt.value ||
-                  (opt.value === 'draft' && (currentStatus === 'todo' || currentStatus === 'not_started' || currentStatus === 'chưa bắt đầu')) ||
-                  (opt.value === 'active' && (currentStatus === 'in_progress' || currentStatus === 'doing')) ||
-                  (opt.value === 'planning' && (currentStatus === 'planned' || currentStatus === 'backlog')) ||
-                  (opt.value === 'pending_approval' && (currentStatus === 'in_qa' || currentStatus === 'in_review' || currentStatus === 'review' || currentStatus === 'pending-approval' || currentStatus === 'chờ duyệt')) ||
-                  (opt.value === 'on_hold' && (currentStatus === 'paused' || currentStatus === 'on-hold')) ||
-                  (opt.value === 'completed' && (currentStatus === 'done' || currentStatus === 'complete'));
-                const isRestrictedOpt = qaOnly ? opt.value !== 'pending_approval' : (!canOperateClosing && isRestrictedClosingStatus(opt.value));
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    disabled={isRestrictedOpt}
-                    title={isRestrictedOpt ? restrictedTooltip : undefined}
-                    onClick={() => {
-                      if (isRestrictedOpt) return;
-                      setStatusOpen(false);
-                      if (!isSelected) {
-                        onStatusChange?.(opt.value);
-                      }
-                    }}
-                    className={`w-full text-left px-3 py-1.5 rounded-[7px] text-xs font-medium border border-transparent grid grid-cols-[1fr_auto] items-center gap-2 transition-colors ${
-                      isRestrictedOpt
-                        ? 'opacity-45 cursor-not-allowed text-gray-500 dark:text-slate-400'
-                        : `cursor-pointer ${
-                            isSelected
-                              ? 'bg-primary/10 text-primary dark:text-blue-300 dark:bg-blue-950/40 font-bold'
-                              : 'text-gray-700 dark:text-gray-200 hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30'
-                          }`
-                    }`}
-                  >
-                    <span className={`truncate ${getStatusTextClass(opt.value)}`}>{opt.label}</span>
-                    {isRestrictedOpt ? <Lock size={11} className="text-gray-400 justify-self-end" /> : <span className="w-3" />}
-                  </button>
-                );
-              })}
+              {(() => {
+                const normalize = (val: string) => (val || '').toLowerCase().trim().replace(/[ _]+/g, '-');
+                const groupKeyFor = (normOpt: string): 'todo' | 'in_progress' | 'complete' | 'other' => {
+                  if (['planning', 'draft', 'not-started', 'todo', 'to-do'].includes(normOpt)) return 'todo';
+                  if (['active', 'in-progress', 'doing', 'pending-approval', 'in-qa', 'in-review', 'review', 'on-hold', 'paused', 'holding'].includes(normOpt)) return 'in_progress';
+                  if (['completed', 'done', 'complete', 'canceled', 'cancelled'].includes(normOpt)) return 'complete';
+                  return 'other';
+                };
+                const groups: Array<{ key: string; label: string; items: StatusOption[] }> = [
+                  { key: 'todo', label: isEn ? 'To-do' : 'Cần làm', items: [] },
+                  { key: 'in_progress', label: isEn ? 'In progress' : 'Đang chạy', items: [] },
+                  { key: 'complete', label: isEn ? 'Complete' : 'Hoàn tất', items: [] },
+                  { key: 'other', label: '', items: [] },
+                ];
+                statusOptions.forEach((opt) => {
+                  groups.find((g) => g.key === groupKeyFor(normalize(opt.value)))?.items.push(opt);
+                });
+                return groups
+                  .filter((g) => g.items.length > 0)
+                  .map((group, groupIdx) => (
+                    <div
+                      key={group.key}
+                      className={groupIdx > 0 ? 'border-t border-slate-200/70 dark:border-slate-700/70 mt-1 pt-1 grid gap-0.5' : 'grid gap-0.5'}
+                    >
+                      {group.label && (
+                        <div className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          {group.label}
+                        </div>
+                      )}
+                      {group.items.map((opt) => {
+                        const isSelected =
+                          currentStatus === opt.value ||
+                          (opt.value === 'draft' && (currentStatus === 'todo' || currentStatus === 'not_started' || currentStatus === 'chưa bắt đầu')) ||
+                          (opt.value === 'active' && (currentStatus === 'in_progress' || currentStatus === 'doing')) ||
+                          (opt.value === 'planning' && (currentStatus === 'planned' || currentStatus === 'backlog')) ||
+                          (opt.value === 'pending_approval' && (currentStatus === 'in_qa' || currentStatus === 'in_review' || currentStatus === 'review' || currentStatus === 'pending-approval' || currentStatus === 'chờ duyệt')) ||
+                          (opt.value === 'on_hold' && (currentStatus === 'paused' || currentStatus === 'on-hold')) ||
+                          (opt.value === 'completed' && (currentStatus === 'done' || currentStatus === 'complete'));
+                        const isRestrictedOpt = qaOnly ? opt.value !== 'pending_approval' : (!canOperateClosing && isRestrictedClosingStatus(opt.value));
+                        const tone = statusToneFor(opt.value);
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            disabled={isRestrictedOpt}
+                            title={isRestrictedOpt ? restrictedTooltip : undefined}
+                            onClick={() => {
+                              if (isRestrictedOpt) return;
+                              setStatusOpen(false);
+                              if (!isSelected) {
+                                onStatusChange?.(opt.value);
+                              }
+                            }}
+                            className={`w-full text-left px-2 py-1.5 rounded-[7px] border border-transparent grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 transition-colors ${
+                              isRestrictedOpt
+                                ? 'opacity-45 cursor-not-allowed text-gray-500 dark:text-slate-400'
+                                : `cursor-pointer ${
+                                    isSelected
+                                      ? 'bg-primary/8 dark:bg-blue-950/40'
+                                      : 'hover:bg-slate-100/80 dark:hover:bg-sky-400/15'
+                                  }`
+                            }`}
+                          >
+                            <span className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border w-fit max-w-full justify-self-start whitespace-nowrap ${tone.pill}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`} />
+                              <span className="truncate">{opt.label}</span>
+                            </span>
+                            {isRestrictedOpt ? (
+                              <Lock size={11} className="text-gray-400 justify-self-end" />
+                            ) : isSelected ? (
+                              <Check size={12} className="text-primary dark:text-blue-400 shrink-0" />
+                            ) : (
+                              <span className="w-3" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ));
+              })()}
             </FilterPopover>
           )}
         </div>

@@ -278,6 +278,7 @@ export const Projects:React.FC=()=>{
 
   // Inline Creation: Đầu việc (Checklist item)
   const [creatingItemSubtaskId, setCreatingItemSubtaskId] = React.useState<string | null>(null);
+  const [quickEditChecklistItem, setQuickEditChecklistItem] = React.useState<{ subtaskId: string; itemId: string; field: 'pic' | 'priority' | 'qty' } | null>(null);
   const [newItemTitle, setNewItemTitle] = React.useState('');
   const [newItemDue, setNewItemDue] = React.useState('');
   const [newItemPriority, setNewItemPriority] = React.useState('medium');
@@ -562,6 +563,29 @@ export const Projects:React.FC=()=>{
     window.dispatchEvent(new Event('tasks:changed'));
   };
 
+  const handleQuickUpdateProjectChecklistItem = async (subtaskId: string, itemId: string, patch: Record<string, any>, successMsg?: string) => {
+    if (!profile?.id) return;
+    const currentList = projectSubtaskChecklistMap[subtaskId] || [];
+    const nextItems = currentList.map(item => item.id === itemId ? { ...item, ...patch } : item);
+    setProjectSubtaskChecklistMap(prev => ({ ...prev, [subtaskId]: nextItems }));
+    setQuickEditChecklistItem(null);
+    const { error } = await supabase.from('activity_log').insert({
+      workspace_id: '9000eae0-528c-47a2-b6f3-eba019d4edca',
+      user_id: profile.id,
+      action: 'details_updated',
+      entity_type: 'project_subtask',
+      entity_id: subtaskId,
+      metadata: { checklist_items: nextItems, is_internal_detail_sync: true },
+    });
+    if (error) {
+      setProjectSubtaskChecklistMap(prev => ({ ...prev, [subtaskId]: currentList }));
+      toast.error(lang === 'en' ? 'Cannot update subtask' : 'Không thể cập nhật subtask');
+      return;
+    }
+    if (successMsg) toast.success(successMsg);
+    window.dispatchEvent(new Event('tasks:changed'));
+  };
+
 
   const handleQuickCreateProjectChecklistItem = async (subtaskId: string, customTitle: string) => {
     if (!customTitle.trim() || !profile?.id) return;
@@ -671,13 +695,13 @@ export const Projects:React.FC=()=>{
 
         {/* Mobile Toolbar (Slide 4A): 3 tabs trượt hoặc 1 box filter trượt */}
         <div className="grid xl:hidden grid-cols-[minmax(0,1fr)_auto] items-center gap-2 w-full h-[36px] overflow-hidden no-crop-blur no-scroll-fade !backdrop-blur-none">
-          <div className="grid grid-flow-col auto-cols-max items-center min-w-0 h-[36px] overflow-hidden justify-self-start">
+          <div className="grid grid-flow-col auto-cols-max items-center min-w-0 min-h-[38px] py-0.5 justify-self-start">
             <div
               ref={mobileTabSurfaceRef}
-              className={`relative inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-[10px] bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 transition-[max-width,opacity,transform] duration-300 ease-out overflow-hidden whitespace-nowrap ${
+              className={`relative inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-[10px] bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 transition-[max-width,opacity,transform] duration-300 ease-out whitespace-nowrap ${
                 !mobileFilterOpen
-                  ? 'p-1 max-w-[340px] opacity-100 translate-x-0'
-                  : 'h-0 max-w-0 opacity-0 -translate-x-4 pointer-events-none !p-0 !border-0'
+                  ? 'p-1 max-w-[340px] opacity-100 translate-x-0 overflow-visible'
+                  : 'h-0 max-w-0 opacity-0 -translate-x-4 overflow-hidden pointer-events-none !p-0 !border-0'
               }`}
             >
               <div
@@ -844,7 +868,7 @@ export const Projects:React.FC=()=>{
         <div className="hidden xl:grid grid-flow-col auto-cols-max items-center justify-start gap-2 max-w-full overflow-x-auto no-scrollbar">
           {/* All, Projects, Campaigns với vỏ .wf-scope-switcher đồng bộ */}
           <SlidingToolbarGroup
-            className="wf-scope-switcher p-[1px] rounded-[8px] bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs inline-grid grid-flow-col auto-cols-max items-center gap-0.5 shrink-0"
+            className="wf-scope-switcher p-1 rounded-[9px] bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs inline-grid grid-flow-col auto-cols-max items-center gap-0.5 shrink-0"
             activeKey={entityFilter}
             showHoverPill={true}
             showActivePill={false}
@@ -1051,6 +1075,8 @@ export const Projects:React.FC=()=>{
         <div className="grid grid-cols-1 min-w-0 max-w-full space-y-6 pb-20 pr-1">
         {entityFilter !== 'project' && (
           <CampaignPanel
+            panelOpen={panelOpen}
+            detailPanelWidth={width}
             onSelect={(campaign) => { setSelected(null); setCreateOpen(false); setSelectedCampaign(campaign); }}
             filters={campaignFilters}
             rootCampaignIds={rootCampaignIds}
@@ -1716,9 +1742,8 @@ export const Projects:React.FC=()=>{
                           className="group bg-violet-50/20 dark:bg-[#071325]/70 hover:bg-violet-50/40 dark:hover:bg-[#0c1f3b] border-t border-dashed border-violet-200/50 dark:border-slate-800/80 transition-colors cursor-pointer"
                         >
                           {/* Cột 1: Title subtask thụt lề pl-12, dây dọc left-6 */}
-                          <td className="p-3 pl-10 relative overflow-hidden">
-                            
-                            <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 overflow-hidden">
+                          <td className="p-3 relative overflow-hidden">
+                            <div className="pl-7 grid grid-flow-col auto-cols-max items-center gap-1.5 overflow-hidden">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1899,9 +1924,8 @@ export const Projects:React.FC=()=>{
                                 className="group bg-violet-50/40 dark:bg-[#06101e] hover:bg-violet-50/60 dark:hover:bg-[#0a1e38] border-t border-dotted border-slate-200/80 dark:border-slate-800/80 transition-colors cursor-pointer"
                               >
                                 {/* Cột 1: Title đầu việc thụt lề sâu pl-20, dây nối left-6 & left-14 */}
-                                <td className="py-2 px-4 pl-16 relative overflow-hidden">
-                                  
-                                  <div className="grid grid-flow-col auto-cols-max items-center gap-2 overflow-hidden">
+                                <td className="py-2 px-4 relative overflow-hidden">
+                                  <div className="relative pl-16 grid grid-flow-col auto-cols-max items-center gap-2 overflow-hidden before:content-[''] before:absolute before:left-10 before:-top-2 before:-bottom-2 before:w-px before:bg-violet-300/70 dark:before:bg-slate-700/80 after:content-[''] after:absolute after:left-10 after:top-1/2 after:w-4 after:h-px after:bg-violet-300/70 dark:after:bg-slate-700/80">
                                     {/* Vòng tròn checkmark */}
                                     <button
                                       type="button"
@@ -1973,47 +1997,123 @@ export const Projects:React.FC=()=>{
                                   </button>
                                 </td>
 
-                                {/* Cột 2: OWNER / PIC */}
-                                <td className="py-2 px-4 overflow-hidden text-center">
+                                {/* Cột 2: OWNER / PIC (Quick Edit) */}
+                                <td className="py-2 px-4 overflow-hidden text-center" onClick={(e) => e.stopPropagation()}>
                                   <div className="grid place-content-center">
-                                    <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 mx-auto">
-                                      <Avatar
-                                        name={item.created_by_name || 'ADMIN'}
-                                        src={item.created_by_avatar || (people || []).find((p: any) => p.id === item.created_by || p.name === item.created_by_name)?.avatar_url}
-                                        className="w-5 h-5 text-[8.5px] border border-white dark:border-slate-900 shadow-2xs"
-                                      />
-                                      <span className="text-[11px] text-slate-700 dark:text-slate-300 truncate max-w-[110px]">
-                                        {item.created_by_name || 'ADMIN'}
-                                      </span>
-                                    </div>
+                                    {canManageProject(project) && quickEditChecklistItem?.itemId === item.id && quickEditChecklistItem?.field === 'pic' ? (
+                                      <select
+                                        autoFocus
+                                        value={String(item.assignee_id || '')}
+                                        onBlur={() => setQuickEditChecklistItem(null)}
+                                        onChange={(e) => {
+                                          const picked = (people || []).find((p: any) => String(p.id) === e.target.value);
+                                          void handleQuickUpdateProjectChecklistItem(
+                                            st.id,
+                                            item.id,
+                                            picked
+                                              ? { assignee_id: picked.id, assignee_name: picked.name, assignee_avatar: picked.avatar_url || null }
+                                              : { assignee_id: null, assignee_name: null, assignee_avatar: null },
+                                            lang === 'en' ? 'PIC updated' : 'Đã cập nhật người phụ trách'
+                                          );
+                                        }}
+                                        className="px-2 py-0.5 text-[11px] rounded-[6px] border border-violet-400 bg-white dark:bg-[#0a192f] text-slate-900 dark:text-white outline-none max-w-[140px]"
+                                      >
+                                        <option value="">{lang === 'en' ? '-- Unassigned --' : '-- Chưa giao --'}</option>
+                                        {(people || []).map((p: any) => (
+                                          <option key={p.id} value={String(p.id)}>{p.name}</option>
+                                        ))}
+                                      </select>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        disabled={!canManageProject(project)}
+                                        onClick={() => canManageProject(project) && setQuickEditChecklistItem({ subtaskId: st.id, itemId: item.id, field: 'pic' })}
+                                        title={canManageProject(project) ? (lang === 'en' ? 'Click to change PIC' : 'Bấm để đổi người phụ trách') : undefined}
+                                        className={`grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 mx-auto rounded-[6px] px-1.5 py-0.5 ${canManageProject(project) ? 'cursor-pointer hover:bg-violet-100/60 dark:hover:bg-slate-800/80 transition-colors' : 'cursor-default'}`}
+                                      >
+                                        <Avatar
+                                          name={item.assignee_name || item.created_by_name || 'ADMIN'}
+                                          src={item.assignee_avatar || item.created_by_avatar || (people || []).find((p: any) => p.id === (item.assignee_id || item.created_by) || p.name === (item.assignee_name || item.created_by_name))?.avatar_url}
+                                          className="w-5 h-5 text-[8.5px] border border-white dark:border-slate-900 shadow-2xs"
+                                        />
+                                        <span className="text-[11px] text-slate-700 dark:text-slate-300 truncate max-w-[110px]">
+                                          {item.assignee_name || item.created_by_name || 'ADMIN'}
+                                        </span>
+                                      </button>
+                                    )}
                                   </div>
                                 </td>
 
-                                {/* Cột 3: DATES */}
-                                <td className="py-2 px-4 overflow-hidden text-center text-[11px] text-slate-500 dark:text-slate-400">
+                                {/* Cột 3: DATES (Quick Edit) */}
+                                <td className="py-2 px-4 overflow-hidden text-center text-[11px] text-slate-500 dark:text-slate-400" onClick={(e) => e.stopPropagation()}>
                                   <div className="grid place-content-center">
-                                    <div className="grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 truncate mx-auto">
-                                      <span>{item.due_date ? dateValue(item.due_date) : (item.created_at ? dateValue(item.created_at) : '—')}</span>
+                                    <div className="tw-calendar-picker relative grid grid-flow-col auto-cols-max items-center justify-center gap-1.5 mx-auto">
+                                      <input
+                                        type="text"
+                                        id={`proj-chk-due-${item.id}`}
+                                        readOnly
+                                        disabled={!canManageProject(project)}
+                                        value={item.due_date ? dateValue(item.due_date) : (item.created_at ? dateValue(item.created_at) : '—')}
+                                        onClick={(e) => {
+                                          if (!canManageProject(project)) return;
+                                          e.stopPropagation();
+                                          (window as any).openCalendar?.({ displayId: `proj-chk-due-${item.id}`, mode: 'single' }, e);
+                                        }}
+                                        onChange={(e) => {
+                                          const iso = toIsoDate(e.target.value);
+                                          if (iso) {
+                                            void handleQuickUpdateProjectChecklistItem(st.id, item.id, { due_date: iso }, lang === 'en' ? 'Due date updated' : 'Đã cập nhật hạn chót');
+                                          }
+                                        }}
+                                        title={canManageProject(project) ? (lang === 'en' ? 'Click to change due date' : 'Bấm để đổi hạn chót') : undefined}
+                                        className={`w-[78px] bg-transparent text-center text-[11px] text-slate-600 dark:text-slate-300 rounded-[5px] px-1 py-0.5 outline-none ${canManageProject(project) ? 'cursor-pointer hover:bg-violet-100/60 dark:hover:bg-slate-800/80 hover:text-violet-600 dark:hover:text-violet-300 transition-colors' : 'cursor-default'}`}
+                                      />
                                       {item.due_date && getDueStatusLabel(item.due_date, item.completed ? 'completed' : 'todo', lang === 'en')}
                                     </div>
                                   </div>
                                 </td>
 
-                                {/* Cột 4: PRIORITY */}
-                                <td className="py-2 px-4 overflow-hidden text-center">
+                                {/* Cột 4: PRIORITY (Quick Edit) */}
+                                <td className="py-2 px-4 overflow-hidden text-center" onClick={(e) => e.stopPropagation()}>
                                   <div className="grid place-content-center">
-                                    <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-semibold capitalize whitespace-nowrap ${priorityClass(item.priority || 'medium')}`}>
-                                      {item.priority || 'medium'}
-                                    </span>
+                                    {canManageProject(project) && quickEditChecklistItem?.itemId === item.id && quickEditChecklistItem?.field === 'priority' ? (
+                                      <select
+                                        autoFocus
+                                        value={item.priority || 'medium'}
+                                        onBlur={() => setQuickEditChecklistItem(null)}
+                                        onChange={(e) => void handleQuickUpdateProjectChecklistItem(st.id, item.id, { priority: e.target.value }, lang === 'en' ? 'Priority updated' : 'Đã cập nhật ưu tiên')}
+                                        className="px-2 py-0.5 text-[10px] font-semibold rounded-[6px] border border-violet-400 bg-white dark:bg-[#0a192f] text-slate-900 dark:text-white outline-none"
+                                      >
+                                        <option value="low">Low</option>
+                                        <option value="medium">Medium</option>
+                                        <option value="high">High</option>
+                                        <option value="urgent">Urgent</option>
+                                      </select>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        disabled={!canManageProject(project)}
+                                        onClick={() => canManageProject(project) && setQuickEditChecklistItem({ subtaskId: st.id, itemId: item.id, field: 'priority' })}
+                                        title={canManageProject(project) ? (lang === 'en' ? 'Click to change priority' : 'Bấm để đổi ưu tiên') : undefined}
+                                        className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-semibold capitalize whitespace-nowrap ${canManageProject(project) ? 'cursor-pointer hover:ring-2 hover:ring-violet-400/40 transition-all' : 'cursor-default'} ${priorityClass(item.priority || 'medium')}`}
+                                      >
+                                        {item.priority || 'medium'}
+                                      </button>
+                                    )}
                                   </div>
                                 </td>
 
-                                {/* Cột 6: STATUS */}
-                                <td className="py-2 px-4 overflow-hidden text-center">
+                                {/* Cột 6: STATUS (Quick Toggle) */}
+                                <td className="py-2 px-4 overflow-hidden text-center" onClick={(e) => e.stopPropagation()}>
                                   <div className="grid place-content-center">
-                                    <span className={`px-2 py-0.5 rounded-[6px] text-[10px] font-bold ${item.completed ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50' : 'bg-slate-100 text-slate-600 dark:bg-[#0a192f] dark:text-slate-300 border border-slate-200 dark:border-slate-700/80'}`}>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleToggleProjectChecklistItem(st.id, item.id)}
+                                      title={lang === 'en' ? 'Click to toggle status' : 'Bấm để đổi trạng thái'}
+                                      className={`px-2 py-0.5 rounded-[6px] text-[10px] font-bold cursor-pointer transition-all hover:opacity-85 ${item.completed ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50' : 'bg-slate-100 text-slate-600 dark:bg-[#0a192f] dark:text-slate-300 border border-slate-200 dark:border-slate-700/80'}`}
+                                    >
                                       {item.completed ? (lang === 'en' ? 'Done' : 'Đã xong') : (lang === 'en' ? 'Todo' : 'Cần làm')}
-                                    </span>
+                                    </button>
                                   </div>
                                 </td>
 
@@ -2032,74 +2132,81 @@ export const Projects:React.FC=()=>{
 
                             {/* Thanh tạo đầu việc mới */}
                             <tr className="bg-violet-50/20 dark:bg-[#06101e] border-t border-dotted border-slate-200/60 dark:border-slate-800/60">
-                              <td colSpan={6} className="py-2 px-4 pl-16 relative">
-                                
+                              <td colSpan={6} className="py-2 px-4 relative">
+                                <div className="relative pl-16 before:content-[''] before:absolute before:left-10 before:-top-2 before:h-[calc(50%+0.5rem)] before:w-px before:bg-violet-300/70 dark:before:bg-slate-700/80 after:content-[''] after:absolute after:left-10 after:top-1/2 after:w-4 after:h-px after:bg-violet-300/70 dark:after:bg-slate-700/80">
                                 {creatingItemSubtaskId === st.id ? (
-                                  <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] items-center gap-2 p-2 rounded-[8px] bg-white dark:bg-[#0a192f] border border-violet-300/80 dark:border-violet-700/60 shadow-xs">
+                                  <div
+                                    style={panelOpen ? { maxWidth: `max(320px, calc(100vw - ${width + 380}px))` } : undefined}
+                                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 w-full"
+                                  >
                                     <input
                                       type="text"
                                       value={newItemTitle}
                                       onChange={(e) => setNewItemTitle(e.target.value)}
                                       placeholder={lang === 'en' ? 'Subtask title...' : 'Tiêu đề subtask mới...'}
-                                      className="px-2.5 py-1 text-xs rounded-[6px] border border-slate-300 dark:border-slate-700 bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-0"
+                                      className="w-full min-w-0 px-2.5 py-1.5 text-xs rounded-[6px] border border-slate-300/90 dark:border-slate-700 bg-white/70 dark:bg-[#0a192f]/70 text-slate-900 dark:text-white focus:outline-none focus:border-violet-400"
                                       autoFocus
                                       onKeyDown={(e) => {
-                                        if (e.key === 'Enter') void handleCreateProjectChecklistItem(st.id);
+                                        if (e.key === 'Enter' && newItemTitle.trim() && newItemDue) void handleCreateProjectChecklistItem(st.id);
                                         if (e.key === 'Escape') setCreatingItemSubtaskId(null);
                                       }}
                                     />
-                                    <div className="tw-calendar-picker relative">
+                                    <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                                      <div className="tw-calendar-picker relative">
+                                        <input
+                                          type="text"
+                                          id={`inline-proj-chk-due-${st.id}`}
+                                          readOnly
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            if ((window as any).openCalendar) {
+                                              (window as any).openCalendar({ displayId: `inline-proj-chk-due-${st.id}`, mode: 'single' }, e);
+                                            }
+                                          }}
+                                          value={newItemDue}
+                                          onChange={(e) => setNewItemDue(e.target.value)}
+                                          placeholder="dd/mm/yyyy"
+                                          className="w-24 px-1.5 py-1.5 text-[11px] rounded-[6px] border border-slate-300/90 dark:border-slate-700 bg-white/70 dark:bg-[#0a192f]/70 text-slate-700 dark:text-slate-300 cursor-pointer text-center"
+                                        />
+                                      </div>
+                                      <select
+                                        value={newItemPriority}
+                                        onChange={(e) => setNewItemPriority(e.target.value)}
+                                        className="px-2 py-1.5 text-[11px] rounded-[6px] border border-slate-300/90 dark:border-slate-700 bg-white/70 dark:bg-[#0a192f]/70 text-slate-700 dark:text-slate-300"
+                                      >
+                                        <option value="low">Low</option>
+                                        <option value="medium">Medium</option>
+                                        <option value="high">High</option>
+                                        <option value="urgent">Urgent</option>
+                                      </select>
                                       <input
-                                        type="text"
-                                        id={`inline-proj-chk-due-${st.id}`}
-                                        readOnly
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if ((window as any).openCalendar) {
-                                            (window as any).openCalendar({ displayId: `inline-proj-chk-due-${st.id}`, mode: 'single' }, e);
-                                          }
-                                        }}
-                                        value={newItemDue}
-                                        onChange={(e) => setNewItemDue(e.target.value)}
-                                        placeholder="dd/mm/yyyy"
-                                        className="w-28 px-2 py-1 text-[11px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-transparent text-slate-700 dark:text-slate-300 cursor-pointer text-center"
+                                        type="number"
+                                        value={newItemQuantity}
+                                        onChange={(e) => setNewItemQuantity(e.target.value)}
+                                        placeholder="SL"
+                                        className="w-14 px-2 py-1.5 text-[11px] rounded-[6px] border border-slate-300/90 dark:border-slate-700 bg-white/70 dark:bg-[#0a192f]/70 text-slate-700 dark:text-slate-300"
+                                        title="Sản lượng"
                                       />
+                                      {Boolean(newItemTitle.trim() && newItemDue) && (
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleCreateProjectChecklistItem(st.id)}
+                                          className="px-3 py-1.5 rounded-[6px] bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 transition-colors shadow-2xs cursor-pointer"
+                                        >
+                                          {lang === 'en' ? 'Add' : 'Thêm'}
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setCreatingItemSubtaskId(null);
+                                          setNewItemTitle('');
+                                        }}
+                                        className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                                      >
+                                        <X size={14} />
+                                      </button>
                                     </div>
-                                    <select
-                                      value={newItemPriority}
-                                      onChange={(e) => setNewItemPriority(e.target.value)}
-                                      className="px-2 py-1 text-[11px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-transparent text-slate-700 dark:text-slate-300"
-                                    >
-                                      <option value="low">Low</option>
-                                      <option value="medium">Medium</option>
-                                      <option value="high">High</option>
-                                      <option value="urgent">Urgent</option>
-                                    </select>
-                                    <input
-                                      type="number"
-                                      value={newItemQuantity}
-                                      onChange={(e) => setNewItemQuantity(e.target.value)}
-                                      placeholder="SL"
-                                      className="w-14 px-2 py-1 text-[11px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-transparent text-slate-700 dark:text-slate-300"
-                                      title="Sản lượng"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleCreateProjectChecklistItem(st.id)}
-                                      className="px-3 py-1 rounded-[6px] bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 transition-colors shadow-2xs cursor-pointer"
-                                    >
-                                      {lang === 'en' ? 'Add' : 'Thêm'}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setCreatingItemSubtaskId(null);
-                                        setNewItemTitle('');
-                                      }}
-                                      className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                                    >
-                                      <X size={14} />
-                                    </button>
                                   </div>
                                 ) : (
                                   <button
@@ -2117,6 +2224,7 @@ export const Projects:React.FC=()=>{
                                     <span>{lang === 'en' ? '+ Add Subtask' : '+ Thêm Subtask'}</span>
                                   </button>
                                 )}
+                                </div>
                               </td>
                             </tr>
                           </>
@@ -2127,77 +2235,85 @@ export const Projects:React.FC=()=>{
 
                   {/* Thanh tạo task mới cho Project */}
                   <tr className="bg-violet-50/15 dark:bg-[#071325]/50 border-t border-dashed border-violet-200/50 dark:border-slate-800/80">
-                    <td colSpan={6} className="py-2.5 px-4 pl-10 relative">
+                    <td colSpan={6} className="py-2.5 px-4 relative">
+                      <div className="pl-7">
                       {creatingSubtaskProjectId === project.id ? (
-                        <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] items-center gap-2 p-2.5 rounded-[8px] bg-white dark:bg-[#0a192f] border border-violet-300 dark:border-violet-700 shadow-sm">
+                        <div
+                          style={panelOpen ? { maxWidth: `max(320px, calc(100vw - ${width + 340}px))` } : undefined}
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 w-full"
+                        >
                           <input
                             type="text"
                             value={newSubtaskTitle}
                             onChange={(e) => setNewSubtaskTitle(e.target.value)}
                             placeholder={lang === 'en' ? 'Task title...' : 'Tiêu đề task mới...'}
-                            className="px-2.5 py-1 text-xs rounded-[6px] border border-slate-300 dark:border-slate-700 bg-transparent text-slate-900 dark:text-white focus:outline-none focus:ring-0"
+                            className="w-full min-w-0 px-2.5 py-1.5 text-xs rounded-[6px] border border-slate-300/90 dark:border-slate-700 bg-white/70 dark:bg-[#0a192f]/70 text-slate-900 dark:text-white focus:outline-none focus:border-violet-400"
                             autoFocus
                             onKeyDown={(e) => {
-                              if (e.key === 'Enter') void handleCreateProjectSubtask(project.id);
+                              if (e.key === 'Enter' && newSubtaskTitle.trim() && newSubtaskPic && newSubtaskDue) void handleCreateProjectSubtask(project.id);
                               if (e.key === 'Escape') setCreatingSubtaskProjectId(null);
                             }}
                           />
-                          <select
-                            value={newSubtaskPic}
-                            onChange={(e) => setNewSubtaskPic(e.target.value)}
-                            className="px-2 py-1 text-[11px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-transparent text-slate-700 dark:text-slate-300"
-                          >
-                            <option value="">{lang === 'en' ? '-- Select PIC --' : '-- Chọn PIC --'}</option>
-                            {(people || []).map((p: any) => (
-                              <option key={p.id} value={p.id}>{p.name}</option>
-                            ))}
-                          </select>
-                          <div className="tw-calendar-picker relative">
-                            <input
-                              type="text"
-                              id={`inline-proj-st-due-${project.id}`}
-                              readOnly
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if ((window as any).openCalendar) {
-                                  (window as any).openCalendar({ displayId: `inline-proj-st-due-${project.id}`, mode: 'single' }, e);
-                                }
+                          <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                            <select
+                              value={newSubtaskPic}
+                              onChange={(e) => setNewSubtaskPic(e.target.value)}
+                              className="max-w-[120px] px-1.5 py-1.5 text-[11px] rounded-[6px] border border-slate-300/90 dark:border-slate-700 bg-white/70 dark:bg-[#0a192f]/70 text-slate-700 dark:text-slate-300"
+                            >
+                              <option value="">{lang === 'en' ? '-- Select PIC --' : '-- Chọn PIC --'}</option>
+                              {(people || []).map((p: any) => (
+                                <option key={p.id} value={p.id}>{p.name}</option>
+                              ))}
+                            </select>
+                            <div className="tw-calendar-picker relative">
+                              <input
+                                type="text"
+                                id={`inline-proj-st-due-${project.id}`}
+                                readOnly
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if ((window as any).openCalendar) {
+                                    (window as any).openCalendar({ displayId: `inline-proj-st-due-${project.id}`, mode: 'single' }, e);
+                                  }
+                                }}
+                                value={newSubtaskDue}
+                                onChange={(e) => setNewSubtaskDue(e.target.value)}
+                                placeholder="dd/mm/yyyy"
+                                className="w-24 px-1.5 py-1.5 text-[11px] rounded-[6px] border border-slate-300/90 dark:border-slate-700 bg-white/70 dark:bg-[#0a192f]/70 text-slate-700 dark:text-slate-300 cursor-pointer text-center"
+                              />
+                            </div>
+                            <select
+                              value={newSubtaskPriority}
+                              onChange={(e) => setNewSubtaskPriority(e.target.value)}
+                              className="px-2 py-1.5 text-[11px] rounded-[6px] border border-slate-300/90 dark:border-slate-700 bg-white/70 dark:bg-[#0a192f]/70 text-slate-700 dark:text-slate-300"
+                            >
+                              <option value="low">Low</option>
+                              <option value="medium">Medium</option>
+                              <option value="high">High</option>
+                              <option value="urgent">Urgent</option>
+                            </select>
+                            {Boolean(newSubtaskTitle.trim() && newSubtaskPic && newSubtaskDue) && (
+                              <button
+                                type="button"
+                                onClick={() => void handleCreateProjectSubtask(project.id)}
+                                className="px-3 py-1.5 rounded-[6px] bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 transition-colors shadow-2xs cursor-pointer"
+                              >
+                                {lang === 'en' ? 'Create' : 'Tạo'}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCreatingSubtaskProjectId(null);
+                                setNewSubtaskTitle('');
+                                setNewSubtaskPic('');
+                                setNewSubtaskDue('');
                               }}
-                              value={newSubtaskDue}
-                              onChange={(e) => setNewSubtaskDue(e.target.value)}
-                              placeholder="dd/mm/yyyy"
-                              className="w-28 px-2 py-1 text-[11px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-transparent text-slate-700 dark:text-slate-300 cursor-pointer text-center"
-                            />
+                              className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                            >
+                              <X size={15} />
+                            </button>
                           </div>
-                          <select
-                            value={newSubtaskPriority}
-                            onChange={(e) => setNewSubtaskPriority(e.target.value)}
-                            className="px-2 py-1 text-[11px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-transparent text-slate-700 dark:text-slate-300"
-                          >
-                            <option value="low">Low</option>
-                            <option value="medium">Medium</option>
-                            <option value="high">High</option>
-                            <option value="urgent">Urgent</option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => void handleCreateProjectSubtask(project.id)}
-                            className="px-3 py-1 rounded-[6px] bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 transition-colors shadow-2xs cursor-pointer"
-                          >
-                            {lang === 'en' ? 'Create' : 'Tạo'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCreatingSubtaskProjectId(null);
-                              setNewSubtaskTitle('');
-                              setNewSubtaskPic('');
-                              setNewSubtaskDue('');
-                            }}
-                            className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                          >
-                            <X size={15} />
-                          </button>
                         </div>
                       ) : (
                         <button
@@ -2215,6 +2331,7 @@ export const Projects:React.FC=()=>{
                           <span>{lang === 'en' ? '+ Add Task' : '+ Thêm Task'}</span>
                         </button>
                       )}
+                    </div>
                     </td>
                   </tr>
                 </>
@@ -2725,89 +2842,88 @@ export const Projects:React.FC=()=>{
                                   )}
                                 </div>
 
-                                {/* Right: Subtask pill | Assignees (Avatar Stack), Priority, Due date & Hover Actions */}
-                                <div onClick={(e) => e.stopPropagation()} className="grid grid-flow-col auto-cols-max items-center shrink-0 self-end sm:self-auto ml-6 sm:ml-0 gap-1.5">
-                                  <div className="grid grid-flow-col auto-cols-max items-center gap-1.5">
-                                    {subtaskChecklistCounts?.[s.id]?.total > 0 && (() => {
-                                      const c = subtaskChecklistCounts[s.id];
-                                      const allDone = c.done === c.total;
-                                      return (
-                                        <>
-                                          <span className={`text-[10px] font-semibold whitespace-nowrap px-1.5 py-0.5 rounded-[5px] border shrink-0 ${
-                                            allDone
-                                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
-                                              : 'bg-sky-50 text-sky-600 border-sky-200/70 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60'
-                                          }`}>
-                                            {c.done}/{c.total} Sub
-                                          </span>
-                                          <span className="h-3.5 w-px bg-slate-300/80 dark:bg-slate-600/80 shrink-0" aria-hidden="true" />
-                                        </>
-                                      );
-                                    })()}
-                                    <button
-                                      type="button"
-                                      disabled={!canEditSub}
-                                      onClick={(e) => {
-                                        if (!canEditSub) return;
-                                        e.stopPropagation();
-                                        setSubtaskQuickEdit({ subtask: s, field: 'assignee', anchorEl: e.currentTarget });
-                                      }}
-                                      className={`inline-grid place-items-center ${canEditSub ? 'cursor-pointer hover:ring-2 hover:ring-primary/25 rounded-full transition-all' : 'cursor-default'}`}
-                                      title={canEditSub ? (lang === 'en' ? 'Click to assign' : 'Bấm để giao người thực hiện') : (s.assignee?.name || t('common.unassigned'))}
-                                    >
-                                      {s.assignee ? (
-                                        <div className="inline-grid grid-flow-col auto-cols-max -space-x-1.5 items-center p-0.5 rounded-full bg-gray-100/70 dark:bg-slate-700/60 border border-gray-200/60 dark:border-slate-600/60 shadow-2xs">
-                                          <Avatar
-                                            name={s.assignee.name}
-                                            src={s.assignee.avatar_url || undefined}
-                                            className="w-5 h-5 text-[8px] rounded-full shrink-0 border-2 border-white dark:border-slate-800 shadow-2xs"
-                                          />
-                                        </div>
-                                      ) : (
-                                        <span className="w-5 h-5 rounded-full grid place-items-center bg-gray-100 dark:bg-slate-700 text-gray-400 border border-dashed border-gray-300 dark:border-slate-600 shadow-2xs">
-                                          <User size={10} />
+                                {/* Right: Sub pill | PIC, Priority, Due date & Hover Actions */}
+                                <div onClick={(e) => e.stopPropagation()} className="inline-grid grid-flow-col auto-cols-max items-center justify-end gap-1.5 shrink-0 self-end sm:self-auto ml-6 sm:ml-0">
+                                  {subtaskChecklistCounts?.[s.id]?.total > 0 && (() => {
+                                    const c = subtaskChecklistCounts[s.id];
+                                    const allDone = c.done === c.total;
+                                    return (
+                                      <>
+                                        <span className={`text-[10px] font-semibold whitespace-nowrap px-1.5 py-0.5 rounded-[5px] border shrink-0 ${
+                                          allDone
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+                                            : 'bg-sky-50 text-sky-600 border-sky-200/70 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60'
+                                        }`}>
+                                          {c.done}/{c.total} Sub
                                         </span>
-                                      )}
-                                    </button>
+                                        <span className="h-3.5 w-px bg-slate-300/80 dark:bg-slate-600/80 shrink-0" aria-hidden="true" />
+                                      </>
+                                    );
+                                  })()}
 
+                                  <button
+                                    type="button"
+                                    disabled={!canEditSub}
+                                    onClick={(e) => {
+                                      if (!canEditSub) return;
+                                      e.stopPropagation();
+                                      setSubtaskQuickEdit({ subtask: s, field: 'assignee', anchorEl: e.currentTarget });
+                                    }}
+                                    className={`inline-grid place-items-center ${canEditSub ? 'cursor-pointer hover:ring-2 hover:ring-primary/25 rounded-full transition-all' : 'cursor-default'}`}
+                                    title={canEditSub ? (lang === 'en' ? 'Click to assign' : 'Bấm để giao người thực hiện') : (s.assignee?.name || t('common.unassigned'))}
+                                  >
+                                    {s.assignee ? (
+                                      <div className="inline-grid grid-flow-col auto-cols-max -space-x-1.5 items-center p-0.5 rounded-full bg-gray-100/70 dark:bg-slate-700/60 border border-gray-200/60 dark:border-slate-600/60 shadow-2xs">
+                                        <Avatar
+                                          name={s.assignee.name}
+                                          src={s.assignee.avatar_url || undefined}
+                                          className="w-5 h-5 text-[8px] rounded-full shrink-0 border-2 border-white dark:border-slate-800 shadow-2xs"
+                                        />
+                                      </div>
+                                    ) : (
+                                      <span className="w-5 h-5 rounded-full grid place-items-center bg-gray-100 dark:bg-slate-700 text-gray-400 border border-dashed border-gray-300 dark:border-slate-600 shadow-2xs">
+                                        <User size={10} />
+                                      </span>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    disabled={!canEditSub}
+                                    onClick={(e) => {
+                                      if (!canEditSub) return;
+                                      e.stopPropagation();
+                                      setSubtaskQuickEdit({ subtask: s, field: 'priority', anchorEl: e.currentTarget });
+                                    }}
+                                    title={canEditSub ? (lang === 'en' ? 'Click to change priority' : 'Bấm để đổi ưu tiên') : undefined}
+                                    className={`px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-bold capitalize select-none whitespace-nowrap shrink-0 ${canEditSub ? 'cursor-pointer hover:ring-2 hover:ring-primary/25 transition-all' : 'cursor-default'} ${priorityClass(s.priority || selected?.priority || 'medium')}`}
+                                  >
+                                    {t(`common.${s.priority || selected?.priority || 'medium'}` as any)}
+                                  </button>
+
+                                  {(s.due_date || canEditSub) && (
                                     <button
                                       type="button"
                                       disabled={!canEditSub}
                                       onClick={(e) => {
                                         if (!canEditSub) return;
                                         e.stopPropagation();
-                                        setSubtaskQuickEdit({ subtask: s, field: 'priority', anchorEl: e.currentTarget });
+                                        setSubtaskQuickEdit({ subtask: s, field: 'due_date', anchorEl: e.currentTarget });
                                       }}
-                                      title={canEditSub ? (lang === 'en' ? 'Click to change priority' : 'Bấm để đổi ưu tiên') : undefined}
-                                      className={`px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold capitalize select-none shrink-0 ${canEditSub ? 'cursor-pointer hover:ring-2 hover:ring-primary/25 transition-all' : 'cursor-default'} ${priorityClass(s.priority || selected?.priority || 'medium')}`}
+                                      title={canEditSub ? (lang === 'en' ? 'Click to change due date' : 'Bấm để đổi hạn chót') : undefined}
+                                      className={`hidden sm:inline-grid grid-flow-col auto-cols-max items-center gap-0.5 text-[10px] text-gray-400 dark:text-slate-400 rounded-[5px] px-1 py-0.5 whitespace-nowrap shrink-0 ${canEditSub ? 'cursor-pointer hover:text-primary dark:hover:text-blue-300 hover:bg-slate-100/80 dark:hover:bg-slate-700/60 transition-colors' : ''}`}
                                     >
-                                      {t(`common.${s.priority || selected?.priority || 'medium'}` as any)}
+                                      <Calendar size={10} />
+                                      <span>{s.due_date ? dateValue(s.due_date) : (lang === 'en' ? 'Set date' : 'Đặt ngày')}</span>
                                     </button>
+                                  )}
 
-                                    {(s.due_date || canEditSub) && (
-                                      <button
-                                        type="button"
-                                        disabled={!canEditSub}
-                                        onClick={(e) => {
-                                          if (!canEditSub) return;
-                                          e.stopPropagation();
-                                          setSubtaskQuickEdit({ subtask: s, field: 'due_date', anchorEl: e.currentTarget });
-                                        }}
-                                        title={canEditSub ? (lang === 'en' ? 'Click to change due date' : 'Bấm để đổi hạn chót') : undefined}
-                                        className={`hidden sm:grid grid-flow-col auto-cols-max items-center gap-0.5 text-[9px] text-gray-400 rounded-[5px] px-1 py-0.5 ${canEditSub ? 'cursor-pointer hover:text-primary dark:hover:text-blue-300 hover:bg-slate-100/80 dark:hover:bg-slate-700/60 transition-colors' : ''}`}
-                                      >
-                                        <Calendar size={10} />
-                                        <span>{s.due_date ? dateValue(s.due_date) : (lang === 'en' ? 'Set date' : 'Đặt ngày')}</span>
-                                      </button>
-                                    )}
-                                  </div>
-
-                                  {/* Actions (Pin, Edit, Delete) */}
+                                  {/* Hover Actions (Pin, Edit, Delete) */}
                                   <div
                                     className={`grid grid-flow-col auto-cols-max items-center overflow-hidden transition-all duration-300 ease-in-out shrink-0 ${
                                       isPinned
-                                        ? 'max-w-[32px] opacity-100 pl-1.5 group-hover:max-w-[120px] group-hover/task:max-w-[120px] focus-within:max-w-[120px]'
-                                        : 'max-w-0 opacity-0 pl-0 group-hover:max-w-[120px] group-hover:opacity-100 group-hover:pl-1.5 group-hover/task:max-w-[120px] group-hover/task:opacity-100 group-hover/task:pl-1.5 focus-within:max-w-[120px] focus-within:opacity-100 focus-within:pl-1.5'
+                                        ? 'max-w-[28px] opacity-100 pl-1 group-hover:max-w-[84px] group-hover/task:max-w-[84px] focus-within:max-w-[84px]'
+                                        : 'max-w-0 opacity-0 pl-0 group-hover:max-w-[84px] group-hover:opacity-100 group-hover:pl-1 group-hover/task:max-w-[84px] group-hover/task:opacity-100 group-hover/task:pl-1 focus-within:max-w-[84px] focus-within:opacity-100 focus-within:pl-1'
                                     }`}
                                   >
                                     <div className="grid grid-flow-col auto-cols-max items-center gap-0.5 shrink-0">
@@ -2858,26 +2974,36 @@ export const Projects:React.FC=()=>{
           }`}
         >
           <div className="min-h-0 overflow-hidden">
-            <div className="p-3 bg-gray-50 dark:bg-[#0a192f] rounded-[8px] border border-gray-200 dark:border-slate-700 space-y-3">
-              <input value={newSubtask} onChange={e=>setNewSubtask(e.target.value)} placeholder={t('projects.subtaskPlaceholder')} className="w-full p-2 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none text-sm"/>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                <select value={subtaskOwner} onChange={e=>setSubtaskOwner(e.target.value)} className="p-2 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none text-sm">
+            <div className="p-3 bg-gray-50 dark:bg-[#0a192f] rounded-[8px] border border-gray-200 dark:border-slate-700 space-y-2.5">
+              <input
+                value={newSubtask}
+                onChange={e=>setNewSubtask(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); addSubtask(); setShowSubtaskForm(false); }
+                  if (e.key === 'Escape') { e.preventDefault(); setShowSubtaskForm(false); }
+                }}
+                placeholder={t('projects.subtaskPlaceholder')}
+                className="w-full h-[34px] px-2.5 text-xs rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select value={subtaskOwner} onChange={e=>setSubtaskOwner(e.target.value)} className="w-full min-w-0 h-[34px] px-2.5 text-xs rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none">
                   <option value="">{t('common.selectPic')}</option>
                   {workAssignmentPeople(profile, people, selected?.department_id).map(p=><option key={p.id} value={p.id}>{p.name} {p.departments?.name ? '('+p.departments.name+')' : ''}</option>)}
                 </select>
-                <select value={subtaskPriority} onChange={e=>setSubtaskPriority(e.target.value)} className="p-2 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none text-sm font-medium">
+                <select value={subtaskPriority} onChange={e=>setSubtaskPriority(e.target.value)} className="w-full min-w-0 h-[34px] px-2.5 text-xs rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none font-medium">
                   <option value="low">{t('common.low')}</option>
                   <option value="medium">{t('common.medium')}</option>
                   <option value="high">{t('common.high')}</option>
+                  <option value="urgent">{t('common.urgent')}</option>
                 </select>
-                <input type="number" min="0" step="1" value={subtaskQuantity} onChange={e=>setSubtaskQuantity(e.target.value)} placeholder={t('tasks.quantity')} className="p-2 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none text-sm"/>
-                <div className="tw-calendar-picker relative w-full">
-                  <input type="text" id="subtask-due-input" readOnly onClick={(e) => { if ((window as any).openCalendar) (window as any).openCalendar({ displayId: 'subtask-due-input', mode: 'single' }, e); }} value={subtaskDue} onChange={(e) => setSubtaskDue(e.target.value)} placeholder="dd/mm/yyyy" className="p-2 rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none text-sm w-full cursor-pointer"/>
+                <div className="tw-calendar-picker relative w-full min-w-0">
+                  <input type="text" id="subtask-due-input" readOnly onClick={(e) => { if ((window as any).openCalendar) (window as any).openCalendar({ displayId: 'subtask-due-input', mode: 'single' }, e); }} value={subtaskDue} onChange={(e) => setSubtaskDue(e.target.value)} placeholder="dd/mm/yyyy" className="w-full min-w-0 h-[34px] px-2.5 text-xs rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none cursor-pointer"/>
                 </div>
+                <input type="number" min="0" step="1" value={subtaskQuantity} onChange={e=>setSubtaskQuantity(e.target.value)} placeholder="SL" title={t('tasks.quantity')} className="w-full min-w-0 h-[34px] px-2.5 text-xs rounded-[8px] border border-gray-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-gray-900 dark:text-white outline-none"/>
               </div>
-              <div className="grid grid-flow-col justify-end gap-2">
-                <button type="button" onClick={() => setShowSubtaskForm(false)} className="px-3 py-1.5 text-sm font-medium rounded-[8px] hover:bg-gray-200/70 dark:hover:bg-slate-800 transition-colors">{t('common.cancel')}</button>
-                <button type="button" onClick={() => { addSubtask(); setShowSubtaskForm(false); }} className="px-3.5 py-1.5 bg-[#002e6d] text-white text-sm font-semibold rounded-[8px] hover:bg-[#002557] transition-colors shadow-sm">{t('common.add')}</button>
+              <div className="grid grid-flow-col justify-end items-center gap-2">
+                <button type="button" onClick={() => setShowSubtaskForm(false)} className="px-3 py-1.5 text-xs font-medium rounded-[8px] text-slate-600 dark:text-slate-300 hover:bg-gray-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer">{t('common.cancel')}</button>
+                <button type="button" onClick={() => { addSubtask(); setShowSubtaskForm(false); }} className="px-3.5 py-1.5 rounded-[8px] bg-[#002e6d] text-white text-xs font-semibold hover:bg-[#002557] transition-colors shadow-2xs cursor-pointer">{t('common.add')}</button>
               </div>
             </div>
           </div>

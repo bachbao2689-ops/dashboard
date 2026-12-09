@@ -21,37 +21,27 @@
   }
 }
 
-/* Left Sidebar: Moves out from left with opacity and liquid blur resolve */
+/* Left Sidebar: Moves out from left with opacity (no GPU blur) */
 @keyframes cockpitDockLeft {
   0% {
     opacity: 0;
     transform: translateX(-36px);
-    filter: blur(6px);
-  }
-  34% {
-    filter: blur(0);
   }
   100% {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 
-/* Main Dashboard Surface: Subtly blooms and rises with liquid blur resolve */
+/* Main Dashboard Surface: Subtly blooms and rises (no GPU blur) */
 @keyframes cockpitDockMain {
   0% {
     opacity: 0;
     transform: translateY(14px);
-    filter: blur(8px);
-  }
-  34% {
-    filter: blur(0);
   }
   100% {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 

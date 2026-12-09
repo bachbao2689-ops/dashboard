@@ -43,10 +43,10 @@ export function retainWorkspaceRealtime(actor:number,tables:readonly string[],re
   group={listeners:new Set(),key:'',connected:false,revision:0,dispose:()=>{}};groups.set(actor,group);
   const target=group;
   const local=(event:Event)=>{const detail=(event as CustomEvent<{tables?:string[]}>).detail;schedule(target,detail?.tables||eventTables[event.type]);};
-  const visible=()=>{if(document.visibilityState==='visible')schedule(target);};
+  let lastAuto=Date.now();const visible=()=>{if(document.visibilityState==='visible'&&Date.now()-lastAuto>=180000){lastAuto=Date.now();schedule(target);}};
   const events=['tasks:changed','projects:changed','campaigns:changed','workspace:changed'];
   events.forEach(event=>window.addEventListener(event,local));window.addEventListener('focus',visible);window.addEventListener('online',visible);document.addEventListener('visibilitychange',visible);
-  const interval=setInterval(visible,60000);
+  const interval=setInterval(visible,300000);
   target.dispose=()=>{clearTimeout(target.rebuild);clearInterval(interval);events.forEach(event=>window.removeEventListener(event,local));window.removeEventListener('focus',visible);window.removeEventListener('online',visible);document.removeEventListener('visibilitychange',visible);if(target.channel)void supabase.removeChannel(target.channel);};
  }
  clearTimeout(group.stop);

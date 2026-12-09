@@ -5,7 +5,6 @@ import { StatusBadge } from './StatusBadge';
 import { useTranslation } from '../../i18n/translations';
 import { useAuthStore } from '../../store/authStore';
 import { canCloseOrCancelTask, isRestrictedClosingStatus } from '../../lib/roleScope';
-import { getStatusTextClass } from '../../utils/statusTheme';
 
 export interface QuickStatusOption {
   value: string;
@@ -65,7 +64,7 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
   const updatePosition = useCallback(() => {
     if (!triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const menuWidth = 165;
+    const menuWidth = 196;
     let left = rect.left;
     if (left + menuWidth > window.innerWidth - 12) {
       left = Math.max(12, window.innerWidth - menuWidth - 12);
@@ -165,59 +164,122 @@ export const QuickStatusDropdown: React.FC<QuickStatusDropdownProps> = ({
               transform: coords.placeAbove ? 'translateY(-100%)' : 'none',
               zIndex: 9999,
             }}
-            className="dropdown-liquid-glass w-[168px] rounded-[12px] p-1 z-[9999]"
+            className="dropdown-liquid-glass w-[196px] rounded-[12px] p-1.5 z-[9999]"
             role="listbox"
           >
             <div className="grid gap-0.5">
-              {activeOptions.map((opt) => {
-                const normCurrent = (currentStatus || '').toLowerCase().trim().replace(/[ _]+/g, '-');
-                const normOpt = opt.value.toLowerCase().trim().replace(/[ _]+/g, '-');
-                const isActive =
-                  normCurrent === normOpt ||
-                  (normOpt === 'pending-approval' && ['pending-approval', 'in-qa', 'in-review', 'review', 'chờ-duyệt'].includes(normCurrent)) ||
-                  (normOpt === 'in-progress' && ['in-progress', 'active', 'doing', 'đang-làm', 'đang-thực-hiện'].includes(normCurrent)) ||
-                  (normOpt === 'draft' && ['draft', 'todo', 'to-do', 'chưa-bắt-đầu'].includes(normCurrent)) ||
-                  (normOpt === 'on-hold' && ['on-hold', 'paused', 'holding', 'tạm-dừng'].includes(normCurrent)) ||
-                  (normOpt === 'completed' && ['completed', 'done', 'complete', 'hoàn-thành'].includes(normCurrent));
-                const isRestrictedOpt = !canOperateClosing && isRestrictedClosingStatus(opt.value);
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    disabled={isRestrictedOpt}
-                    title={isRestrictedOpt ? restrictedTooltip : undefined}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (isRestrictedOpt) return;
-                      setIsOpen(false);
-                      if (!isActive) {
-                        void onSelect(opt.value);
-                      }
-                    }}
-                    className={`w-full px-2.5 py-1.5 rounded-[7px] text-xs font-semibold border border-transparent grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 transition-colors text-left ${
-                      isRestrictedOpt
-                        ? 'opacity-45 cursor-not-allowed text-gray-500 dark:text-slate-400'
-                        : `cursor-pointer ${
-                            isActive
-                              ? 'bg-primary/10 text-primary dark:text-blue-300 dark:bg-blue-950/40 font-bold'
-                              : 'text-gray-700 dark:text-gray-200 hover:bg-blue-100/65 hover:border-blue-300/75 dark:hover:bg-sky-400/15 dark:hover:border-sky-300/30'
-                          }`
-                    }`}
-                    role="option"
-                    aria-selected={isActive}
+              {(() => {
+                const normalize = (val: string) => (val || '').toLowerCase().trim().replace(/[ _]+/g, '-');
+                const normCurrent = normalize(currentStatus);
+
+                const pillToneFor = (normOpt: string): { pill: string; dot: string } => {
+                  if (normOpt === 'planning') {
+                    return { pill: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/25', dot: 'bg-purple-500' };
+                  }
+                  if (['draft', 'not-started', 'todo', 'to-do'].includes(normOpt)) {
+                    return { pill: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-400/25', dot: 'bg-slate-400' };
+                  }
+                  if (['in-progress', 'active', 'doing'].includes(normOpt)) {
+                    return { pill: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25', dot: 'bg-sky-500' };
+                  }
+                  if (['pending-approval', 'in-qa', 'in-review', 'review'].includes(normOpt)) {
+                    return { pill: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25', dot: 'bg-amber-500' };
+                  }
+                  if (['on-hold', 'paused', 'holding'].includes(normOpt)) {
+                    return { pill: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25', dot: 'bg-rose-500' };
+                  }
+                  if (['completed', 'done', 'complete'].includes(normOpt)) {
+                    return { pill: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25', dot: 'bg-emerald-500' };
+                  }
+                  return { pill: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-400/25', dot: 'bg-slate-400' };
+                };
+
+                const groupKeyFor = (normOpt: string): 'todo' | 'in_progress' | 'complete' | 'other' => {
+                  if (['planning', 'draft', 'not-started', 'todo', 'to-do'].includes(normOpt)) return 'todo';
+                  if (['in-progress', 'active', 'doing', 'pending-approval', 'in-qa', 'in-review', 'review', 'on-hold', 'paused', 'holding'].includes(normOpt)) return 'in_progress';
+                  if (['completed', 'done', 'complete', 'canceled', 'cancelled'].includes(normOpt)) return 'complete';
+                  return 'other';
+                };
+
+                const groups: Array<{ key: string; label: string; items: QuickStatusOption[] }> = [
+                  { key: 'todo', label: isEn ? 'To-do' : 'Cần làm', items: [] },
+                  { key: 'in_progress', label: isEn ? 'In progress' : 'Đang chạy', items: [] },
+                  { key: 'complete', label: isEn ? 'Complete' : 'Hoàn tất', items: [] },
+                  { key: 'other', label: '', items: [] },
+                ];
+
+                activeOptions.forEach((opt) => {
+                  const gk = groupKeyFor(normalize(opt.value));
+                  groups.find((g) => g.key === gk)?.items.push(opt);
+                });
+
+                const nonEmptyGroups = groups.filter((g) => g.items.length > 0);
+
+                return nonEmptyGroups.map((group, groupIdx) => (
+                  <div
+                    key={group.key}
+                    className={groupIdx > 0 ? 'border-t border-slate-200/70 dark:border-slate-700/70 mt-1 pt-1 grid gap-0.5' : 'grid gap-0.5'}
                   >
-                    <span className={`truncate ${getStatusTextClass(opt.value)}`}>{opt.label}</span>
-                    {isRestrictedOpt ? (
-                      <Lock size={11} className="text-gray-400 justify-self-end" />
-                    ) : isActive ? (
-                      <Check size={12} className="text-primary shrink-0" />
-                    ) : (
-                      <span className="w-3" />
+                    {group.label && (
+                      <div className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        {group.label}
+                      </div>
                     )}
-                  </button>
-                );
-              })}
+                    {group.items.map((opt) => {
+                      const normOpt = normalize(opt.value);
+                      const isActive =
+                        normCurrent === normOpt ||
+                        (normOpt === 'pending-approval' && ['pending-approval', 'in-qa', 'in-review', 'review', 'chờ-duyệt'].includes(normCurrent)) ||
+                        (normOpt === 'in-progress' && ['in-progress', 'active', 'doing', 'đang-làm', 'đang-thực-hiện'].includes(normCurrent)) ||
+                        (normOpt === 'draft' && ['draft', 'todo', 'to-do', 'chưa-bắt-đầu'].includes(normCurrent)) ||
+                        (normOpt === 'on-hold' && ['on-hold', 'paused', 'holding', 'tạm-dừng'].includes(normCurrent)) ||
+                        (normOpt === 'completed' && ['completed', 'done', 'complete', 'hoàn-thành'].includes(normCurrent));
+                      const isRestrictedOpt = !canOperateClosing && isRestrictedClosingStatus(opt.value);
+                      const tone = pillToneFor(normOpt);
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={isRestrictedOpt}
+                          title={isRestrictedOpt ? restrictedTooltip : undefined}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (isRestrictedOpt) return;
+                            setIsOpen(false);
+                            if (!isActive) {
+                              void onSelect(opt.value);
+                            }
+                          }}
+                          className={`w-full px-2 py-1.5 rounded-[7px] border border-transparent grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 transition-colors text-left ${
+                            isRestrictedOpt
+                              ? 'opacity-45 cursor-not-allowed text-gray-500 dark:text-slate-400'
+                              : `cursor-pointer ${
+                                  isActive
+                                    ? 'bg-primary/8 dark:bg-blue-950/40'
+                                    : 'hover:bg-slate-100/80 dark:hover:bg-sky-400/15'
+                                }`
+                          }`}
+                          role="option"
+                          aria-selected={isActive}
+                        >
+                          <span className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border w-fit max-w-full justify-self-start whitespace-nowrap ${tone.pill}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dot}`} />
+                            <span className="truncate">{opt.label}</span>
+                          </span>
+                          {isRestrictedOpt ? (
+                            <Lock size={11} className="text-gray-400 justify-self-end" />
+                          ) : isActive ? (
+                            <Check size={12} className="text-primary dark:text-blue-400 shrink-0" />
+                          ) : (
+                            <span className="w-3" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ));
+              })()}
             </div>
           </div>,
           document.body

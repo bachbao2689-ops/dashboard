@@ -1,0 +1,22 @@
+name = "psc-dashboard-staging"
+account_id = "656ae60c5867c22a75c3634be393b3ff"
+main = "worker.mjs"
+compatibility_date = "2026-12-07"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../dist-cloudflare-full"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/health", "/health/*"]
+
+[vars]
+STAGING_AUTH_ENABLED = "true"
+STAGING_UI = "full"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "psc-dashboard"
+database_id = "b20c037f-d888-4685-b638-2ae6b8e49dd0"
+remote = false

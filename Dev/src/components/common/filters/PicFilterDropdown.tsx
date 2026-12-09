@@ -1,7 +1,7 @@
 import {FilterPopover} from './FilterPopover';
 import {ActionButton} from '../ActionButton';
 import React, { useState, useRef, useEffect } from 'react';
-import { Users, ChevronDown, CheckCircle2 } from '../icons';
+import { Users, ChevronDown, CheckCircle2, Search, X } from '../icons';
 import { Avatar } from '../Avatar';
 import { useTranslation } from '../../../i18n/translations';
 
@@ -87,12 +87,17 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
 }) => {
   const { t, lang } = useTranslation();
   const defaultLabel = label || t('projects.filterPic');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setSearchOpen(false);
+      setSearchQuery('');
+      return;
+    }
     const handleDocumentClick = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node) && !panelRef.current?.contains(e.target as Node)) {
         onClose();
@@ -171,21 +176,51 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
 
       {isOpen && (
         <FilterPopover onClose={onClose} anchorRef={containerRef} panelRef={panelRef} align={align}
-          className={`w-64 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] grid grid-rows-[auto_1fr] max-h-80`}
+          className="w-64 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[10px] shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] grid grid-rows-[auto_minmax(0,1fr)] max-h-80"
           onClick={e => e.stopPropagation()}
         >
-          <div className="px-1 pb-2">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder={t('projects.searchPic')}
-              className="w-full px-2.5 py-1.5 text-xs rounded-[6px] border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-primary"
-              autoFocus
-            />
+          <div className="px-1.5 pb-1.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-[30px]">
+            {searchOpen ? (
+              <>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder={t('projects.searchPic')}
+                  className="w-full min-w-0 px-2.5 py-1 text-xs rounded-[6px] border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-primary"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSearchOpen(false);
+                  }}
+                  aria-label={lang === 'en' ? 'Close search' : 'Đóng tìm kiếm'}
+                  className="p-1 rounded-[6px] text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer shrink-0"
+                >
+                  <X size={12} />
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="text-[11px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider truncate">
+                  {t('projects.filterPic') || 'PIC'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label={t('projects.searchPic')}
+                  title={t('projects.searchPic')}
+                  className="p-1 rounded-[6px] text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer shrink-0"
+                >
+                  <Search size={13} />
+                </button>
+              </>
+            )}
           </div>
 
-          <div className="overflow-y-auto custom-scrollbar flex-1 space-y-0.5">
+          <div className="overflow-y-auto custom-scrollbar min-h-0 space-y-0.5">
             {/* All PIC */}
             <button
               type="button"
@@ -193,14 +228,14 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
                 onChange(allKey);
                 onClose();
               }}
-              className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs flex items-center justify-between hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
+              className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
                 value === allKey
                   ? 'font-bold text-primary dark:text-blue-400 bg-primary/5 dark:bg-primary/10'
                   : 'text-gray-700 dark:text-gray-300'
               }`}
             >
-              <span>{allLabel || t('projects.allPics')}</span>
-              {value === allKey && <CheckCircle2 size={12} className="text-primary dark:text-blue-400" />}
+              <span className="truncate">{allLabel || t('projects.allPics')}</span>
+              {value === allKey && <CheckCircle2 size={12} className="text-primary dark:text-blue-400 shrink-0" />}
             </button>
 
             {/* Assigned to Me */}
@@ -211,17 +246,17 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
                   onChange('me');
                   onClose();
                 }}
-                className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs flex items-center justify-between hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
+                className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
                   value === 'me'
                     ? 'font-bold text-primary dark:text-blue-400 bg-primary/5 dark:bg-primary/10'
                     : 'text-gray-700 dark:text-gray-300'
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
                   <Avatar name={currentUserName} src={currentUserAvatar || undefined} className="w-5 h-5 text-[9px]" />
-                  <span>{t('projects.picAssignedToMe')} ({currentUserName})</span>
+                  <span className="truncate">{t('projects.picAssignedToMe')} ({currentUserName})</span>
                 </div>
-                {value === 'me' && <CheckCircle2 size={12} className="text-primary dark:text-blue-400" />}
+                {value === 'me' && <CheckCircle2 size={12} className="text-primary dark:text-blue-400 shrink-0" />}
               </button>
             )}
 
@@ -233,19 +268,19 @@ export const PicFilterDropdown: React.FC<PicFilterDropdownProps> = ({
                   onChange('unassigned');
                   onClose();
                 }}
-                className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs flex items-center justify-between hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
+                className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-xs grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
                   value === 'unassigned'
                     ? 'font-bold text-primary dark:text-blue-400 bg-primary/5 dark:bg-primary/10'
                     : 'text-gray-700 dark:text-gray-300'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full border border-dashed border-gray-400 flex items-center justify-center text-[9px] text-gray-400">
+                <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2 min-w-0">
+                  <div className="w-5 h-5 rounded-full border border-dashed border-gray-400 grid place-items-center text-[9px] text-gray-400">
                     ?
                   </div>
-                  <span>{t('projects.picUnassigned')}</span>
+                  <span className="truncate">{t('projects.picUnassigned')}</span>
                 </div>
-                {value === 'unassigned' && <CheckCircle2 size={12} className="text-primary dark:text-blue-400" />}
+                {value === 'unassigned' && <CheckCircle2 size={12} className="text-primary dark:text-blue-400 shrink-0" />}
               </button>
             )}
 

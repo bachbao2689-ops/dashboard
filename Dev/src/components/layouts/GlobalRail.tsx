@@ -64,7 +64,8 @@ export const GlobalRail: React.FC = () => {
   const resetLiquidGlass = useUiStore((s) => s.resetLiquidGlass);
   const introDisabled = useUiStore((s) => s.introDisabled);
   const toggleIntroDisabled = useUiStore((s) => s.toggleIntroDisabled);
-  const { lang } = useTranslation();
+  const { lang, t } = useTranslation();
+  const cloudflareProfile = import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION === 'true';
   const { summary } = useSidebarTrackingData();
 
   const canManageBorrow = isAssetApprover(profile);
@@ -369,6 +370,38 @@ export const GlobalRail: React.FC = () => {
             <BarChart2 size={16} strokeWidth={2.1} />
           </span>
         </button>
+
+        <a
+          href="https://vanhanh.kcoffee.vn/login.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-rail-item="true"
+          title={lang === 'en' ? 'Operations' : 'Vận hành'}
+          aria-label={lang === 'en' ? 'Operations' : 'Vận hành'}
+          className="railitem no-underline"
+        >
+          <span className="railitem-icon">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width={16}
+              height={16}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.1}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20.453 8.911a9 9 0 00-6.696-5.738" />
+              <path d="M21 22a4 4 0 00-8 0" />
+              <path d="M3 12a4 4 0 017.963-.543" />
+              <path d="M3.889 15.9a9 9 0 005.247 4.632" />
+              <circle cx="17" cy="15" r="3" />
+              <circle cx="7" cy="5" r="3" />
+            </svg>
+          </span>
+        </a>
       </div>
 
       {/* Bottom: Local Phone Lock Screen Notif Tester + Unified Settings Button */}
@@ -759,12 +792,12 @@ export const GlobalRail: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setShowLiquidPopover(false);
-                    navigate('/home?action=change-password');
+                    navigate(cloudflareProfile ? '/home?action=edit-profile' : '/home?action=change-password');
                   }}
                   className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
                 >
-                  <KeyRound size={15} className="text-[#002e6d] dark:text-amber-400" />
-                  <span>{lang === 'en' ? 'Change Password' : 'Đổi mật khẩu'}</span>
+                  {cloudflareProfile ? <User size={15} className="text-[#002e6d] dark:text-amber-400" /> : <KeyRound size={15} className="text-[#002e6d] dark:text-amber-400" />}
+                  <span>{cloudflareProfile ? t('profile.editProfile') : lang === 'en' ? 'Change Password' : 'Đổi mật khẩu'}</span>
                   <ChevronRight size={14} className="text-gray-400" />
                 </button>
 

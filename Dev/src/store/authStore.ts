@@ -92,7 +92,8 @@ async function loadStaffProfile(authUser: User, markSignedIn = false): Promise<S
 
   // department_name is display metadata. The authoritative department_id and
   // role are already present, so do not serialize login on another REST roundtrip.
-  return { ...row, department_name: null } as StaffProfile;
+  const departmentName = 'department_name' in row && typeof row.department_name === 'string' ? row.department_name : null;
+  return { ...row, department_name: departmentName } as StaffProfile;
 }
 
 function enrichUser(authUser: User, profile: StaffProfile | null): User {
@@ -148,7 +149,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
       const previous = get().originalProfile;
       const departmentName = original?.department_id && previous?.department_id === original.department_id
         && previous.id === original.id ? previous.department_name : null;
-      const resolvedOriginal = original && departmentName ? { ...original, department_name: departmentName } : original;
+      const resolvedOriginal = original && !original.department_name && departmentName
+        ? { ...original, department_name: departmentName }
+        : original;
       const verifyPreview = resolvedOriginal?.role === 'admin' || previous?.role === 'admin'
         || Boolean(get().previewExpiresAt) || hasAdminPreviewHint(candidate);
       set({ originalProfile: resolvedOriginal });
@@ -421,14 +424,24 @@ export const useAuthStore = create<AuthState>((set, get) => {
         return;
       }
 
-      const { data: updatedAuth, error: authError } = await supabase.auth.updateUser({ data: { full_name: fullName, ...('avatar_url' in data ? { avatar_url: data.avatar_url } : {}) } });
-      if (authError) throw authError;
+      let updatedUser = user;
+      if (import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION !== 'true') {
+        const { data: updatedAuth, error: authError } = await supabase.auth.updateUser({ data: { full_name: fullName, ...('avatar_url' in data ? { avatar_url: data.avatar_url } : {}) } });
+        if (authError) throw authError;
+        updatedUser = updatedAuth.user || user;
+      }
       const fields = 'id, auth_id, email, name, avatar_url, role, department_id, employment_level, job_title, is_active';
       const { data: updatedProfile, error: profileError } = await supabase.from('users')
         .update({ name: fullName, initials: initialsFromName(fullName), ...('avatar_url' in data ? { avatar_url: data.avatar_url } : {}) }).eq('auth_id', user.id).select(fields).maybeSingle();
       if (profileError) throw profileError;
-      const nextProfile = updatedProfile ? { ...updatedProfile, department_name: profile?.department_name || null } as StaffProfile : profile;
-      if(epoch===sessionEpoch)set({ profile: nextProfile, originalProfile: nextProfile, user: enrichUser(updatedAuth.user || user, nextProfile) });
+      if (!updatedProfile && import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION === 'true') {
+        throw new Error('Không tìm thấy hồ sơ đang đăng nhập.');
+      }
+      const departmentName = updatedProfile && 'department_name' in updatedProfile
+        ? typeof updatedProfile.department_name === 'string' ? updatedProfile.department_name : null
+        : profile?.department_name ?? null;
+      const nextProfile = updatedProfile ? { ...updatedProfile, department_name: departmentName } as StaffProfile : profile;
+      if(epoch===sessionEpoch)set({ profile: nextProfile, originalProfile: nextProfile, user: enrichUser(updatedUser, nextProfile) });
     },
 
     signOut: async () => {

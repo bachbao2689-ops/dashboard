@@ -1,4 +1,5 @@
 import { channelChange, useChannels, useChatUnreadCounts, useDmLatest } from '../../../services/chatBackend';
+import { ChannelIconGlyph, ChatChannelIconPickerContent } from './ChatChannelIconPicker';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -9,6 +10,8 @@ import {
   ChevronDown,
   ChevronRight,
   Hash,
+  Users,
+  Lock,
   MessageCircle,
   MessageSquare,
   MoreHorizontal,
@@ -41,6 +44,10 @@ export interface ChatChannelItem {
   pinned?: boolean;
   notifyMuted?: boolean;
   muted?: boolean;
+  creator?: number | null;
+  is_private?: boolean;
+  is_locked?: boolean;
+  icon?: string | null;
 }
 
 export interface ChatDmPrefs {
@@ -218,6 +225,12 @@ function readChannelGroupMap(): Record<string, string> {
   return {};
 }
 
+export function assignChannelToGroup(channelId: string, groupId: string) {
+  const next = { ...readChannelGroupMap(), [channelId]: groupId };
+  writeChannelGroupMap(next);
+  window.dispatchEvent(new Event('kcoffee:chat-sync'));
+}
+
 function writeChannelGroupMap(next: Record<string, string>) {
   try {
     window.localStorage.setItem(prefKey(CHAT_CHANNEL_GROUP_MAP_KEY), JSON.stringify(next));
@@ -262,7 +275,11 @@ export const ChatSidebarSection: React.FC = () => {
   const [dmUserIds, setDmUserIds] = useState<string[]>(() => readChatDmIds(profile?.id));
   const [dmPrefs, setDmPrefs] = useState<Record<string, ChatDmPrefs>>(() => readDmPrefs());
   const [channelsOpen, setChannelsOpen] = useState(true);
+  const [privateGroupsOpen, setPrivateGroupsOpen] = useState(true);
   const [dmsOpen, setDmsOpen] = useState(true);
+  const [draggingChannelId, setDraggingChannelId] = useState<string | null>(null);
+  const [dragOverChannelId, setDragOverChannelId] = useState<string | null>(null);
+  const [dragOverGroupId, setDragOverGroupId] = useState<string | null>(null);
   const [bubbleMode, setBubbleMode] = useState<boolean>(() => readBubbleMode());
   const [openMenu, setOpenMenu] = useState<
     null | 'settings' | 'channels_group' | 'channels_add' | { kind: 'custom_group'; groupId: string }
@@ -279,6 +296,15 @@ export const ChatSidebarSection: React.FC = () => {
   const [defaultGroupColor, setDefaultGroupColor] = useState<ChannelGroupColor>(() => readDefaultGroupColor());
   const [customGroups, setCustomGroups] = useState<CustomChannelGroup[]>(() => readCustomChannelGroups());
   const [channelGroupMap, setChannelGroupMap] = useState<Record<string, string>>(() => readChannelGroupMap());
+  const [iconPickerChannelId, setIconPickerChannelId] = useState<string | null>(null);
+  const [directIconPicker, setDirectIconPicker] = useState<{ channelId: string; icon?: string | null; isPrivate?: boolean } | null>(null);
+  const directIconAnchorRef = useRef<HTMLDivElement | null>(null);
+  const directIconPanelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const syncGroups = () => setChannelGroupMap(readChannelGroupMap());
+    window.addEventListener('kcoffee:chat-sync', syncGroups);
+    return () => window.removeEventListener('kcoffee:chat-sync', syncGroups);
+  }, []);
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [newGroupDraft, setNewGroupDraft] = useState('');
   const [renamingCustomGroupId, setRenamingCustomGroupId] = useState<string | null>(null);
@@ -357,22 +383,71 @@ export const ChatSidebarSection: React.FC = () => {
 
   const validCustomGroupIds = useMemo(() => new Set(customGroups.map((g) => g.id)), [customGroups]);
 
+  const publicChannels = useMemo(
+    () => sortedChannels.filter((ch) => !ch.is_private),
+    [sortedChannels]
+  );
+
+  const privateGroups = useMemo(
+    () => sortedChannels.filter((ch) => Boolean(ch.is_private)),
+    [sortedChannels]
+  );
+
   const defaultGroupChannels = useMemo(() => {
-    return sortedChannels.filter((ch) => {
+    return publicChannels.filter((ch) => {
       const gid = channelGroupMap[ch.id];
       return !gid || !validCustomGroupIds.has(gid);
     });
-  }, [sortedChannels, channelGroupMap, validCustomGroupIds]);
+  }, [publicChannels, channelGroupMap, validCustomGroupIds]);
 
   const customGroupChannelsMap = useMemo(() => {
     const map: Record<string, ChatChannelItem[]> = {};
     for (const g of customGroups) map[g.id] = [];
-    for (const ch of sortedChannels) {
+    for (const ch of publicChannels) {
       const gid = channelGroupMap[ch.id];
       if (gid && map[gid]) map[gid].push(ch);
     }
     return map;
-  }, [sortedChannels, customGroups, channelGroupMap]);
+  }, [publicChannels, customGroups, channelGroupMap]);
+
+  const moveChannelToGroup = (sourceId: string, targetGroupId: string | null) => {
+    if (!sourceId) return;
+    const sourceCh = channels.find((c) => c.id === sourceId);
+    if (!sourceCh || sourceCh.is_private) return;
+    const nextMap = { ...channelGroupMap };
+    if (targetGroupId) {
+      nextMap[sourceId] = targetGroupId;
+      if (customGroups.some((g) => g.id === targetGroupId && g.collapsed)) {
+        const nextGroups = customGroups.map((g) => (g.id === targetGroupId ? { ...g, collapsed: false } : g));
+        setCustomGroups(nextGroups);
+        writeCustomChannelGroups(nextGroups);
+      }
+    } else {
+      delete nextMap[sourceId];
+    }
+    setChannelGroupMap(nextMap);
+    writeChannelGroupMap(nextMap);
+  };
+
+  const handleReorderChannel = (sourceId: string, targetId: string) => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    const sourceCh = channels.find((c) => c.id === sourceId);
+    const targetCh = channels.find((c) => c.id === targetId);
+    if (sourceCh && targetCh && !sourceCh.is_private && !targetCh.is_private) {
+      const targetGroup = channelGroupMap[targetId];
+      const sourceGroup = channelGroupMap[sourceId];
+      if (targetGroup !== sourceGroup) {
+        moveChannelToGroup(sourceId, targetGroup || null);
+      }
+    }
+    const next = [...channels];
+    const fromIdx = next.findIndex((c) => c.id === sourceId);
+    const toIdx = next.findIndex((c) => c.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    writeChatChannels(next);
+  };
 
   const sortedDmUserIds = useMemo(() => {
     const incoming = Object.entries(inbox)
@@ -477,6 +552,33 @@ export const ChatSidebarSection: React.FC = () => {
         key={ch.id}
         role="button"
         tabIndex={0}
+        draggable={!isRenaming}
+        onDragStart={(e) => {
+          setDraggingChannelId(ch.id);
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', ch.id);
+        }}
+        onDragOver={(e) => {
+          if (!draggingChannelId || draggingChannelId === ch.id) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (dragOverChannelId !== ch.id) setDragOverChannelId(ch.id);
+        }}
+        onDragLeave={() => {
+          if (dragOverChannelId === ch.id) setDragOverChannelId(null);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const sourceId = draggingChannelId || e.dataTransfer.getData('text/plain');
+          handleReorderChannel(sourceId, ch.id);
+          setDraggingChannelId(null);
+          setDragOverChannelId(null);
+        }}
+        onDragEnd={() => {
+          setDraggingChannelId(null);
+          setDragOverChannelId(null);
+          setDragOverGroupId(null);
+        }}
         onClick={() => {
           if (!isRenaming) {
             markChatThreadRead(profile?.id, 'channel:' + ch.id);
@@ -493,9 +595,36 @@ export const ChatSidebarSection: React.FC = () => {
         }}
         className={`group/chatrow sidebar-link sb-root-row w-full text-left grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-300 cursor-pointer select-none border border-transparent ${
           isActive ? 'sidebar-link-active font-semibold' : 'sidebar-link-idle'
-        }`}
+        } ${dragOverChannelId === ch.id && draggingChannelId !== ch.id ? '!border-t-2 !border-t-[#002e6d] dark:!border-t-sky-400' : ''} ${draggingChannelId === ch.id ? 'opacity-50' : ''}`}
       >
-        <Hash size={14} className="shrink-0 opacity-75" />
+        <button
+          type="button"
+          onClick={(e) => {
+            const canEditIcon =
+              profile?.role === 'admin' ||
+              (ch.creator != null && Number(ch.creator) === Number(profile?.id));
+            if (!canEditIcon) return;
+            e.stopPropagation();
+            directIconAnchorRef.current = e.currentTarget as unknown as HTMLDivElement;
+            setDirectIconPicker((cur) =>
+              cur?.channelId === ch.id
+                ? null
+                : { channelId: ch.id, icon: ch.icon, isPrivate: ch.is_private }
+            );
+          }}
+          title={
+            profile?.role === 'admin' || (ch.creator != null && Number(ch.creator) === Number(profile?.id))
+              ? isEn ? 'Click to change icon' : 'Bấm để đổi icon'
+              : ch.name
+          }
+          className={`w-5 h-5 -ml-0.5 rounded-[5px] grid place-items-center shrink-0 transition-colors ${
+            profile?.role === 'admin' || (ch.creator != null && Number(ch.creator) === Number(profile?.id))
+              ? 'hover:bg-slate-200/70 dark:hover:bg-white/15 cursor-pointer'
+              : 'cursor-inherit'
+          }`}
+        >
+          <ChannelIconGlyph icon={ch.icon} isPrivate={ch.is_private} size={14} className="shrink-0 opacity-85" />
+        </button>
         {isRenaming ? (
           <input
             type="text"
@@ -519,6 +648,7 @@ export const ChatSidebarSection: React.FC = () => {
         ) : (
           <span className="truncate grid grid-flow-col auto-cols-max items-center gap-1.5">
             <span className="truncate">{ch.name}</span>
+            {ch.is_locked && <Lock size={11} className="shrink-0 text-amber-500 dark:text-amber-400" />}
             {ch.pinned && <Pin size={11} className="shrink-0 opacity-75" />}
             {ch.muted && <VolumeX size={11} className="shrink-0 opacity-65" />}
             {ch.notifyMuted && !ch.muted && <BellOff size={11} className="shrink-0 opacity-65" />}
@@ -632,12 +762,47 @@ export const ChatSidebarSection: React.FC = () => {
   return (
     <div className="sb-work-quick-section space-y-1">
       {/* Section Header */}
-      <div className="sb-work-section-label">
+      <div className="sb-work-section-label grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
         <span className="truncate uppercase">{t('chat.title')}</span>
+        <button
+          type="button"
+          onClick={() => navigate('/chat?new=group')}
+          title={isEn ? 'Create group' : 'Tạo nhóm'}
+          aria-label={isEn ? 'Create group' : 'Tạo nhóm'}
+          className="sb-work-acc-add"
+        >
+          <Users size={13} />
+        </button>
       </div>
 
       {/* Group: Channels */}
-      <div className="sb-work-accordion">
+      <div
+        onDragOver={(e) => {
+          const ch = channels.find((c) => c.id === draggingChannelId);
+          if (!ch || ch.is_private) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (dragOverGroupId !== 'default') setDragOverGroupId('default');
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node) && dragOverGroupId === 'default') {
+            setDragOverGroupId(null);
+          }
+        }}
+        onDrop={(e) => {
+          const sourceId = draggingChannelId || e.dataTransfer.getData('text/plain');
+          const ch = channels.find((c) => c.id === sourceId);
+          if (!ch || ch.is_private) return;
+          e.preventDefault();
+          moveChannelToGroup(sourceId, null);
+          setDraggingChannelId(null);
+          setDragOverChannelId(null);
+          setDragOverGroupId(null);
+        }}
+        className={`sb-work-accordion rounded-lg transition-colors ${
+          dragOverGroupId === 'default' ? 'ring-1 ring-[#002e6d]/60 dark:ring-sky-400/60 bg-blue-50/50 dark:bg-sky-500/10' : ''
+        }`}
+      >
         <div className="sb-work-acc-head group/head">
           {renamingGroup ? (
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 min-w-0 px-1 py-0.5">
@@ -729,18 +894,7 @@ export const ChatSidebarSection: React.FC = () => {
           <div className="sb-work-acc-list space-y-0.5 pt-1">
             {defaultGroupChannels.map((ch) => renderChannelRow(ch))}
 
-            {canCreateChannel && (
-              <button
-                type="button"
-                onClick={() => navigate('/chat?new=channel')}
-                className={`sidebar-link sb-root-row w-full text-left grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all duration-300 cursor-pointer select-none border border-transparent ${
-                  activeNew === 'channel' ? 'sidebar-link-active font-semibold' : 'sidebar-link-idle'
-                }`}
-              >
-                <Plus size={14} className="shrink-0 opacity-75" />
-                <span className="truncate">{t('chat.addChannel')}</span>
-              </button>
-            )}
+
           </div>
         )}
       </div>
@@ -752,7 +906,34 @@ export const ChatSidebarSection: React.FC = () => {
         const isCollapsed = Boolean(group.collapsed);
         const isRenamingThisGroup = renamingCustomGroupId === group.id;
         return (
-          <div key={group.id} className="sb-work-accordion">
+          <div
+            key={group.id}
+            onDragOver={(e) => {
+              const ch = channels.find((c) => c.id === draggingChannelId);
+              if (!ch || ch.is_private) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverGroupId !== group.id) setDragOverGroupId(group.id);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node) && dragOverGroupId === group.id) {
+                setDragOverGroupId(null);
+              }
+            }}
+            onDrop={(e) => {
+              const sourceId = draggingChannelId || e.dataTransfer.getData('text/plain');
+              const ch = channels.find((c) => c.id === sourceId);
+              if (!ch || ch.is_private) return;
+              e.preventDefault();
+              moveChannelToGroup(sourceId, group.id);
+              setDraggingChannelId(null);
+              setDragOverChannelId(null);
+              setDragOverGroupId(null);
+            }}
+            className={`sb-work-accordion rounded-lg transition-colors ${
+              dragOverGroupId === group.id ? 'ring-1 ring-[#002e6d]/60 dark:ring-sky-400/60 bg-blue-50/50 dark:bg-sky-500/10' : ''
+            }`}
+          >
             <div className="sb-work-acc-head group/head">
               {isRenamingThisGroup ? (
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 min-w-0 px-1 py-0.5">
@@ -836,7 +1017,7 @@ export const ChatSidebarSection: React.FC = () => {
                 {canCreateChannel && (
                   <button
                     type="button"
-                    onClick={() => navigate('/chat?new=channel')}
+                    onClick={() => navigate(`/chat?new=channel&group=${encodeURIComponent(group.id)}`)}
                     title={t('chat.addChannel')}
                     aria-label={t('chat.addChannel')}
                     className="sb-work-acc-add"
@@ -861,6 +1042,52 @@ export const ChatSidebarSection: React.FC = () => {
           </div>
         );
       })}
+
+      {/* Group: Private Groups (separate from Channels) */}
+      <div className="sb-work-accordion">
+        <div className="sb-work-acc-head group/head">
+          <button
+            type="button"
+            onClick={() => setPrivateGroupsOpen((prev) => !prev)}
+            aria-expanded={privateGroupsOpen}
+            className="sb-work-acc-toggle"
+          >
+            <span className="sb-work-acc-chevron">
+              {privateGroupsOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            </span>
+            <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
+              <Users size={14} className="text-indigo-500 shrink-0" />
+              <span className="text-gray-800 dark:text-slate-100 normal-case tracking-normal text-[12.5px] font-bold truncate">
+                {isEn ? 'Private Groups' : 'Nhóm riêng'}
+              </span>
+              <span className="rounded-full bg-indigo-100 dark:bg-indigo-500/20 px-1.5 py-0.5 text-[10.5px] font-bold text-indigo-600 dark:text-indigo-300 leading-none">
+                {privateGroups.length}
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/chat?new=group')}
+            title={isEn ? 'Create group' : 'Tạo nhóm'}
+            aria-label={isEn ? 'Create group' : 'Tạo nhóm'}
+            className="sb-work-acc-add"
+          >
+            <Plus size={13} />
+          </button>
+        </div>
+
+        {privateGroupsOpen && (
+          <div className="sb-work-acc-list space-y-0.5 pt-1">
+            {privateGroups.length === 0 ? (
+              <p className="px-2.5 py-1 text-[11px] text-slate-400 dark:text-slate-500">
+                {isEn ? 'No private groups yet' : 'Chưa có nhóm riêng'}
+              </p>
+            ) : (
+              privateGroups.map((ch) => renderChannelRow(ch))
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="sb-work-divider" role="separator" aria-hidden="true" />
 
@@ -1056,6 +1283,38 @@ export const ChatSidebarSection: React.FC = () => {
                 {activeChannelMenuObj.muted ? <Volume2 size={13} /> : <VolumeX size={13} />}
                 <span>{activeChannelMenuObj.muted ? t('chat.unmute') : t('chat.mute')}</span>
               </button>
+              {(profile?.role === 'admin' || (activeChannelMenuObj.creator != null && Number(activeChannelMenuObj.creator) === Number(profile?.id))) && (
+                <div className="pt-1 mt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIconPickerChannelId((cur) =>
+                        cur === activeChannelMenuObj.id ? null : activeChannelMenuObj.id
+                      )
+                    }
+                    className={POPOVER_ITEM_CLASS}
+                  >
+                    <ChannelIconGlyph icon={activeChannelMenuObj.icon} isPrivate={activeChannelMenuObj.is_private} size={13} />
+                    <span>{isEn ? 'Change icon' : 'Đổi icon'}</span>
+                  </button>
+                  {iconPickerChannelId === activeChannelMenuObj.id && (
+                    <div className="mt-1 p-1.5 rounded-[8px] border border-slate-200/80 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/90">
+                      <ChatChannelIconPickerContent
+                        isEn={isEn}
+                        value={activeChannelMenuObj.icon}
+                        onSelect={async (nextIcon) => {
+                          const ok = await channelChange('set_icon', activeChannelMenuObj.id, undefined, undefined, { icon: nextIcon });
+                          if (ok) {
+                            toast.success(isEn ? 'Channel icon updated' : 'Đã đổi icon kênh');
+                          }
+                          setIconPickerChannelId(null);
+                          setItemMenu(null);
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
               {customGroups.length > 0 && (
                 <div className="pt-1 mt-1 border-t border-slate-200/70 dark:border-slate-700/60 space-y-0.5">
                   <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -1516,6 +1775,27 @@ export const ChatSidebarSection: React.FC = () => {
               {chatSettings.enterToSend && <Check size={14} className="text-primary" />}
             </button>
           </div>
+        </FilterPopover>
+      )}
+      {directIconPicker && (
+        <FilterPopover
+          anchorRef={directIconAnchorRef}
+          panelRef={directIconPanelRef}
+          onClose={() => setDirectIconPicker(null)}
+          align="left"
+          className="w-auto max-w-[92vw] p-1"
+        >
+          <ChatChannelIconPickerContent
+            isEn={isEn}
+            value={directIconPicker.icon}
+            onSelect={async (nextIcon) => {
+              const ok = await channelChange('set_icon', directIconPicker.channelId, undefined, undefined, { icon: nextIcon });
+              if (ok) {
+                toast.success(isEn ? 'Channel icon updated' : 'Đã đổi icon kênh');
+              }
+              setDirectIconPicker(null);
+            }}
+          />
         </FilterPopover>
       )}
     </div>

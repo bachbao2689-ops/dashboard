@@ -10,9 +10,9 @@
 .dark .notif-card[data-depth="0"]{box-shadow:0 12px 28px -8px rgba(0,0,0,.55)}
 
 /* Track color: --tone is "r,g,b" (Task blue, Project violet, Campaign amber). */
-.notif-card,.notif-row{--tone:100,116,139}
+.notif-card,.notif-row{--tone:37,99,235}
 .notif-card{border-left:3px solid rgba(var(--tone),.85)}
-.notif-chip{display:inline-grid;place-items:center;color:rgb(var(--tone));background:rgba(var(--tone),.12)}
+.notif-chip{display:inline-grid;place-items:center;width:fit-content;max-width:100%;justify-self:start;white-space:nowrap;color:rgb(var(--tone));background:rgba(var(--tone),.12)}
 .dark .notif-chip{color:rgb(var(--tone));filter:brightness(1.35)}
 
 /* Expanded list: replaces the stack so staff can read every message. */
@@ -57,7 +57,7 @@
 .dark .notif-action:hover{color:#f1f5f9}
 
 /* Header bell in the newest unread track color (no infinite animation). */
-.notif-bell{display:inline-grid;place-items:center;--tone:100,116,139}
+.notif-bell{display:inline-grid;place-items:center;--tone:37,99,235}
 @keyframes notif-bell-glow{from{filter:drop-shadow(0 0 2px rgba(var(--tone),.4))}to{filter:drop-shadow(0 0 7px rgba(var(--tone),.95))}}
 @media (prefers-reduced-motion:reduce){.notif-bell{animation:none}}
 

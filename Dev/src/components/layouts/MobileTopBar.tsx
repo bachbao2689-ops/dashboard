@@ -35,6 +35,7 @@ import { appUpdateService, type UpdateInfo } from '../../services/appUpdateServi
 
 export const MobileTopBar: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidden = false }) => {
   const { t, lang } = useTranslation();
+  const cloudflareProfile = import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION === 'true';
   const {
     theme,
     toggleTheme,
@@ -583,12 +584,12 @@ export const MobileTopBar: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidde
                     type="button"
                     onClick={() => {
                       setAvatarMenuOpen(false);
-                      navigate('/home?action=change-password');
+                      navigate(cloudflareProfile ? '/home?action=edit-profile' : '/home?action=change-password');
                     }}
                     className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer"
                   >
-                    <KeyRound size={15} className="text-[#002e6d] dark:text-amber-400" />
-                    <span>{isEn ? 'Change Password' : 'Đổi mật khẩu'}</span>
+                    {cloudflareProfile ? <User size={15} className="text-[#002e6d] dark:text-amber-400" /> : <KeyRound size={15} className="text-[#002e6d] dark:text-amber-400" />}
+                    <span>{cloudflareProfile ? t('profile.editProfile') : isEn ? 'Change Password' : 'Đổi mật khẩu'}</span>
                     <ChevronRight size={14} className="text-gray-400" />
                   </button>
 

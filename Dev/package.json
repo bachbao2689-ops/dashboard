@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "node ../scripts/local-backend.mjs && vite",
     "build": "tsc -b && vite build",
+    "cloudflare:build": "tsc --noEmit -p tsconfig.app.json && vite build --config vite.cloudflare.config.ts",
+    "cloudflare:build-full": "tsc --noEmit -p tsconfig.app.json && vite build --config vite.cloudflare-full.config.ts",
     "lint": "oxlint",
     "preview": "vite preview",
     "local:backend": "node ../scripts/local-backend.mjs"

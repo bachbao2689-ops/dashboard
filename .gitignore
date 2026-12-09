@@ -103,3 +103,13 @@ Ant System Design Master/
 Bổ sung nội dung cho Agents/
 Dev/supabase/.temp/
 Motion/
+# Local Cloudflare Worker state, secrets, and local account seeds
+.wrangler/
+Dev/cloudflare/.wrangler/
+Dev/cloudflare/.dev.vars
+Dev/cloudflare/wrangler.local.toml
+Dev/cloudflare/production-accounts.sql
+Dev/cloudflare/production-local-accounts.sql
+Dev/cloudflare/production-passwords.sql
+Dev/dist-cloudflare*
+Data/

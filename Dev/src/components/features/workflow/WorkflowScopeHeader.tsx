@@ -77,7 +77,7 @@ export function WorkflowScopeHeader({
     <div className="grid content-between gap-2.5 w-full min-w-0">
       {/* Top Row: Button trên title scale nhỏ 20% (Projects / Campaigns) & Toggle KPI (Requirement 1 & 2) */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] xl:inline-grid xl:grid-flow-col xl:auto-cols-max items-center gap-2 min-w-0 w-full xl:w-auto">
-        <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0 overflow-x-auto scrollbar-none">
+        <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0 overflow-x-auto scrollbar-none py-1 px-1 -my-1 -mx-1">
             {/* Back to All Projects / Campaigns */}
             <button
               type="button"
@@ -88,7 +88,7 @@ export function WorkflowScopeHeader({
               <ArrowLeft size={12} className="text-gray-500 dark:text-slate-400" />
               <span>{isEn ? `All (${entities.length})` : `Tất cả (${entities.length})`}</span>
             </button>
-        <div className="wf-scope-switcher inline-grid grid-flow-col auto-cols-max items-center p-[1px] gap-0.5 rounded-[8px] bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
+        <div className="wf-scope-switcher inline-grid grid-flow-col auto-cols-max items-center p-1 gap-0.5 rounded-[9px] bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
           <button
             type="button"
             data-scope-kind="project"
@@ -135,19 +135,6 @@ export function WorkflowScopeHeader({
           >
             <BarChart2 size={13} />
             <span className="hidden sm:inline">Performance</span>
-            {showKpis ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-          </button>
-        )}
-
-        {onToggleKpis && (
-          <button
-            type="button"
-            onClick={onToggleKpis}
-            className="hidden xl:inline-grid h-[30px] px-2.5 rounded-[8px] text-[11px] font-bold text-gray-600 dark:text-slate-300 bg-white hover:bg-gray-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-gray-200/80 dark:border-slate-700/80 shadow-2xs transition-all grid-flow-col auto-cols-max items-center gap-1 cursor-pointer"
-            title={isEn ? (showKpis ? 'Collapse Performance cards' : 'Expand Performance cards') : (showKpis ? 'Đóng thẻ Performance' : 'Mở thẻ Performance')}
-            aria-label={isEn ? 'Toggle KPIs' : 'Đóng mở thẻ Performance'}
-          >
-            <span>{isEn ? 'Performance' : 'Performance'}</span>
             {showKpis ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
         )}
