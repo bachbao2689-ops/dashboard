@@ -1,10 +1,14 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Camera, Lock } from "../../common/icons";
 import { CropModal } from "../../common/CropModal";
 import { useAuthStore, assertOwnAuthAccount } from "../../../store/authStore";
 import toast from "react-hot-toast";
 import { supabase } from "../../../services/supabase";
+
+const cloudflareAccount = import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION === 'true';
+const minimumPasswordLength = 6;
+const emptyPasswords = { new: "", confirm: "" };
 
 export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; initialTab?: 'profile' | 'password' }> = ({
   isOpen,
@@ -15,8 +19,9 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
   const profile = useAuthStore((state) => state.profile);
   const updateUserMetadata = useAuthStore((state) => state.updateUserMetadata);
   const [isSaving, setIsSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState<"profile" | "password">(initialTab);
-  const [passwords, setPasswords] = useState({ new: "", confirm: "" });
+  const [activeTab, setActiveTab] = useState<"profile" | "password">(cloudflareAccount ? "profile" : initialTab);
+  const passwordFormId = useId();
+  const [passwords, setPasswords] = useState(emptyPasswords);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(profile?.avatar_url || null);
@@ -27,9 +32,11 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
 
   useEffect(() => {
     if (isOpen) {
-      setActiveTab(initialTab);
+      setActiveTab(cloudflareAccount ? "profile" : initialTab);
       setFormData({ fullName: profile?.name || user?.user_metadata?.full_name || "" });
       setAvatarUrl(profile?.avatar_url || null);
+    } else {
+      setPasswords(emptyPasswords);
     }
   }, [isOpen, initialTab, user?.user_metadata?.full_name, profile?.name, profile?.avatar_url]);
 
@@ -81,8 +88,8 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
   };
 
   const handleUpdatePassword = async () => {
-    if (passwords.new.length < 6) {
-      return toast.error("Password must be at least 6 characters");
+    if (passwords.new.length < minimumPasswordLength) {
+      return toast.error(`Password must be at least ${minimumPasswordLength} characters`);
     }
     if (passwords.new !== passwords.confirm) {
       return toast.error("Passwords do not match");
@@ -90,7 +97,7 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
 
     if (user?.id === "dev-admin-id") {
       toast.success("Password updated (Offline Mode simulated)");
-      setPasswords({ new: "", confirm: "" });
+      setPasswords(emptyPasswords);
       return;
     }
 
@@ -101,7 +108,7 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
       if (error) throw error;
 
       toast.success("Password updated successfully!");
-      setPasswords({ new: "", confirm: "" });
+      setPasswords(emptyPasswords);
       onClose();
     } catch (error: any) {
       toast.error(error.message || "Failed to update password");
@@ -111,6 +118,7 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
   };
 
   const handleSave = async () => {
+    if (!formData.fullName.trim()) return toast.error("Full name is required");
     setIsSaving(true);
     try {
       await updateUserMetadata({
@@ -118,8 +126,8 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
       });
       toast.success("Profile updated successfully!");
       onClose();
-    } catch {
-      toast.error("Failed to update profile");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to update profile");
     } finally {
       setIsSaving(false);
     }
@@ -140,7 +148,7 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
           <div
             data-modal-surface="true"
             onClick={(e) => e.stopPropagation()}
-            className="modal-liquid-glass w-full max-w-lg max-h-[90dvh] rounded-2xl border border-white/95 dark:border-slate-700/80 overflow-hidden grid grid-rows-[auto_auto_1fr_auto] animate-in zoom-in-95 duration-200"
+            className={`modal-liquid-glass w-full max-w-lg max-h-[90dvh] rounded-2xl border border-white/95 dark:border-slate-700/80 overflow-hidden grid animate-in zoom-in-95 duration-200 ${cloudflareAccount ? "grid-rows-[auto_1fr_auto]" : "grid-rows-[auto_auto_1fr_auto]"}`}
           >
             {/* Header */}
             <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/75 dark:border-slate-800/80 grid grid-cols-[1fr_auto] items-center gap-3">
@@ -158,30 +166,32 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
             </div>
 
             {/* Segmented Tab Bar: Light Mode brand #002e6d active tab, Dark Mode preserved */}
-            <div className="grid grid-cols-2 border-b border-slate-200/75 dark:border-slate-800/80 bg-white/50 dark:bg-slate-900/40 px-4 pt-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab("profile")}
-                className={`py-2.5 text-sm font-semibold transition-all border-b-2 cursor-pointer ${
-                  activeTab === "profile"
-                    ? "border-[#002e6d] text-[#002e6d] dark:border-sky-400 dark:text-sky-400"
-                    : "border-transparent text-slate-500 hover:text-[#002e6d] dark:text-slate-400 dark:hover:text-slate-200"
-                }`}
-              >
-                Profile Info
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("password")}
-                className={`py-2.5 text-sm font-semibold transition-all border-b-2 cursor-pointer ${
-                  activeTab === "password"
-                    ? "border-[#002e6d] text-[#002e6d] dark:border-sky-400 dark:text-sky-400"
-                    : "border-transparent text-slate-500 hover:text-[#002e6d] dark:text-slate-400 dark:hover:text-slate-200"
-                }`}
-              >
-                Security &amp; Password
-              </button>
-            </div>
+            {!cloudflareAccount && (
+              <div className="grid grid-cols-2 border-b border-slate-200/75 dark:border-slate-800/80 bg-white dark:bg-slate-900/40 px-4 pt-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("profile")}
+                  className={`py-2.5 text-sm font-semibold transition-all border-b-2 cursor-pointer ${
+                    activeTab === "profile"
+                      ? "border-[#002e6d] text-[#002e6d] dark:border-sky-400 dark:text-sky-400"
+                      : "border-transparent text-slate-500 hover:text-[#002e6d] dark:text-slate-400 dark:hover:text-slate-200"
+                  }`}
+                >
+                  Profile Info
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("password")}
+                  className={`py-2.5 text-sm font-semibold transition-all border-b-2 cursor-pointer ${
+                    activeTab === "password"
+                      ? "border-[#002e6d] text-[#002e6d] dark:border-sky-400 dark:text-sky-400"
+                      : "border-transparent text-slate-500 hover:text-[#002e6d] dark:text-slate-400 dark:hover:text-slate-200"
+                  }`}
+                >
+                  Security &amp; Password
+                </button>
+              </div>
+            )}
 
             {/* Scrollable Body */}
             <div className="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-6">
@@ -259,7 +269,7 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
                         </label>
                         <input
                           type="text"
-                          value={user?.email || "Chưa cập nhật"}
+                          value={profile?.email || user?.email || "Chưa cập nhật"}
                           disabled
                           className="w-full px-4 py-2.5 bg-slate-100/80 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/80 rounded-xl text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed"
                         />
@@ -292,25 +302,42 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
                   </div>
                 </>
               ) : (
-                <div className="space-y-4">
+                <form
+                  id={passwordFormId}
+                  className="space-y-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!isUpdatingPassword) void handleUpdatePassword();
+                  }}
+                >
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label htmlFor={passwordFormId + "-new"} className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                       New Password
                     </label>
                     <input
+                      id={passwordFormId + "-new"}
+                      name="new-password"
                       type="password"
+                      autoComplete="new-password"
+                      required
+                      minLength={minimumPasswordLength}
                       value={passwords.new}
                       onChange={(e) => setPasswords({ ...passwords, new: e.target.value })}
-                      placeholder="At least 6 characters"
+                      placeholder={`At least ${minimumPasswordLength} characters`}
                       className="w-full px-4 py-2.5 bg-white/95 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-[#002e6d]/20 focus:border-[#002e6d] outline-none transition-all shadow-2xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label htmlFor={passwordFormId + "-confirm"} className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                       Confirm New Password
                     </label>
                     <input
+                      id={passwordFormId + "-confirm"}
+                      name="confirm-password"
                       type="password"
+                      autoComplete="new-password"
+                      required
+                      minLength={minimumPasswordLength}
                       value={passwords.confirm}
                       onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })}
                       placeholder="Repeat new password"
@@ -324,16 +351,16 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
                       Changing your password will immediately secure your account. Make sure to use a strong password.
                     </p>
                   </div>
-                </div>
+                </form>
               )}
             </div>
 
             {/* Footer */}
-            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200/75 dark:border-slate-800/80 bg-white/75 dark:bg-slate-900/60 grid grid-flow-col auto-cols-max justify-end items-center gap-2.5">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200/75 dark:border-slate-800/80 bg-white dark:bg-slate-900/60 grid grid-flow-col auto-cols-max justify-end items-center gap-2.5">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 bg-white/90 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 rounded-xl transition-colors cursor-pointer"
+                className="px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -348,8 +375,8 @@ export const EditProfileModal: React.FC<{ isOpen: boolean; onClose: () => void; 
                 </button>
               ) : (
                 <button
-                  type="button"
-                  onClick={handleUpdatePassword}
+                  type="submit"
+                  form={passwordFormId}
                   disabled={isUpdatingPassword || !passwords.new}
                   className="btn-add-new px-5 py-2 text-sm font-semibold text-white rounded-xl transition-colors shadow-sm disabled:opacity-50 inline-grid grid-flow-col auto-cols-max items-center gap-2 cursor-pointer"
                 >

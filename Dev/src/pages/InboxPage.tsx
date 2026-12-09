@@ -25,10 +25,16 @@ import {
 import {
   Archive,
   ArrowUpDown,
+  AtSign,
   Bookmark,
   Check,
+  CheckCircle2,
+  CheckSquare,
+  FolderKanban,
   History,
   ListFilter,
+  Megaphone,
+  MessageSquare,
   MoreHorizontal,
   RotateCcw,
   Rows3,
@@ -56,6 +62,7 @@ interface UnifiedInboxItem {
   taskTitle?: string;
   taskSubtitle?: string;
   taskHref?: string;
+  taskSourceKind?: 'project' | 'campaign' | 'task' | 'chat';
 }
 
 function readIdSet(key: string): string[] {
@@ -192,14 +199,22 @@ export const InboxPage: React.FC = () => {
       .forEach((et) => {
         const tid = String(et.id);
         seenTaskIds.add(`mention:${tid}`);
+        const tKind = tid.startsWith('ps-') || (et.task as any).project_id || (et.task as any).project
+          ? 'project'
+          : tid.startsWith('cs-') || (et.task as any).campaign_id || (et.task as any).campaign
+            ? 'campaign'
+            : 'task';
         items.push({
           id: `task-mention:${tid}`,
           kind: 'task',
           category: 'mention',
           createdAt: et.task.updated_at || et.task.created_at || '',
           taskTitle: et.title,
-          taskSubtitle: et.contextLabel,
+          taskSubtitle: isEn
+            ? `You were mentioned (@mention) · ${et.contextLabel}`
+            : `Bạn được nhắc đến (@mention) · ${et.contextLabel}`,
           taskHref: et.href,
+          taskSourceKind: tKind,
         });
       });
 
@@ -211,6 +226,13 @@ export const InboxPage: React.FC = () => {
       const tid = String(t.id);
       const status = (t.status || '').toLowerCase();
       const contextName = t.project?.name || t.campaign?.name || (isEn ? 'Standalone task' : 'Công việc lẻ');
+      const taskSourceKind: 'project' | 'campaign' | 'task' =
+        tid.startsWith('ps-') || (t as any).project_id || t.project
+          ? 'project'
+          : tid.startsWith('cs-') || (t as any).campaign_id || t.campaign
+            ? 'campaign'
+            : 'task';
+      const dueStr = t.due_date ? formatNotificationTimestamp(t.due_date, lang).split(' ').pop() : '';
 
       if (canManageTeam && (status === 'pending-approval' || status === 'in_qa' || status === 'review')) {
         items.push({
@@ -219,8 +241,11 @@ export const InboxPage: React.FC = () => {
           category: 'approval',
           createdAt: t.updated_at || t.created_at || '',
           taskTitle: t.title,
-          taskSubtitle: `${contextName}${t.assignee?.name ? ` · ${t.assignee.name}` : ''}`,
+          taskSubtitle: isEn
+            ? `Pending approval in ${contextName}${t.assignee?.name ? ` · PIC: ${t.assignee.name}` : ''}${dueStr ? ` · Due ${dueStr}` : ''}`
+            : `Đang chờ duyệt trong ${contextName}${t.assignee?.name ? ` · PIC: ${t.assignee.name}` : ''}${dueStr ? ` · Hạn ${dueStr}` : ''}`,
           taskHref: `/tasks?task=${encodeURIComponent(tid)}`,
+          taskSourceKind,
         });
         return;
       }
@@ -232,8 +257,11 @@ export const InboxPage: React.FC = () => {
           category: 'unassigned',
           createdAt: t.updated_at || t.created_at || '',
           taskTitle: t.title,
-          taskSubtitle: contextName,
+          taskSubtitle: isEn
+            ? `Unassigned task in ${contextName}${dueStr ? ` · Due ${dueStr}` : ''} — needs an owner`
+            : `Chưa có người phụ trách trong ${contextName}${dueStr ? ` · Hạn ${dueStr}` : ''} — cần giao PIC`,
           taskHref: `/tasks?task=${encodeURIComponent(tid)}`,
+          taskSourceKind,
         });
         return;
       }
@@ -245,8 +273,11 @@ export const InboxPage: React.FC = () => {
           category: 'assigned',
           createdAt: t.updated_at || t.created_at || '',
           taskTitle: t.title,
-          taskSubtitle: contextName,
+          taskSubtitle: isEn
+            ? `Assigned to you in ${contextName}${dueStr ? ` · Due ${dueStr}` : ''}`
+            : `Được giao cho bạn trong ${contextName}${dueStr ? ` · Hạn ${dueStr}` : ''}`,
           taskHref: `/tasks?task=${encodeURIComponent(tid)}`,
+          taskSourceKind,
         });
       }
     });
@@ -443,25 +474,25 @@ export const InboxPage: React.FC = () => {
     switch (category) {
       case 'mention':
         return (
-          <span className="rounded-full px-2 py-px text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/50">
+          <span className="inline-grid place-items-center w-fit max-w-full justify-self-start whitespace-nowrap shrink-0 rounded-full px-2 py-px text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/50">
             @Mention
           </span>
         );
       case 'approval':
         return (
-          <span className="rounded-full px-2 py-px text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/50">
+          <span className="inline-grid place-items-center w-fit max-w-full justify-self-start whitespace-nowrap shrink-0 rounded-full px-2 py-px text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/50">
             {isEn ? 'Approval Request' : 'Yêu cầu phê duyệt'}
           </span>
         );
       case 'unassigned':
         return (
-          <span className="rounded-full px-2 py-px text-[10px] font-bold bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800/50">
+          <span className="inline-grid place-items-center w-fit max-w-full justify-self-start whitespace-nowrap shrink-0 rounded-full px-2 py-px text-[10px] font-bold bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border border-violet-200/80 dark:border-violet-800/50">
             {isEn ? 'Unassigned' : 'Chưa có người nhận'}
           </span>
         );
       default:
         return (
-          <span className="rounded-full px-2 py-px text-[10px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/50">
+          <span className="inline-grid place-items-center w-fit max-w-full justify-self-start whitespace-nowrap shrink-0 rounded-full px-2 py-px text-[10px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/50">
             {isEn ? 'Assigned Task' : 'Task mới được giao'}
           </span>
         );
@@ -804,11 +835,11 @@ export const InboxPage: React.FC = () => {
                       onClick={() => navigate(entry.borrowHref || '/borrow-requests')}
                       className="min-w-0 text-left grid gap-0.5 cursor-pointer"
                     >
-                      <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 min-w-0 w-full">
+                      <span className="grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)] items-center gap-1.5 min-w-0 w-full">
                         <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           {entry.borrowTitle}
                         </span>
-                        {renderCategoryBadge(entry.category)}
+                        <span className="xl:hidden inline-grid">{renderCategoryBadge(entry.category)}</span>
                       </span>
                       {density === 'detail' && (
                         <span className="text-xs text-slate-600 dark:text-slate-300 truncate">
@@ -824,8 +855,9 @@ export const InboxPage: React.FC = () => {
                       </time>
                     </button>
 
-                    {/* Desktop: 3 buttons */}
-                    <div className="hidden xl:grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                    {/* Desktop: badge + 3 buttons */}
+                    <div className="hidden xl:grid grid-flow-col auto-cols-max items-center gap-2 shrink-0">
+                      {renderCategoryBadge(entry.category)}
                       <button
                         type="button"
                         onClick={() => navigate(entry.borrowHref || '/borrow-requests')}
@@ -885,20 +917,48 @@ export const InboxPage: React.FC = () => {
                       density === 'compact' ? 'py-2' : 'py-3.5'
                     } hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors`}
                   >
-                    <span className="w-8 h-8 rounded-[9px] bg-blue-500/15 text-[#002e6d] dark:text-sky-400 grid place-items-center shrink-0 font-bold text-xs">
-                      {entry.category === 'mention' ? '@' : entry.category === 'approval' ? '✓' : '•'}
-                    </span>
+                    {(() => {
+                      const taskIconTone =
+                        entry.category === 'mention'
+                          ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300'
+                          : entry.category === 'approval'
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                            : entry.taskSourceKind === 'project'
+                              ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300'
+                              : entry.taskSourceKind === 'campaign'
+                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                : entry.taskSourceKind === 'chat'
+                                  ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
+                                  : 'bg-blue-500/15 text-[#002e6d] dark:text-sky-400';
+                      const TaskSourceIcon =
+                        entry.category === 'mention'
+                          ? AtSign
+                          : entry.category === 'approval'
+                            ? CheckCircle2
+                            : entry.taskSourceKind === 'project'
+                              ? FolderKanban
+                              : entry.taskSourceKind === 'campaign'
+                                ? Megaphone
+                                : entry.taskSourceKind === 'chat'
+                                  ? MessageSquare
+                                  : CheckSquare;
+                      return (
+                        <span className={`w-8 h-8 rounded-[9px] grid place-items-center shrink-0 ${taskIconTone}`}>
+                          <TaskSourceIcon size={15} />
+                        </span>
+                      );
+                    })()}
 
                     <button
                       type="button"
                       onClick={() => navigate(entry.taskHref || '/tasks')}
                       className="min-w-0 text-left grid gap-0.5 cursor-pointer"
                     >
-                      <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 min-w-0 w-full">
+                      <span className="grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)] items-center gap-1.5 min-w-0 w-full">
                         <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           {entry.taskTitle}
                         </span>
-                        {renderCategoryBadge(entry.category)}
+                        <span className="xl:hidden inline-grid">{renderCategoryBadge(entry.category)}</span>
                       </span>
                       {density === 'detail' && entry.taskSubtitle && (
                         <span className="text-xs text-slate-600 dark:text-slate-300 truncate">
@@ -915,8 +975,9 @@ export const InboxPage: React.FC = () => {
                       )}
                     </button>
 
-                    {/* Desktop: 3 buttons */}
-                    <div className="hidden xl:grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                    {/* Desktop: badge + 3 buttons */}
+                    <div className="hidden xl:grid grid-flow-col auto-cols-max items-center gap-2 shrink-0">
+                      {renderCategoryBadge(entry.category)}
                       <button
                         type="button"
                         onClick={() => navigate(entry.taskHref || '/tasks')}
@@ -983,6 +1044,8 @@ export const InboxPage: React.FC = () => {
                     dim={notification.is_read}
                     message={notification.message}
                     metadata={notification.metadata}
+                    entityType={notification.entity_type}
+                    isMention={entry.category === 'mention'}
                   />
 
                   <button
@@ -990,7 +1053,7 @@ export const InboxPage: React.FC = () => {
                     onClick={() => void handleOpenNotification(notification)}
                     className="min-w-0 text-left grid gap-0.5 cursor-pointer"
                   >
-                    <span className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5 min-w-0 w-full">
+                    <span className="grid grid-cols-[minmax(0,auto)_auto_auto] xl:grid-cols-[minmax(0,auto)_auto] justify-start items-center gap-2 min-w-0 w-full">
                       <span
                         className={`text-xs font-bold truncate ${
                           notification.is_read
@@ -1000,10 +1063,10 @@ export const InboxPage: React.FC = () => {
                       >
                         {detail.smartTitle}
                       </span>
-                      <span className="notif-chip rounded-full px-1.5 py-px text-[10px] font-semibold shrink-0">
+                      <span className="notif-chip rounded-full px-1.5 py-px text-[10px] font-semibold w-fit whitespace-nowrap shrink-0">
                         {TONES[toneOf(notification)].label}
                       </span>
-                      {renderCategoryBadge(entry.category)}
+                      <span className="xl:hidden">{renderCategoryBadge(entry.category)}</span>
                     </span>
                     {density === 'detail' && (
                       <>
@@ -1021,8 +1084,9 @@ export const InboxPage: React.FC = () => {
                     </time>
                   </button>
 
-                  {/* Desktop: 3 buttons */}
-                  <div className="hidden xl:grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                  {/* Desktop: badge + 3 buttons */}
+                  <div className="hidden xl:grid grid-flow-col auto-cols-max items-center gap-2 shrink-0">
+                    {renderCategoryBadge(entry.category)}
                     <button
                       type="button"
                       onClick={() => void handleOpenNotification(notification)}

@@ -7,6 +7,7 @@ import { ProtectedRoute, AdminRoute } from './components/auth/ProtectedRoute';
 import {userCache} from './lib/userCache';
 import { LoadingSplashScreen } from './components/common/LoadingSplashScreen';
 const Login=lazy(()=>import('./pages/auth/Login').then(module=>({default:module.Login})));
+const SetCloudflarePassword=lazy(()=>import('./pages/auth/SetCloudflarePassword').then(module=>({default:module.SetCloudflarePassword})));
 const Register=lazy(()=>import('./pages/auth/Register').then(module=>({default:module.Register})));
 import { DashboardLayout } from './components/layouts/DashboardLayout';
 const Overview=lazy(()=>import('./pages/Overview').then(module=>({default:module.Overview})));
@@ -172,7 +173,8 @@ function App() {
       <DashboardToastHost />
       <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Suspense fallback={<div role="status" className="grid min-h-screen place-items-center text-sm text-gray-500 dark:text-gray-400"><span className="inline-grid grid-flow-col auto-cols-max items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Đang tải…</span></div>}><Routes>
-          <Route path="/login" element={<Login />} />
+          {import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION === 'true' && <Route path="/activate" element={<SetCloudflarePassword />} />}
+          <Route path="/login"  element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/reports/visualize" element={<Reports standalone />} />
           <Route path="/" element={

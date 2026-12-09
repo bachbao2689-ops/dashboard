@@ -73,6 +73,7 @@ export const TopGlobalBar: React.FC = () => {
   const introDisabled = useUiStore((s) => s.introDisabled);
   const toggleIntroDisabled = useUiStore((s) => s.toggleIntroDisabled);
   const { t, lang } = useTranslation();
+  const cloudflareProfile = import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION === 'true';
 
   const [showSettings, setShowSettings] = useState(false);
   const [activeSettingsGroup, setActiveSettingsGroup] = useState<null | 'system' | 'liquid' | 'personal'>(null);
@@ -1136,12 +1137,12 @@ export const TopGlobalBar: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setShowSettings(false);
-                    navigate('/home?action=change-password');
+                    navigate(cloudflareProfile ? '/home?action=edit-profile' : '/home?action=change-password');
                   }}
                   className="w-full text-left p-2 rounded-[8px] hover:bg-slate-100 dark:hover:bg-[#0f1e36] text-xs font-semibold text-gray-800 dark:text-slate-200 grid grid-cols-[auto_1fr_auto] items-center gap-2 transition-colors cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
                 >
-                  <KeyRound size={15} className="text-[#002e6d] dark:text-amber-400" />
-                  <span>{lang === 'en' ? 'Change Password' : 'Đổi mật khẩu'}</span>
+                  {cloudflareProfile ? <User size={15} className="text-[#002e6d] dark:text-amber-400" /> : <KeyRound size={15} className="text-[#002e6d] dark:text-amber-400" />}
+                  <span>{cloudflareProfile ? t('profile.editProfile') : lang === 'en' ? 'Change Password' : 'Đổi mật khẩu'}</span>
                   <ChevronRight size={14} className="text-gray-400" />
                 </button>
 

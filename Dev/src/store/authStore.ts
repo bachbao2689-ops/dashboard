@@ -4,7 +4,8 @@ import { resetSupabaseRecoveryCooldown, supabase } from '../services/supabase';
 import {disablePush} from '../services/pushNotifications';
 import {retainWorkspaceRealtime} from '../services/workspaceRealtime';
 import {readAdminPreview,startAdminPreview,stopAdminPreview,authSessionIdentity,hasAdminPreviewHint,rememberAdminPreview} from '../services/adminPreview';
-import {withDeadline,authFailureMessage} from '../lib/backendRequest';
+import type { AdminPreview } from '../services/adminPreview';
+import { authFailureMessage, isInvalidAuthSession, SESSION_EXPIRED_MESSAGE, withDeadline } from '../lib/backendRequest';
 
 export interface StaffProfile {
   id: number;
@@ -91,7 +92,8 @@ async function loadStaffProfile(authUser: User, markSignedIn = false): Promise<S
 
   // department_name is display metadata. The authoritative department_id and
   // role are already present, so do not serialize login on another REST roundtrip.
-  return { ...row, department_name: null } as StaffProfile;
+  const departmentName = 'department_name' in row && typeof row.department_name === 'string' ? row.department_name : null;
+  return { ...row, department_name: departmentName } as StaffProfile;
 }
 
 function enrichUser(authUser: User, profile: StaffProfile | null): User {
@@ -114,6 +116,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
   let sessionEpoch=0;
   let authEventVersion=0;
   let observedAuthSession:Session|null|undefined;
+  let recoveringSession: { epoch: number; userId: string } | undefined;
   let identityFlight:{key:string;promise:Promise<void>}|undefined;
   const applySession = (session: Session | null, markSignedIn = false):Promise<void> => {
     const key=JSON.stringify([authSessionIdentity(session),get().scopeRevision]);
@@ -121,52 +124,112 @@ export const useAuthStore = create<AuthState>((set, get) => {
     const promise=applySessionImpl(session,markSignedIn).finally(()=>{if(identityFlight?.promise===promise)identityFlight=undefined;});
     identityFlight={key,promise};return promise;
   };
+  const clearSession = (authError: string | null = null) => {
+    set(s => ({
+      session: null, user: null, profile: null, originalProfile: null,
+      previewExpiresAt: null, previewBusy: false, authError, loading: false,
+      scopeRevision: s.scopeRevision + (s.session || s.profile ? 1 : 0),
+    }));
+  };
   const applySessionImpl = async (session: Session | null, markSignedIn = false) => {
-    const epoch=++sessionEpoch;
-    const authUser=session?.user||null;
-    if(!authUser){set({session:null,user:null,profile:null,originalProfile:null,previewExpiresAt:null,previewBusy:false,authError:null,loading:false});return;}
-    if(authUser.id==='dev-admin-id')return;
-    if(get().session&&authSessionIdentity(get().session)!==authSessionIdentity(session))set(s=>({profile:null,originalProfile:null,previewExpiresAt:null,previewBusy:false,scopeRevision:s.scopeRevision+1}));
-    try{
-      // A retry of the same failed /users query only doubles load during an outage.
-      const original=await withDeadline(loadStaffProfile(authUser,markSignedIn));
-      if(epoch!==sessionEpoch)return;
-      if(original?.is_active===false){await supabase.auth.signOut();set({session:null,user:null,profile:null,originalProfile:null,previewExpiresAt:null,loading:false});return;}
-      const cachedDepartmentName = original?.department_id && get().originalProfile?.id === original.id
-        ? get().originalProfile?.department_name || null
-        : null;
-      const resolvedOriginal = original && !original.department_name && cachedDepartmentName
-        ? { ...original, department_name: cachedDepartmentName }
+    const epoch = ++sessionEpoch;
+    if (!session?.user) {
+      clearSession(get().authError === SESSION_EXPIRED_MESSAGE ? SESSION_EXPIRED_MESSAGE : null);
+      return;
+    }
+    if (session.user.id === 'dev-admin-id') return;
+    if (get().session && authSessionIdentity(get().session) !== authSessionIdentity(session)) {
+      set(s => ({ profile: null, originalProfile: null, previewExpiresAt: null, previewBusy: false, scopeRevision: s.scopeRevision + 1 }));
+    }
+
+    const verifyIdentity = async (candidate: Session, recordSignIn: boolean) => {
+      const original = await withDeadline(loadStaffProfile(candidate.user, recordSignIn));
+      if (epoch !== sessionEpoch) return null;
+      if (original?.is_active === false) return { original, preview: { active: false } as AdminPreview };
+      const previous = get().originalProfile;
+      const departmentName = original?.department_id && previous?.department_id === original.department_id
+        && previous.id === original.id ? previous.department_name : null;
+      const resolvedOriginal = original && !original.department_name && departmentName
+        ? { ...original, department_name: departmentName }
         : original;
-      const verifyPreview=resolvedOriginal?.role==='admin'||get().originalProfile?.role==='admin'||Boolean(get().previewExpiresAt)||hasAdminPreviewHint(session);
-      set({originalProfile:resolvedOriginal});
-      // Ordinary Staff/Leader login does not depend on the Dev Tools RPC.
-      const preview=resolvedOriginal&&verifyPreview?await withDeadline(readAdminPreview(supabase)):{active:false};
-      if(epoch!==sessionEpoch)return;
-      rememberAdminPreview(session,preview.active);
-      const effective=preview.active?preview.actor!:resolvedOriginal;
-      set({session,profile:effective,originalProfile:resolvedOriginal,previewExpiresAt:preview.active?preview.expires_at!:null,user:enrichUser(authUser,effective),authError:null,loading:false});
-      if (resolvedOriginal?.department_id && !resolvedOriginal.department_name) {
-        const profileId = resolvedOriginal.id;
-        const departmentId = resolvedOriginal.department_id;
-        const identity = authSessionIdentity(session);
+      const verifyPreview = resolvedOriginal?.role === 'admin' || previous?.role === 'admin'
+        || Boolean(get().previewExpiresAt) || hasAdminPreviewHint(candidate);
+      set({ originalProfile: resolvedOriginal });
+      const preview = resolvedOriginal && verifyPreview
+        ? await withDeadline(readAdminPreview(supabase))
+        : { active: false } as AdminPreview;
+      return { original: resolvedOriginal, preview };
+    };
+
+    let candidate = session;
+    try {
+      let verified;
+      try {
+        verified = await verifyIdentity(candidate, markSignedIn);
+      } catch (error) {
+        if (epoch !== sessionEpoch || !isInvalidAuthSession(error)) throw error;
+        // getSession() can return an unexpired cached JWT whose server session was revoked.
+        // Verify once with an SDK-refreshed token before asking the user to sign in again.
+        recoveringSession = { epoch, userId: candidate.user.id };
+        set({ profile: null, loading: true, authError: null });
+        const { data, error: refreshError } = await withDeadline(supabase.auth.refreshSession());
+        if (epoch !== sessionEpoch) return;
+        if (refreshError) throw refreshError;
+        if (!data.session) {
+          clearSession(SESSION_EXPIRED_MESSAGE);
+          return;
+        }
+        if (data.session.user.id !== candidate.user.id) {
+          // Another tab signed in while we were recovering. Verify that session separately.
+          await applySession(data.session);
+          return;
+        }
+        candidate = data.session;
+        verified = await verifyIdentity(candidate, false);
+      }
+
+      if (!verified || epoch !== sessionEpoch) return;
+      const { original, preview } = verified;
+      if (original?.is_active === false) {
+        await supabase.auth.signOut({ scope: 'local' });
+        if (epoch === sessionEpoch) clearSession();
+        return;
+      }
+
+      rememberAdminPreview(candidate, preview.active);
+      const effective = preview.active ? preview.actor! : original;
+      set({
+        session: candidate, profile: effective, originalProfile: original,
+        previewExpiresAt: preview.active ? preview.expires_at! : null,
+        user: enrichUser(candidate.user, effective), authError: null, loading: false,
+      });
+      if (original?.department_id && !original.department_name) {
+        const profileId = original.id;
+        const departmentId = original.department_id;
+        const identity = authSessionIdentity(candidate);
         void Promise.resolve(supabase.from('departments').select('name').eq('id', departmentId).maybeSingle())
           .then(({ data, error }) => {
             const departmentName = data?.name;
             const current = get();
-            if (error || !departmentName || !identity || authSessionIdentity(current.session) !== identity || current.originalProfile?.id !== profileId) return;
+            if (error || !departmentName || !identity || authSessionIdentity(current.session) !== identity
+              || current.originalProfile?.id !== profileId || current.originalProfile.department_id !== departmentId) return;
             const nextOriginal = { ...current.originalProfile, department_name: departmentName };
             const nextProfile = current.profile?.id === profileId ? { ...current.profile, department_name: departmentName } : current.profile;
             set({ originalProfile: nextOriginal, profile: nextProfile, user: current.user ? enrichUser(current.user, nextProfile || nextOriginal) : current.user });
           })
           .catch(error => console.warn('Could not load department display name:', error));
       }
-    }catch(error){
-      if(epoch!==sessionEpoch)return;
-      console.error('Could not confirm account/test context:',error);
-      // A failed switch may already be committed server-side. Keep recovery
-      // controls, but never substitute Admin data after a transport failure.
-      set({session,profile:null,previewExpiresAt:null,user:enrichUser(authUser,null),authError:authFailureMessage(error),loading:false});
+    } catch (error) {
+      if (epoch !== sessionEpoch) return;
+      if (isInvalidAuthSession(error)) {
+        clearSession(SESSION_EXPIRED_MESSAGE);
+        return;
+      }
+      console.error('Could not confirm account/test context:', error);
+      // A failed switch may already be committed server-side. Never substitute Admin data.
+      set({ session: candidate, profile: null, previewExpiresAt: null, user: enrichUser(candidate.user, null), authError: authFailureMessage(error), loading: false });
+    } finally {
+      if (recoveringSession?.epoch === epoch) recoveringSession = undefined;
     }
   };
 
@@ -233,10 +296,27 @@ export const useAuthStore = create<AuthState>((set, get) => {
       if (!authListenerStarted) {
         authListenerStarted = true;
         supabase.auth.onAuthStateChange((event,nextSession)=>{
-          authEventVersion++;observedAuthSession=nextSession;
-          if(get().user?.id==='dev-admin-id')return;
-          if(nextSession&&get().profile&&!get().authError&&authSessionIdentity(get().session)===authSessionIdentity(nextSession)){set({session:nextSession,user:enrichUser(nextSession.user,get().profile)});return;}
-          setTimeout(()=>void applySession(nextSession,event==='SIGNED_IN'),0);
+          if (event === 'INITIAL_SESSION' || get().user?.id === 'dev-admin-id') return;
+          const recovering = recoveringSession?.epoch === sessionEpoch;
+          if (event === 'TOKEN_REFRESHED' && recoveringSession && nextSession?.user.id === recoveringSession.userId) return;
+          if (get().authError === SESSION_EXPIRED_MESSAGE && nextSession && event !== 'SIGNED_IN') return;
+
+          const eventVersion = ++authEventVersion;
+          observedAuthSession = nextSession;
+          if (event === 'SIGNED_OUT') {
+            sessionEpoch++;
+            identityFlight = undefined;
+            clearSession(recovering || get().authError === SESSION_EXPIRED_MESSAGE ? SESSION_EXPIRED_MESSAGE : null);
+            return;
+          }
+          const profile = get().profile;
+          if (nextSession && profile && !get().authError && authSessionIdentity(get().session) === authSessionIdentity(nextSession)) {
+            set({ session: nextSession, user: enrichUser(nextSession.user, profile) });
+            return;
+          }
+          setTimeout(() => {
+            if (eventVersion === authEventVersion) void applySession(nextSession, event === 'SIGNED_IN');
+          }, 0);
         });
       }
       // Install identity watchers even if the first token refresh fails; a later
@@ -295,6 +375,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
         await applySession(authEventVersion===startingEventVersion?session:observedAuthSession||null);
       } catch (error) {
         if(authEventVersion!==startingEventVersion){await applySession(observedAuthSession||null);return;}
+        if (isInvalidAuthSession(error)) {
+          clearSession(SESSION_EXPIRED_MESSAGE);
+          return;
+        }
         console.error('Error initializing auth:', error);
         set({loading:false,profile:null,authError:authFailureMessage(error)});
       }
@@ -340,14 +424,24 @@ export const useAuthStore = create<AuthState>((set, get) => {
         return;
       }
 
-      const { data: updatedAuth, error: authError } = await supabase.auth.updateUser({ data: { full_name: fullName, ...('avatar_url' in data ? { avatar_url: data.avatar_url } : {}) } });
-      if (authError) throw authError;
+      let updatedUser = user;
+      if (import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION !== 'true') {
+        const { data: updatedAuth, error: authError } = await supabase.auth.updateUser({ data: { full_name: fullName, ...('avatar_url' in data ? { avatar_url: data.avatar_url } : {}) } });
+        if (authError) throw authError;
+        updatedUser = updatedAuth.user || user;
+      }
       const fields = 'id, auth_id, email, name, avatar_url, role, department_id, employment_level, job_title, is_active';
       const { data: updatedProfile, error: profileError } = await supabase.from('users')
         .update({ name: fullName, initials: initialsFromName(fullName), ...('avatar_url' in data ? { avatar_url: data.avatar_url } : {}) }).eq('auth_id', user.id).select(fields).maybeSingle();
       if (profileError) throw profileError;
-      const nextProfile = updatedProfile ? { ...updatedProfile, department_name: profile?.department_name || null } as StaffProfile : profile;
-      if(epoch===sessionEpoch)set({ profile: nextProfile, originalProfile: nextProfile, user: enrichUser(updatedAuth.user || user, nextProfile) });
+      if (!updatedProfile && import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION === 'true') {
+        throw new Error('Không tìm thấy hồ sơ đang đăng nhập.');
+      }
+      const departmentName = updatedProfile && 'department_name' in updatedProfile
+        ? typeof updatedProfile.department_name === 'string' ? updatedProfile.department_name : null
+        : profile?.department_name ?? null;
+      const nextProfile = updatedProfile ? { ...updatedProfile, department_name: departmentName } as StaffProfile : profile;
+      if(epoch===sessionEpoch)set({ profile: nextProfile, originalProfile: nextProfile, user: enrichUser(updatedUser, nextProfile) });
     },
 
     signOut: async () => {

@@ -1,0 +1,10 @@
+name = "psc-dashboard-staging"
+account_id = "656ae60c5867c22a75c3634be393b3ff"
+main = "locked-draft.mjs"
+compatibility_date = "2026-12-07"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../dist-cloudflare-full"
+run_worker_first = true

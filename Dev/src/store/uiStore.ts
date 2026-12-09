@@ -25,12 +25,12 @@ export const LIQUID_GLASS_PRESETS: Record<LiquidGlassPreset, Omit<LiquidGlassSet
 
 export const DEFAULT_LIQUID_GLASS: LiquidGlassSettings = {
   opacity: 0.74,
-  blur: 20,
-  saturation: 160,
-  displacement: 62,
-  lightAngle: 45,
-  rimAngle: 45,
-  rimWidth: 0,
+  blur: 17,
+  saturation: 185,
+  displacement: 52,
+  lightAngle: 0,
+  rimAngle: 57,
+  rimWidth: 0.5,
   preset: 'deep',
   style: 'metal-blue',
 };
@@ -89,26 +89,29 @@ function applyLiquidGlassCssVars(lg: LiquidGlassSettings) {
   root.setProperty('--lg-rim-width', `${rimWidth}px`);
 }
 
+function normalizeLiquidGlass(p: Partial<LiquidGlassSettings>): LiquidGlassSettings {
+  const blur = typeof p.blur === 'number' ? Math.max(0, Math.min(32, p.blur)) : DEFAULT_LIQUID_GLASS.blur;
+  return {
+    opacity: typeof p.opacity === 'number' ? Math.max(0.1, Math.min(0.96, p.opacity)) : DEFAULT_LIQUID_GLASS.opacity,
+    blur,
+    saturation: typeof p.saturation === 'number' ? Math.max(100, Math.min(220, p.saturation)) : DEFAULT_LIQUID_GLASS.saturation,
+    displacement: typeof p.displacement === 'number' ? Math.max(0, Math.min(80, p.displacement)) : DEFAULT_LIQUID_GLASS.displacement,
+    lightAngle: typeof p.lightAngle === 'number' && Number.isFinite(p.lightAngle) ? Math.max(0, Math.min(360, Math.round(p.lightAngle))) : DEFAULT_LIQUID_GLASS.lightAngle,
+    rimAngle: typeof p.rimAngle === 'number' && Number.isFinite(p.rimAngle) ? Math.max(0, Math.min(360, Math.round(p.rimAngle))) : DEFAULT_LIQUID_GLASS.rimAngle,
+    rimWidth: typeof p.rimWidth === 'number' && Number.isFinite(p.rimWidth) ? Math.max(0, Math.min(4, Math.round(p.rimWidth * 4) / 4)) : DEFAULT_LIQUID_GLASS.rimWidth,
+    preset: p.preset === 'smooth' || p.preset === 'balanced' || p.preset === 'deep'
+      ? p.preset
+      : blur === 0 ? 'smooth' : blur >= 14 ? 'deep' : 'balanced',
+    style: p.style === 'base' ? 'base' : 'metal-blue',
+  };
+}
+
 function readLiquidGlass(): LiquidGlassSettings {
   if (typeof window === 'undefined') return DEFAULT_LIQUID_GLASS;
   try {
     const raw = window.localStorage.getItem(LIQUID_GLASS_KEY);
     if (raw) {
-      const p = JSON.parse(raw) as Partial<LiquidGlassSettings>;
-      const blur = typeof p.blur === 'number' ? Math.max(0, Math.min(32, p.blur)) : DEFAULT_LIQUID_GLASS.blur;
-      return {
-        opacity: typeof p.opacity === 'number' ? Math.max(0.1, Math.min(0.96, p.opacity)) : DEFAULT_LIQUID_GLASS.opacity,
-        blur,
-        saturation: typeof p.saturation === 'number' ? Math.max(100, Math.min(220, p.saturation)) : DEFAULT_LIQUID_GLASS.saturation,
-        displacement: typeof p.displacement === 'number' ? Math.max(0, Math.min(80, p.displacement)) : DEFAULT_LIQUID_GLASS.displacement,
-        lightAngle: typeof p.lightAngle === 'number' && Number.isFinite(p.lightAngle) ? Math.max(0, Math.min(360, Math.round(p.lightAngle))) : DEFAULT_LIQUID_GLASS.lightAngle,
-        rimAngle: typeof p.rimAngle === 'number' && Number.isFinite(p.rimAngle) ? Math.max(0, Math.min(360, Math.round(p.rimAngle))) : DEFAULT_LIQUID_GLASS.rimAngle,
-        rimWidth: typeof p.rimWidth === 'number' && Number.isFinite(p.rimWidth) ? Math.max(0, Math.min(4, Math.round(p.rimWidth * 4) / 4)) : DEFAULT_LIQUID_GLASS.rimWidth,
-        preset: p.preset === 'smooth' || p.preset === 'balanced' || p.preset === 'deep'
-          ? p.preset
-          : blur === 0 ? 'smooth' : blur >= 14 ? 'deep' : 'balanced',
-        style: p.style === 'base' ? 'base' : 'metal-blue',
-      };
+      return normalizeLiquidGlass(JSON.parse(raw) as Partial<LiquidGlassSettings>);
     }
     const reduced =
       window.matchMedia?.('(prefers-reduced-transparency: reduce)').matches ||
@@ -211,6 +214,8 @@ export const useUiStore = create<UiState>((set) => ({
       };
       applyLiquidGlassCssVars(next);
       writeLiquidGlass(next);
+      const profileId = useAuthStore.getState().profile?.id;
+      if (profileId != null) userCache.set(profileId, 'liquidGlass', next);
       return { liquidGlass: next };
     });
   },
@@ -223,6 +228,8 @@ export const useUiStore = create<UiState>((set) => ({
       };
       applyLiquidGlassCssVars(next);
       writeLiquidGlass(next);
+      const profileId = useAuthStore.getState().profile?.id;
+      if (profileId != null) userCache.set(profileId, 'liquidGlass', next);
       return { liquidGlass: next };
     });
   },
@@ -234,13 +241,18 @@ export const useUiStore = create<UiState>((set) => ({
       };
       applyLiquidGlassCssVars(next);
       writeLiquidGlass(next);
+      const profileId = useAuthStore.getState().profile?.id;
+      if (profileId != null) userCache.set(profileId, 'liquidGlass', next);
       return { liquidGlass: next };
     });
   },
   resetLiquidGlass: () => {
-    applyLiquidGlassCssVars(DEFAULT_LIQUID_GLASS);
-    writeLiquidGlass(DEFAULT_LIQUID_GLASS);
-    set({ liquidGlass: { ...DEFAULT_LIQUID_GLASS } });
+    const next = { ...DEFAULT_LIQUID_GLASS };
+    applyLiquidGlassCssVars(next);
+    writeLiquidGlass(next);
+    const profileId = useAuthStore.getState().profile?.id;
+    if (profileId != null) userCache.set(profileId, 'liquidGlass', next);
+    set({ liquidGlass: next });
   },
   setIntroFinished: (introFinished) => set({ introFinished }),
   setIsScanMode: (isScanMode) => set({ isScanMode }),
@@ -323,12 +335,16 @@ export const useUiStore = create<UiState>((set) => ({
     const cachedCollapsed = userCache.get<boolean>(profileId, 'sidebar_collapsed', false);
     const cachedNotificationsMuted = userCache.get<boolean>(profileId, 'notificationsMuted', false);
     const cachedIntroDisabled = userCache.get<boolean>(profileId, 'intro_disabled', false);
+    const cachedLiquidGlass = userCache.get<Partial<LiquidGlassSettings> | null>(profileId, 'liquidGlass', null);
+    const nextLiquidGlass = cachedLiquidGlass ? normalizeLiquidGlass(cachedLiquidGlass) : readLiquidGlass();
     writeBootIntroDisabled(cachedIntroDisabled);
+    applyLiquidGlassCssVars(nextLiquidGlass);
+    writeLiquidGlass(nextLiquidGlass);
     
     if (cachedTheme === 'dark') document.documentElement.classList.add('dark');
     else document.documentElement.classList.remove('dark');
     
-    set({ theme: cachedTheme, lang: cachedLang, isSidebarOpen: cachedSidebar, isSidebarCollapsed: cachedCollapsed, notificationsMuted: cachedNotificationsMuted, introDisabled: cachedIntroDisabled });
+    set({ theme: cachedTheme, lang: cachedLang, isSidebarOpen: cachedSidebar, isSidebarCollapsed: cachedCollapsed, notificationsMuted: cachedNotificationsMuted, introDisabled: cachedIntroDisabled, liquidGlass: nextLiquidGlass });
   }
 }));
 
@@ -339,7 +355,7 @@ useAuthStore.subscribe((state, prevState) => {
   }
 });
 
-for (const key of ['theme', 'lang', 'sidebar', 'sidebar_collapsed', 'notificationsMuted', 'intro_disabled']) {
+for (const key of ['theme', 'lang', 'sidebar', 'sidebar_collapsed', 'notificationsMuted', 'intro_disabled', 'liquidGlass']) {
   let unsubscribe = () => {};
   const bind = (userId?: number) => {
     unsubscribe();

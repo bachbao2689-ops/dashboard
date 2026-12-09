@@ -217,6 +217,7 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
     }));
   }, [hub.people, directory.data?.users, directory.data?.departments]);
 
+  const [picSearchOpen, setPicSearchOpen] = useState(false);
   const [picSearchQuery, setPicSearchQuery] = useState('');
   const filteredPeople = useMemo(() => {
     if (!picSearchQuery.trim()) return peopleList;
@@ -1325,14 +1326,14 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
           </div>
 
           {/* Mobile Toolbar (Slide 6): 3 tabs trượt hoặc 1 box filter trượt */}
-          <div className="grid xl:hidden grid-cols-[minmax(0,1fr)_auto] items-center gap-2 w-full h-[36px] overflow-hidden no-crop-blur no-scroll-fade !backdrop-blur-none">
-            <div className="grid grid-flow-col auto-cols-max items-center min-w-0 h-[36px] overflow-hidden justify-self-start">
+          <div className="grid xl:hidden grid-cols-[minmax(0,1fr)_auto] items-center gap-2 w-full min-h-[38px] py-0.5 no-crop-blur no-scroll-fade !backdrop-blur-none">
+            <div className="grid grid-flow-col auto-cols-max items-center min-w-0 min-h-[38px] py-0.5 justify-self-start">
               <div
                 ref={mobileTabSurfaceRef}
-                className={`relative inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-[10px] bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 transition-[max-width,opacity,transform] duration-300 ease-out overflow-hidden whitespace-nowrap ${
+                className={`relative inline-grid grid-flow-col auto-cols-max items-center gap-1 rounded-[10px] bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 transition-[max-width,opacity,transform] duration-300 ease-out whitespace-nowrap ${
                   !mobileFilterOpen
-                    ? 'p-1 max-w-[340px] opacity-100 translate-x-0'
-                    : 'h-0 max-w-0 opacity-0 -translate-x-4 pointer-events-none !p-0 !border-0'
+                    ? 'p-1 max-w-[340px] opacity-100 translate-x-0 overflow-visible'
+                    : 'h-0 max-w-0 opacity-0 -translate-x-4 overflow-hidden pointer-events-none !p-0 !border-0'
                 }`}
               >
                 <div
@@ -1676,7 +1677,7 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
           {/* Segmented Tabs Tất cả | Projects | Campaigns (không box vỏ ngoài) */}
           <div className="inline-grid grid-flow-col auto-cols-max items-center justify-start gap-2.5 shrink-0 max-w-full">
             <SlidingToolbarGroup
-              className="wf-scope-switcher p-[1px] rounded-[8px] bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs inline-grid grid-flow-col auto-cols-max items-center gap-0.5 shrink-0"
+              className="wf-scope-switcher p-1 rounded-[9px] bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs inline-grid grid-flow-col auto-cols-max items-center gap-0.5 shrink-0"
               activeKey={hubTab}
               showHoverPill={true}
               showActivePill={false}
@@ -1923,39 +1924,41 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                   onClick={(e) => e.stopPropagation()}
                   className="w-60 p-1.5 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)]"
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHubDept('all');
-                      setActivePopup(null);
-                    }}
-                    className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center cursor-pointer transition-colors ${
-                      hubDept === 'all'
-                        ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold'
-                        : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <span>{isEn ? 'All Departments' : 'Tất cả phòng ban'}</span>
-                    {hubDept === 'all' && <Check size={13} />}
-                  </button>
-                  {availableDepartments.map((d) => (
+                  <div className="grid grid-cols-1 divide-y divide-blue-100/80 dark:divide-sky-500/15">
                     <button
-                      key={d.id}
                       type="button"
                       onClick={() => {
-                        setHubDept(String(d.id));
+                        setHubDept('all');
                         setActivePopup(null);
                       }}
-                      className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center cursor-pointer transition-colors ${
-                        String(hubDept) === String(d.id)
+                      className={`w-full text-left px-2.5 py-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center cursor-pointer transition-colors ${
+                        hubDept === 'all'
                           ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold'
                           : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <span className="truncate">{d.name}</span>
-                      {String(hubDept) === String(d.id) && <Check size={13} />}
+                      <span>{isEn ? 'All Departments' : 'Tất cả phòng ban'}</span>
+                      {hubDept === 'all' && <Check size={13} />}
                     </button>
-                  ))}
+                    {availableDepartments.map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => {
+                          setHubDept(String(d.id));
+                          setActivePopup(null);
+                        }}
+                        className={`w-full text-left px-2.5 py-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center cursor-pointer transition-colors ${
+                          String(hubDept) === String(d.id)
+                            ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold'
+                            : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <span className="truncate">{d.name}</span>
+                        {String(hubDept) === String(d.id) && <Check size={13} />}
+                      </button>
+                    ))}
+                  </div>
                 </FilterPopover>
               )}
             </div>
@@ -1993,15 +1996,45 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                   onClick={(e) => e.stopPropagation()}
                   className="w-64 p-2 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)]"
                 >
-                  <div className="relative mb-1.5">
-                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={picSearchQuery}
-                      onChange={(e) => setPicSearchQuery(e.target.value)}
-                      placeholder={isEn ? 'Filter PIC...' : 'Tìm nhân sự...'}
-                      className="w-full h-7.5 pl-7 pr-2 text-xs rounded-[6px] border border-gray-200 dark:border-slate-700 bg-gray-50/90 dark:bg-slate-800 text-gray-900 dark:text-white outline-none focus:border-sky-400"
-                    />
+                  <div className="px-1 pb-1.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-[30px]">
+                    {picSearchOpen ? (
+                      <>
+                        <input
+                          type="text"
+                          value={picSearchQuery}
+                          onChange={(e) => setPicSearchQuery(e.target.value)}
+                          placeholder={isEn ? 'Filter PIC...' : 'Tìm nhân sự...'}
+                          autoFocus
+                          className="w-full min-w-0 h-7.5 px-2.5 text-xs rounded-[6px] border border-gray-200 dark:border-slate-700 bg-gray-50/90 dark:bg-slate-800 text-gray-900 dark:text-white outline-none focus:border-sky-400"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPicSearchQuery('');
+                            setPicSearchOpen(false);
+                          }}
+                          aria-label={isEn ? 'Close search' : 'Đóng tìm kiếm'}
+                          className="p-1 rounded-[6px] text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer shrink-0"
+                        >
+                          <X size={12} />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-[11px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider truncate">
+                          {isEn ? 'PIC' : 'Nhân sự phụ trách'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPicSearchOpen(true)}
+                          aria-label={isEn ? 'Filter PIC...' : 'Tìm nhân sự...'}
+                          title={isEn ? 'Filter PIC...' : 'Tìm nhân sự...'}
+                          className="p-1 rounded-[6px] text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer shrink-0"
+                        >
+                          <Search size={13} />
+                        </button>
+                      </>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -2147,12 +2180,12 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                   className="w-52 p-1.5 rounded-[10px] border border-gray-200/90 dark:border-slate-700/80 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.18)] dark:shadow-[0_16px_40px_-6px_rgba(0,0,0,0.7)]"
                 >
                   {[
-                    { key: 'all', label: isEn ? 'All Statuses' : 'Tất cả trạng thái', dot: 'bg-slate-400' },
-                    { key: 'open', label: isEn ? 'On Schedule' : 'Đúng tiến độ', dot: 'bg-sky-500' },
-                    { key: 'due_soon', label: isEn ? 'Due Soon' : 'Sắp hạn', dot: 'bg-amber-500' },
-                    { key: 'overdue', label: isEn ? 'Overdue' : 'Trễ', dot: 'bg-rose-500' },
-                    { key: 'unphased', label: isEn ? 'No Phase' : 'Chưa có Phase', dot: 'bg-slate-400' },
-                    { key: 'done', label: isEn ? 'Completed' : 'Xong', dot: 'bg-emerald-500' },
+                    { key: 'all', label: isEn ? 'All Statuses' : 'Tất cả trạng thái', dot: 'bg-slate-400', pill: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-400/25' },
+                    { key: 'open', label: isEn ? 'On Schedule' : 'Đúng tiến độ', dot: 'bg-emerald-500', pill: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25' },
+                    { key: 'due_soon', label: isEn ? 'Due Soon' : 'Sắp hạn', dot: 'bg-amber-500', pill: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25' },
+                    { key: 'overdue', label: isEn ? 'Overdue' : 'Trễ', dot: 'bg-rose-500', pill: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25' },
+                    { key: 'unphased', label: isEn ? 'No Phase' : 'Chưa có Phase', dot: 'bg-purple-500', pill: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/25' },
+                    { key: 'done', label: isEn ? 'Completed' : 'Xong', dot: 'bg-sky-500', pill: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25' },
                   ].map((s) => (
                     <button
                       key={s.key}
@@ -2161,14 +2194,17 @@ export const WorkflowHubView: React.FC<WorkflowHubViewProps> = ({ model }) => {
                         setHubStatus(s.key);
                         setActivePopup(null);
                       }}
-                      className={`w-full text-left p-2 rounded-[6px] text-xs grid grid-cols-[1fr_auto] items-center gap-2 cursor-pointer transition-colors ${
+                      className={`w-full text-left px-2 py-1.5 rounded-[7px] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 cursor-pointer transition-colors ${
                         hubStatus === s.key
-                          ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 font-bold'
-                          : 'text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
+                          ? 'bg-primary/5 dark:bg-primary/15'
+                          : 'hover:bg-slate-100/80 dark:hover:bg-slate-700/60'
                       }`}
                     >
-                      <span>{s.label}</span>
-                      {hubStatus === s.key && <Check size={13} />}
+                      <span className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border w-fit max-w-full justify-self-start whitespace-nowrap ${s.pill}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.dot}`} />
+                        <span>{s.label}</span>
+                      </span>
+                      {hubStatus === s.key && <Check size={13} className="text-primary dark:text-blue-400 shrink-0" />}
                     </button>
                   ))}
                 </FilterPopover>

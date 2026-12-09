@@ -54,6 +54,7 @@ export interface FormattedActivityDetail {
   parentLabel: string | null;
   chips: DetailChip[];
   excerpt: string | null;
+  summaryText: string | null;
 }
 
 export interface FormattedNotificationDetail {
@@ -368,18 +369,26 @@ export function formatActivityDetail(
 
   const chips: DetailChip[] = [];
   let excerpt: string | null = null;
+  let summaryText: string | null = null;
   let actionKey: FormattedActivityDetail['actionKey'] = 'edit';
   let actionLabel = lang === 'en' ? 'Updated' : 'Cập nhật';
+  const kindLower = entityKindLabel.toLowerCase();
 
   if (act === 'entity_note') {
     actionKey = 'note';
     actionLabel = lang === 'en' ? 'Note' : 'Ghi chú';
+    summaryText = lang === 'en'
+      ? `Added an internal note on this ${kindLower}.`
+      : `Đã thêm ghi chú nội bộ cho ${kindLower} này.`;
     if (meta.note) {
       excerpt = `"${truncateText(String(meta.note), 64)}"`;
     }
   } else if (act === 'comment') {
     actionKey = 'comment';
     actionLabel = lang === 'en' ? 'Comment' : 'Bình luận';
+    summaryText = lang === 'en'
+      ? `Posted a new comment on this ${kindLower}.`
+      : `Đã bình luận mới trong ${kindLower} này.`;
     if (meta.body) {
       excerpt = `"${truncateText(String(meta.body), 64)}"`;
     }
@@ -388,10 +397,15 @@ export function formatActivityDetail(
     actionLabel = lang === 'en' ? 'Extended' : 'Gia hạn';
     const fromD = item.old_value?.due_date || meta.old_due_date;
     const toD = item.new_value?.due_date || meta.new_due_date;
+    const fromStr = fromD ? formatShortDateVN(fromD) : (lang === 'en' ? 'unset' : 'chưa đặt');
+    const toStr = formatShortDateVN(toD);
+    summaryText = lang === 'en'
+      ? `Extended due date from ${fromStr} to ${toStr}.`
+      : `Đã gia hạn hạn chót từ ${fromStr} sang ${toStr}.`;
     chips.push({
       label: lang === 'en' ? 'Due' : 'Hạn',
       from: fromD ? formatShortDateVN(fromD) : undefined,
-      to: formatShortDateVN(toD),
+      to: toStr,
       tone: 'amber',
     });
     if (meta.reason) excerpt = truncateText(String(meta.reason), 64);
@@ -413,6 +427,15 @@ export function formatActivityDetail(
             : lang === 'en'
               ? 'Unchecked'
               : 'Mở lại đầu việc';
+    const itemName = meta.item_title ? ` "${truncateText(String(meta.item_title), 48)}"` : '';
+    summaryText =
+      act === 'subtask_item_added'
+        ? lang === 'en' ? `Added subtask item${itemName}.` : `Đã thêm subtask con${itemName}.`
+        : act === 'subtask_item_deleted'
+          ? lang === 'en' ? `Removed subtask item${itemName}.` : `Đã xóa subtask con${itemName}.`
+          : meta.completed
+            ? lang === 'en' ? `Completed subtask item${itemName}.` : `Đã đánh dấu hoàn thành subtask con${itemName}.`
+            : lang === 'en' ? `Reopened subtask item${itemName}.` : `Đã mở lại subtask con${itemName}.`;
     if (meta.item_title) {
       excerpt = `${lang === 'en' ? 'Item' : 'Đầu việc'}: "${truncateText(String(meta.item_title), 52)}"`;
     }
@@ -422,26 +445,28 @@ export function formatActivityDetail(
   } else if (act === 'phase_permission_updated') {
     actionKey = 'edit';
     actionLabel = lang === 'en' ? 'Phase mode' : 'Cài đặt chặng';
+    const enabled = Boolean(meta.allow_phase_creation);
+    summaryText = lang === 'en'
+      ? `${enabled ? 'Enabled' : 'Disabled'} phase splitting mode for this ${kindLower}.`
+      : `Đã ${enabled ? 'bật' : 'tắt'} chế độ chia giai đoạn (Phases) cho ${kindLower} này.`;
     chips.push({
       label: 'Phase',
-      to: meta.allow_phase_creation
+      to: enabled
         ? lang === 'en'
           ? 'Enabled'
           : 'Bật tạo chặng'
         : lang === 'en'
           ? 'Disabled'
           : 'Tắt tạo chặng',
-      tone: meta.allow_phase_creation ? 'emerald' : 'slate',
+      tone: enabled ? 'emerald' : 'slate',
     });
   } else if (act === 'task_created' || act === 'created' || act === 'creation_details') {
     actionKey = 'create';
     actionLabel = lang === 'en' ? 'Created' : 'Tạo mới';
     const nv = item.new_value || {};
     const picId = nv.assignee_id ?? meta.primary_owner_id;
-    if (picId) {
-      const picName = lookups.users.get(String(picId));
-      if (picName) chips.push({ label: 'PIC', to: picName, tone: 'blue' });
-    }
+    const picName = picId ? lookups.users.get(String(picId)) : undefined;
+    if (picName) chips.push({ label: 'PIC', to: picName, tone: 'blue' });
     if (nv.due_date) {
       chips.push({ label: lang === 'en' ? 'Due' : 'Hạn', to: formatShortDateVN(nv.due_date), tone: 'amber' });
     }
@@ -452,15 +477,23 @@ export function formatActivityDetail(
         tone: priorityTone(nv.priority),
       });
     }
+    summaryText = lang === 'en'
+      ? `Created new ${kindLower}${picName ? ` and assigned ${picName} as PIC` : ''}${nv.due_date ? `, due ${formatShortDateVN(nv.due_date)}` : ''}.`
+      : `Đã tạo mới ${kindLower}${picName ? ` và giao ${picName} phụ trách chính` : ''}${nv.due_date ? `, hạn chót ${formatShortDateVN(nv.due_date)}` : ''}.`;
   } else if (act === 'weekly_report' || act === 'checklist_weekly_report') {
     actionKey = 'comment';
     actionLabel = lang === 'en' ? 'Report' : 'Báo cáo tuần';
+    summaryText = lang === 'en'
+      ? `Submitted a weekly progress report for this ${kindLower}.`
+      : `Đã gửi báo cáo tiến độ tuần cho ${kindLower} này.`;
     if (meta.body) excerpt = `"${truncateText(String(meta.body), 64)}"`;
   } else if (act === 'details_updated') {
     actionKey = 'edit';
     actionLabel = lang === 'en' ? 'Details' : 'Cập nhật chi tiết';
+    const parts: string[] = [];
     if (typeof meta.quantity === 'number' && meta.quantity > 0) {
       chips.push({ label: lang === 'en' ? 'Qty' : 'Số lượng', to: String(meta.quantity), tone: 'blue' });
+      parts.push(lang === 'en' ? `quantity ${meta.quantity}` : `số lượng ${meta.quantity}`);
     }
     if (Array.isArray(meta.checklist_items) && meta.checklist_items.length > 0) {
       const doneCnt = meta.checklist_items.filter((x: any) => x?.completed).length;
@@ -469,7 +502,11 @@ export function formatActivityDetail(
         to: `${doneCnt}/${meta.checklist_items.length}`,
         tone: doneCnt === meta.checklist_items.length ? 'emerald' : 'slate',
       });
+      parts.push(lang === 'en' ? `checklist ${doneCnt}/${meta.checklist_items.length}` : `tiến độ checklist ${doneCnt}/${meta.checklist_items.length}`);
     }
+    summaryText = lang === 'en'
+      ? `Updated ${kindLower} details${parts.length ? ` (${parts.join(', ')})` : ''}.`
+      : `Đã cập nhật chi tiết ${kindLower}${parts.length ? ` (${parts.join(', ')})` : ''}.`;
   } else {
     // task_updated / project_updated / campaign_updated / generic
     const changedFields = Array.isArray(meta.changed_fields) ? (meta.changed_fields as string[]) : [];
@@ -480,12 +517,30 @@ export function formatActivityDetail(
     if (act.includes('complete') || act.includes('done') || ['done', 'complete', 'completed'].includes(newSt)) {
       actionKey = 'done';
       actionLabel = lang === 'en' ? 'Completed' : 'Hoàn thành';
+      summaryText = lang === 'en'
+        ? `Marked this ${kindLower} as completed.`
+        : `Đã đánh dấu hoàn thành ${kindLower} này.`;
     } else if (diffChips.length === 1 && (diffChips[0].label === 'Trạng thái' || diffChips[0].label === 'Status')) {
       actionKey = 'status';
       actionLabel = lang === 'en' ? 'Status' : 'Đổi trạng thái';
+      summaryText = lang === 'en'
+        ? `Changed status${diffChips[0].from ? ` from ${diffChips[0].from}` : ''} to ${diffChips[0].to}.`
+        : `Đã đổi trạng thái${diffChips[0].from ? ` từ ${diffChips[0].from}` : ''} sang ${diffChips[0].to}.`;
     } else if (diffChips.length === 1 && (diffChips[0].label === 'Hạn' || diffChips[0].label === 'Due')) {
       actionKey = 'deadline';
       actionLabel = lang === 'en' ? 'Due date' : 'Đổi hạn';
+      summaryText = lang === 'en'
+        ? `Updated due date${diffChips[0].from ? ` from ${diffChips[0].from}` : ''} to ${diffChips[0].to}.`
+        : `Đã đổi hạn chót${diffChips[0].from ? ` từ ${diffChips[0].from}` : ''} sang ${diffChips[0].to}.`;
+    } else if (diffChips.length > 0) {
+      const desc = diffChips.map((c) => `${c.label}: ${c.from ? `${c.from} → ` : ''}${c.to}`).join('; ');
+      summaryText = lang === 'en'
+        ? `Updated ${kindLower} (${desc}).`
+        : `Đã cập nhật ${kindLower} (${desc}).`;
+    } else {
+      summaryText = lang === 'en'
+        ? `Updated information for this ${kindLower}.`
+        : `Đã cập nhật thông tin cho ${kindLower} này.`;
     }
   }
 
@@ -500,6 +555,7 @@ export function formatActivityDetail(
     parentLabel,
     chips: chips.slice(0, 3),
     excerpt,
+    summaryText,
   };
 }
 

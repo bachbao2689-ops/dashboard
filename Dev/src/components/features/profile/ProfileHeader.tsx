@@ -63,13 +63,14 @@ export const ProfileHeader: React.FC<{ role: string; bare?: boolean }> = ({ role
   }, []);
 
   useEffect(() => {
-    if (searchParams.get('action') === 'change-password') {
-      setInitialEditTab('password');
-      setIsEditModalOpen(true);
-      const nextParams = new URLSearchParams(searchParams);
-      nextParams.delete('action');
-      setSearchParams(nextParams, { replace: true });
-    }
+    const action = searchParams.get('action');
+    if (action !== 'edit-profile' && action !== 'change-password') return;
+    const showPassword = action === 'change-password' && import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION !== 'true';
+    setInitialEditTab(showPassword ? 'password' : 'profile');
+    setIsEditModalOpen(true);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('action');
+    setSearchParams(nextParams, { replace: true });
   }, [searchParams, setSearchParams]);
 
   useEffect(() => {

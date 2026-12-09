@@ -404,6 +404,12 @@ export const UpdatesPage: React.FC = () => {
                     {detail.entityTitle}
                   </p>
 
+                  {!isCompact && detail.summaryText && (
+                    <p className="text-[11.5px] text-slate-600 dark:text-slate-300 leading-snug">
+                      {detail.summaryText}
+                    </p>
+                  )}
+
                   {!isCompact && (
                     <NotificationDetailMeta
                       detail={{

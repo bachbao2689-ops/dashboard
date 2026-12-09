@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Build output for the Cloudflare staging Worker
+/dist-cloudflare/
+/dist-cloudflare-full/
+/dist-cloudflare-full-draft/

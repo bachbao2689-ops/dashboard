@@ -1,10 +1,16 @@
 import {
   channelChange,
   chatWrite,
+  useChannelMembers,
+  useChatMediaLog,
   useChatThread,
   useChatUnreadCounts,
   useDmLatest,
 } from '../services/chatBackend';
+import { extractChatFilesAndLinks } from '../lib/chatMediaTracker';
+import { ChatChannelCreateModal } from '../components/features/chat/ChatChannelCreateModal';
+import { ChannelIconGlyph, ChatChannelIconPickerContent } from '../components/features/chat/ChatChannelIconPicker';
+import { ChatRoomInfoPanel } from '../components/features/chat/ChatRoomInfoPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -19,11 +25,13 @@ import {
   Edit3,
   FileText,
   Hash,
+  Users,
+  Lock,
   Italic,
   Link2,
   List,
   ListOrdered,
-  Megaphone,
+  Check,
   MessageSquare,
   Mic,
   MoreHorizontal,
@@ -56,7 +64,7 @@ import {
   readChatDmIds,
   writeChatChannels,
   writeChatDmIds,
-  type ChatChannelItem,
+  assignChannelToGroup,
 } from '../components/features/chat/ChatSidebarSection';
 import {
 
@@ -73,6 +81,61 @@ const CATEGORY_TO_STORE: Record<PostCategoryKey, PostCategory> = {
   idea: 'Ý tưởng',
   discussion: 'Thảo luận',
 };
+
+type PostTrackColorKey = 'amber' | 'sky' | 'blue' | 'emerald' | 'violet' | 'rose' | 'slate';
+
+interface PostCategoryStyle {
+  color: PostTrackColorKey;
+  icon: string;
+}
+
+const POST_TRACK_COLOR_MAP: Record<PostTrackColorKey, { hex: string; borderRgba: string; glowRgba: string; gradientCss: string; textClass: string; badgeBg: string }> = {
+  amber: { hex: '#f59e0b', borderRgba: 'rgba(245, 158, 11, 0.48)', glowRgba: 'rgba(245, 158, 11, 0.14)', gradientCss: 'linear-gradient(135deg, rgba(245, 158, 11, 0.11) 0%, rgba(251, 191, 36, 0.03) 55%, transparent 100%)', textClass: 'text-amber-600 dark:text-amber-400', badgeBg: 'bg-amber-500/12' },
+  sky: { hex: '#0ea5e9', borderRgba: 'rgba(14, 165, 233, 0.48)', glowRgba: 'rgba(14, 165, 233, 0.14)', gradientCss: 'linear-gradient(135deg, rgba(14, 165, 233, 0.11) 0%, rgba(56, 189, 248, 0.03) 55%, transparent 100%)', textClass: 'text-sky-600 dark:text-sky-400', badgeBg: 'bg-sky-500/12' },
+  blue: { hex: '#2563eb', borderRgba: 'rgba(37, 99, 235, 0.48)', glowRgba: 'rgba(37, 99, 235, 0.14)', gradientCss: 'linear-gradient(135deg, rgba(37, 99, 235, 0.11) 0%, rgba(96, 165, 250, 0.03) 55%, transparent 100%)', textClass: 'text-blue-600 dark:text-blue-400', badgeBg: 'bg-blue-500/12' },
+  emerald: { hex: '#10b981', borderRgba: 'rgba(16, 185, 129, 0.48)', glowRgba: 'rgba(16, 185, 129, 0.14)', gradientCss: 'linear-gradient(135deg, rgba(16, 185, 129, 0.11) 0%, rgba(52, 211, 153, 0.03) 55%, transparent 100%)', textClass: 'text-emerald-600 dark:text-emerald-400', badgeBg: 'bg-emerald-500/12' },
+  violet: { hex: '#8b5cf6', borderRgba: 'rgba(139, 92, 246, 0.48)', glowRgba: 'rgba(139, 92, 246, 0.14)', gradientCss: 'linear-gradient(135deg, rgba(139, 92, 246, 0.11) 0%, rgba(167, 139, 250, 0.03) 55%, transparent 100%)', textClass: 'text-violet-600 dark:text-violet-400', badgeBg: 'bg-violet-500/12' },
+  rose: { hex: '#f43f5e', borderRgba: 'rgba(244, 63, 94, 0.48)', glowRgba: 'rgba(244, 63, 94, 0.14)', gradientCss: 'linear-gradient(135deg, rgba(244, 63, 94, 0.11) 0%, rgba(251, 113, 133, 0.03) 55%, transparent 100%)', textClass: 'text-rose-600 dark:text-rose-400', badgeBg: 'bg-rose-500/12' },
+  slate: { hex: '#64748b', borderRgba: 'rgba(100, 116, 139, 0.48)', glowRgba: 'rgba(100, 116, 139, 0.14)', gradientCss: 'linear-gradient(135deg, rgba(100, 116, 139, 0.11) 0%, rgba(148, 163, 184, 0.03) 55%, transparent 100%)', textClass: 'text-slate-600 dark:text-slate-300', badgeBg: 'bg-slate-500/12' },
+};
+
+const DEFAULT_POST_CATEGORY_STYLES: Record<PostCategoryKey, PostCategoryStyle> = {
+  announcement: { color: 'amber', icon: 'megaphone' },
+  update: { color: 'sky', icon: 'sparkles' },
+  idea: { color: 'violet', icon: 'flame' },
+  discussion: { color: 'emerald', icon: 'message-square' },
+};
+
+const STORE_TO_CATEGORY_KEY: Record<string, PostCategoryKey> = {
+  'Thông báo': 'announcement',
+  'Cập nhật': 'update',
+  'Ý tưởng': 'idea',
+  'Thảo luận': 'discussion',
+};
+
+function readPostCategoryStyles(userId?: string | number | null): Record<PostCategoryKey, PostCategoryStyle> {
+  try {
+    const key = userId ? `kcoffee_chat_post_cat_prefs_v1:${userId}` : 'kcoffee_chat_post_cat_prefs_v1';
+    const raw = window.localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        announcement: { ...DEFAULT_POST_CATEGORY_STYLES.announcement, ...(parsed?.announcement || {}) },
+        update: { ...DEFAULT_POST_CATEGORY_STYLES.update, ...(parsed?.update || {}) },
+        idea: { ...DEFAULT_POST_CATEGORY_STYLES.idea, ...(parsed?.idea || {}) },
+        discussion: { ...DEFAULT_POST_CATEGORY_STYLES.discussion, ...(parsed?.discussion || {}) },
+      };
+    }
+  } catch {}
+  return { ...DEFAULT_POST_CATEGORY_STYLES };
+}
+
+function writePostCategoryStyles(userId: string | number | null | undefined, next: Record<PostCategoryKey, PostCategoryStyle>) {
+  try {
+    const key = userId ? `kcoffee_chat_post_cat_prefs_v1:${userId}` : 'kcoffee_chat_post_cat_prefs_v1';
+    window.localStorage.setItem(key, JSON.stringify(next));
+  } catch {}
+}
 
 const QUICK_GIFS = [
   { id: 'gif-ok', label: '👍 OK', tag: 'OK' },
@@ -130,11 +193,26 @@ export const ChatPage: React.FC = () => {
   const [composerMode, setComposerMode] = useState<'message' | 'post'>('message');
   const [postTitle, setPostTitle] = useState('');
   const [postCategory, setPostCategory] = useState<PostCategoryKey>('announcement');
+  const [postCategoryStyles, setPostCategoryStyles] = useState<Record<PostCategoryKey, PostCategoryStyle>>(() =>
+    readPostCategoryStyles(profile?.id)
+  );
+  const [postCatMenuOpen, setPostCatMenuOpen] = useState(false);
+  const [editingCatIconKey, setEditingCatIconKey] = useState<PostCategoryKey | null>(null);
+  const postCatBtnRef = useRef<HTMLButtonElement>(null);
+  const postCatPanelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setPostCategoryStyles(readPostCategoryStyles(profile?.id));
+  }, [profile?.id]);
+  const updatePostCategoryStyle = (key: PostCategoryKey, patch: Partial<PostCategoryStyle>) => {
+    setPostCategoryStyles((prev) => {
+      const next = { ...prev, [key]: { ...prev[key], ...patch } };
+      writePostCategoryStyles(profile?.id, next);
+      return next;
+    });
+  };
   const [draft, setDraft] = useState('');
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingMsgDraft, setEditingMsgDraft] = useState('');
-  const [newChannelName, setNewChannelName] = useState('');
-  const [newChannelDesc, setNewChannelDesc] = useState('');
   const [dmSearch, setDmSearch] = useState('');
   const [scheduleDate, setScheduleDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [scheduleHour, setScheduleHour] = useState(() =>
@@ -304,6 +382,20 @@ export const ChatPage: React.FC = () => {
   const threadScrollRef = useRef<HTMLDivElement>(null);
   const pendingScrollToBottomRef = useRef(false);
   const pendingThreadScrollRef = useRef(false);
+  const [mobileComposerFocused, setMobileComposerFocused] = useState(false);
+  const [infoPanelTab, setInfoPanelTab] = useState<'members' | 'media' | null>(null);
+  const [createModalState, setCreateModalState] = useState<null | {
+    mode: 'channel' | 'group';
+    initialMemberIds?: number[];
+    initialTitle?: string;
+    targetGroupId?: string;
+  }>(null);
+  const [headerIconPickerOpen, setHeaderIconPickerOpen] = useState(false);
+  const headerIconBtnRef = useRef<HTMLButtonElement>(null);
+  const headerIconPanelRef = useRef<HTMLDivElement>(null);
+  const [pinnedMenuOpen, setPinnedMenuOpen] = useState(false);
+  const pinnedBarBtnRef = useRef<HTMLButtonElement>(null);
+  const pinnedMenuPanelRef = useRef<HTMLDivElement>(null);
 
   const postCategories: { key: PostCategoryKey; label: string }[] = useMemo(
     () => [
@@ -325,10 +417,13 @@ export const ChatPage: React.FC = () => {
   );
 
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const canCreateChannel = isAdmin(profile) || isGlobalManager(profile) || isDepartmentLeader(profile);
+
   const activeTarget = useMemo(() => {
     const newParam = searchParams.get('new');
     if (newParam === 'dm') return { type: 'new_dm' as const };
     if (newParam === 'channel') return { type: 'new_channel' as const };
+    if (newParam === 'group') return { type: 'new_group' as const };
     const dmParam = searchParams.get('dm');
     if (dmParam) return { type: 'dm' as const, userId: dmParam };
     const chParam = searchParams.get('channel');
@@ -352,9 +447,23 @@ export const ChatPage: React.FC = () => {
   // Reset open thread when switching channel/DM
   useEffect(() => {
     setActiveThreadMsgId(null);
+    setInfoPanelTab(null);
+    setPinnedMenuOpen(false);
     setThreadDraft('');
     setHighlightedMsgId(null);
   }, [activeThreadKey]);
+
+  const targetGroupParam = searchParams.get('group') || undefined;
+  const prefillMembersParam = searchParams.get('members') || '';
+  const prefillTitleParam = searchParams.get('title') || undefined;
+  const prefillMemberIds = useMemo(
+    () =>
+      prefillMembersParam
+        .split(',')
+        .map((v) => Number(v.trim()))
+        .filter((n) => Number.isFinite(n) && n > 0),
+    [prefillMembersParam]
+  );
 
   const peopleList = useMemo(() => {
     const base = users || [];
@@ -393,6 +502,149 @@ export const ChatPage: React.FC = () => {
       : null;
 
   const {messages: activeMessages, older, loadOlder} = useChatThread(activeThreadKey);
+  const channelMembers = useChannelMembers(activeChannel?.id ?? null, Boolean(activeChannel));
+  const mediaTarget = useMemo(() => {
+    if (activeChannel) return { type: 'channel' as const, id: activeChannel.id };
+    if (activeDmPerson) return { type: 'dm' as const, id: String(activeDmPerson.id) };
+    return null;
+  }, [activeChannel, activeDmPerson]);
+  const mediaLog = useChatMediaLog(mediaTarget, infoPanelTab === 'media');
+  const pinnedMessages = useMemo(
+    () => activeMessages.filter((m) => Boolean(m.pinned)),
+    [activeMessages]
+  );
+  const trackedMedia = useMemo(
+    () => extractChatFilesAndLinks([...mediaLog.items, ...activeMessages]),
+    [mediaLog.items, activeMessages]
+  );
+
+  const normalizedPeople = useMemo(
+    () =>
+      peopleList
+        .map((u: any) => ({
+          id: Number(u.id),
+          name: String(u.name || 'Thành viên'),
+          avatar_url: u.avatar_url || null,
+          department_name: u.departments?.name || u.department?.name || u.department_name || null,
+        }))
+        .filter((u) => Number.isFinite(u.id) && u.id > 0),
+    [peopleList]
+  );
+
+  const isCurrentChannelHost = useMemo(() => {
+    if (!activeChannel || !profile?.id) return false;
+    const myId = Number(profile.id);
+    if (String(profile.role || '').toLowerCase() === 'admin') return true;
+    if (activeChannel.creator != null && Number(activeChannel.creator) === myId) return true;
+    return channelMembers.some((m) => Number(m.user_id) === myId && m.role === 'host');
+  }, [activeChannel, profile, channelMembers]);
+
+  const isCurrentChannelLockedForMe = Boolean(activeChannel?.is_locked && !isCurrentChannelHost);
+
+  const roomMembersList = useMemo(() => {
+    const byId = new Map(normalizedPeople.map((p) => [p.id, p]));
+    if (activeChannel) {
+      const hostIds = new Set<number>();
+      if (activeChannel.creator != null) hostIds.add(Number(activeChannel.creator));
+      for (const m of channelMembers) {
+        if (m.role === 'host') hostIds.add(Number(m.user_id));
+      }
+      if (activeChannel.is_private) {
+        const ids = new Set<number>(channelMembers.map((m) => Number(m.user_id)));
+        if (activeChannel.creator != null) ids.add(Number(activeChannel.creator));
+        return Array.from(ids)
+          .map((uid) => {
+            const p = byId.get(uid);
+            return {
+              id: uid,
+              name: p?.name || `User #${uid}`,
+              avatar_url: p?.avatar_url || null,
+              department_name: p?.department_name || null,
+              role: (hostIds.has(uid) ? 'host' : 'member') as 'host' | 'member',
+            };
+          })
+          .sort((a, b) => (a.role === 'host' ? -1 : 1) - (b.role === 'host' ? -1 : 1) || a.name.localeCompare(b.name));
+      }
+      // Public channel: show explicit hosts first, then all workspace members
+      return normalizedPeople
+        .map((p) => ({
+          ...p,
+          role: (hostIds.has(p.id) ? 'host' : 'member') as 'host' | 'member',
+        }))
+        .sort((a, b) => (a.role === 'host' ? -1 : 1) - (b.role === 'host' ? -1 : 1) || a.name.localeCompare(b.name));
+    }
+    if (activeDmPerson) {
+      const result: Array<{ id: number; name: string; avatar_url?: string | null; department_name?: string | null; role: 'host' | 'member' }> = [];
+      const myId = Number(profile?.id);
+      if (myId) {
+        const me = byId.get(myId);
+        result.push({
+          id: myId,
+          name: me?.name || profile?.name || t('chat.youBadge'),
+          avatar_url: me?.avatar_url || profile?.avatar_url || null,
+          department_name: me?.department_name || null,
+          role: 'member',
+        });
+      }
+      const peerId = Number(activeDmPerson.id);
+      if (peerId && peerId !== myId) {
+        const peer = byId.get(peerId);
+        result.push({
+          id: peerId,
+          name: peer?.name || activeDmPerson.name,
+          avatar_url: peer?.avatar_url || activeDmPerson.avatar_url || null,
+          department_name: peer?.department_name || null,
+          role: 'member',
+        });
+      }
+      return result;
+    }
+    return [];
+  }, [activeChannel, activeDmPerson, channelMembers, normalizedPeople, profile, t]);
+
+  const openInfoPanel = (tab: 'members' | 'media') => {
+    setActiveThreadMsgId(null);
+    setInfoPanelTab((cur) => (cur === tab ? null : tab));
+  };
+
+  const handleToggleChannelLock = async () => {
+    if (!activeChannel || !isCurrentChannelHost) return;
+    const nextLocked = !activeChannel.is_locked;
+    const ok = await channelChange('toggle_lock', activeChannel.id, undefined, undefined, { isLocked: nextLocked });
+    if (ok) {
+      toast.success(
+        nextLocked
+          ? isEn ? 'Channel locked — only host can post' : 'Đã khóa phòng — chỉ chủ phòng mới được gửi tin'
+          : isEn ? 'Channel unlocked' : 'Đã mở khóa phòng'
+      );
+    }
+  };
+
+  const handleAddChannelMembers = async (memberIds: number[]) => {
+    if (!activeChannel || memberIds.length === 0) return;
+    const ok = await channelChange('add_members', activeChannel.id, undefined, undefined, { memberIds });
+    if (ok) {
+      toast.success(isEn ? `Added ${memberIds.length} member(s)` : `Đã thêm ${memberIds.length} thành viên`);
+    }
+  };
+
+  const handleRemoveChannelMember = async (userId: number) => {
+    if (!activeChannel) return;
+    const ok = await channelChange('remove_member', activeChannel.id, undefined, undefined, { memberIds: [userId] });
+    if (ok) {
+      toast.success(isEn ? 'Member removed' : 'Đã gỡ thành viên khỏi phòng');
+    }
+  };
+
+  const handleCreateGroupFromDm = () => {
+    if (!activeDmPerson) return;
+    const peerId = Number(activeDmPerson.id);
+    const params = new URLSearchParams({ new: 'group' });
+    if (Number.isFinite(peerId) && peerId > 0) params.set('members', String(peerId));
+    params.set('title', isEn ? `Group with ${activeDmPerson.name}` : `Nhóm cùng ${activeDmPerson.name}`);
+    setInfoPanelTab(null);
+    navigate(`/chat?${params.toString()}`);
+  };
   useEffect(() => {
     setReplyingTo(null);
     pendingScrollToBottomRef.current = true;
@@ -425,7 +677,8 @@ export const ChatPage: React.FC = () => {
     return () => window.cancelAnimationFrame(id);
   }, [activeThreadParentMsg?.id, activeThreadParentMsg?.replies?.length]);
 
-  const hasValidRecipient = Boolean(activeChannel || activeDmPerson);
+  const isCreateView = activeTarget.type === 'new_channel' || activeTarget.type === 'new_group';
+  const hasValidRecipient = !isCreateView && activeTarget.type !== 'new_dm' && Boolean(activeChannel || activeDmPerson);
 
   const openDirectMessage = (userId: string) => {
     const currentDms = readChatDmIds(profile?.id);
@@ -438,43 +691,11 @@ export const ChatPage: React.FC = () => {
     window.setTimeout(() => composerInputRef.current?.focus(), 0);
   };
 
-  const canCreateChannel = isAdmin(profile) || isGlobalManager(profile) || isDepartmentLeader(profile);
   useEffect(() => {
     if (activeTarget.type === 'new_channel' && profile && !canCreateChannel) {
       navigate('/chat', { replace: true });
     }
   }, [activeTarget.type, profile, canCreateChannel, navigate]);
-
-  const handleCreateChannel = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canCreateChannel) {
-      toast.error(isEn ? 'Only Admin, Manager, or Leader can create channels.' : 'Chỉ Admin, Manager hoặc Leader mới có quyền tạo kênh.');
-      return;
-    }
-    const clean = newChannelName.trim().toLowerCase().replace(/\s+/g, '-');
-    if (!clean) {
-      toast.error(isEn ? 'Enter a channel name.' : 'Nhập tên kênh để tạo.');
-      return;
-    }
-    const existing = channels.find((c) => c.name.toLowerCase() === clean);
-    if (existing) {
-      setNewChannelName('');
-      setNewChannelDesc('');
-      navigate(`/chat?channel=${encodeURIComponent(existing.id)}`);
-      toast.success(isEn ? `Opened #${existing.name}` : `Đã mở kênh #${existing.name}`);
-      return;
-    }
-    const nextChannel: ChatChannelItem = {
-      id: crypto.randomUUID(),
-      name: clean,
-      description: newChannelDesc.trim() || undefined,
-    };
-    if (!await channelChange('create', nextChannel.id, clean, nextChannel.description)) return;
-    setNewChannelName('');
-    setNewChannelDesc('');
-    navigate(`/chat?channel=${encodeURIComponent(nextChannel.id)}`);
-    toast.success(isEn ? `Created #${nextChannel.name}` : `Đã tạo kênh #${nextChannel.name}`);
-  };
 
   const sendMessage = async (scheduledTime?: string, submittedBody?: string) => {
     if (!hasValidRecipient) {
@@ -664,14 +885,14 @@ export const ChatPage: React.FC = () => {
   return (
     <div
       style={
-        activeThreadParentMsg
+        activeThreadParentMsg || infoPanelTab
           ? ({ '--thread-width': `${threadWidth}px` } as React.CSSProperties)
           : undefined
       }
       className={`${
         isMobileChatHub ? 'h-[calc(100dvh-136px)] xl:h-full' : 'h-full'
-      } min-h-0 grid min-w-0 overflow-hidden ${
-        activeThreadParentMsg
+      } min-h-0 grid min-w-0 overflow-hidden overscroll-x-none max-xl:touch-pan-y ${
+        activeThreadParentMsg || infoPanelTab
           ? 'grid-cols-1 xl:grid-cols-[minmax(0,1fr)_var(--thread-width)]'
           : 'grid-cols-1'
       }`}
@@ -727,17 +948,15 @@ export const ChatPage: React.FC = () => {
                 </div>
 
                 <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1">
-                  {canCreateChannel && (
-                    <button
-                      type="button"
-                      onClick={() => navigate('/chat?new=channel')}
-                      aria-label={isEn ? 'Create channel' : 'Tạo kênh'}
-                      title={isEn ? 'Create channel' : 'Tạo kênh'}
-                      className="w-9 h-9 grid place-items-center bg-transparent text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white cursor-pointer"
-                    >
-                      <Plus size={20} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => navigate(canCreateChannel ? '/chat?new=channel' : '/chat?new=group')}
+                    aria-label={isEn ? 'Create channel / group' : 'Tạo kênh / nhóm'}
+                    title={isEn ? 'Create channel / group' : 'Tạo kênh / nhóm'}
+                    className="w-9 h-9 grid place-items-center bg-transparent text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white cursor-pointer"
+                  >
+                    <Plus size={20} />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setMobileListSearchOpen(true)}
@@ -946,16 +1165,20 @@ export const ChatPage: React.FC = () => {
           </>
         )}
 
-        {/* Case 2: Create New Channel */}
-        {activeTarget.type === 'new_channel' && canCreateChannel && (
+        {/* Case 2: Create New Channel / Private Group (Inline directly in main Chat area) */}
+        {isCreateView && (
           <>
             <div className="px-4 py-3 border-b border-slate-200/80 dark:border-slate-700/70 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
               <div className="min-w-0">
                 <h1 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {t('chat.createChannelTitle')}
+                  {activeTarget.type === 'new_group' || !canCreateChannel
+                    ? isEn ? 'Create Private Group' : 'Tạo nhóm chat riêng'
+                    : isEn ? 'Create Channel / Group' : 'Tạo kênh / nhóm mới'}
                 </h1>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {t('chat.createChannelSub')}
+                  {targetGroupParam
+                    ? isEn ? 'New room will be placed in the selected group' : 'Kênh mới sẽ nằm trực tiếp trong nhóm kênh bạn vừa chọn'
+                    : isEn ? 'Choose type, icon, host-only lock & members' : 'Chọn loại phòng, icon, chế độ khóa hoặc thành viên'}
                 </p>
               </div>
               <button
@@ -967,54 +1190,55 @@ export const ChatPage: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleCreateChannel} className="row-span-2 p-5 max-w-lg space-y-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  {t('chat.channelName')}
-                </label>
-                <input
-                  type="text"
-                  value={newChannelName}
-                  onChange={(e) => setNewChannelName(e.target.value)}
-                  placeholder={isEn ? 'e.g. q4-plan' : 'vd: ke-hoach-q4'}
-                  autoFocus
-                  className="w-full px-3 py-2 rounded-[8px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-sm text-slate-900 dark:text-white outline-none focus:border-primary"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  {t('chat.channelDesc')}
-                </label>
-                <input
-                  type="text"
-                  value={newChannelDesc}
-                  onChange={(e) => setNewChannelDesc(e.target.value)}
-                  placeholder="..."
-                  className="w-full px-3 py-2 rounded-[8px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#071325] text-sm text-slate-900 dark:text-white outline-none focus:border-primary"
-                />
-              </div>
-              <div className="grid grid-flow-col auto-cols-max gap-2">
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-[8px] text-xs font-semibold bg-[#002e6d] text-white hover:bg-[#002150] transition-colors cursor-pointer"
-                >
-                  {t('chat.createChannelBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/chat')}
-                  className={`px-3.5 py-2 rounded-[8px] text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer ${ITEM_HOVER_CLASS}`}
-                >
-                  {t('common.cancel')}
-                </button>
-              </div>
-            </form>
+            <div className="row-span-2 min-h-0 overflow-hidden p-4 sm:p-5 grid">
+              <ChatChannelCreateModal
+                open
+                inline
+                onClose={() => navigate('/chat', { replace: true })}
+                isEn={isEn}
+                canCreatePublicChannel={canCreateChannel}
+                people={normalizedPeople}
+                currentUserId={profile?.id ? Number(profile.id) : null}
+                initialMode={activeTarget.type === 'new_group' ? 'group' : 'channel'}
+                initialMemberIds={prefillMemberIds}
+                initialTitle={prefillTitleParam}
+                onSubmit={async ({ name, description, isPrivate, isLocked, memberIds, icon }) => {
+                  const clean = name.trim();
+                  if (!clean) return false;
+                  const slug = clean
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-|-$/g, '');
+                  const id = `${isPrivate ? 'grp' : 'ch'}-${slug || 'room'}-${Date.now().toString(36).slice(-4)}`;
+                  const ok = await channelChange('create', id, clean, description.trim() || undefined, {
+                    isPrivate,
+                    isLocked,
+                    memberIds,
+                    icon,
+                  });
+                  if (!ok) return false;
+                  if (targetGroupParam) {
+                    assignChannelToGroup(id, targetGroupParam);
+                  }
+                  toast.success(
+                    isPrivate
+                      ? isEn ? `Created group "${clean}"` : `Đã tạo nhóm "${clean}"`
+                      : isEn ? `Created channel #${clean}` : `Đã tạo kênh #${clean}`
+                  );
+                  navigate(`/chat?channel=${encodeURIComponent(id)}`, { replace: true });
+                  return true;
+                }}
+              />
+            </div>
           </>
         )}
 
         {/* Case 3: Active Channel or DM Conversation */}
         {hasValidRecipient && (
           <>
+            <div className="min-w-0">
             {/* Conversation Header */}
             <div className="px-3 xl:px-4 py-2.5 xl:py-3 border-b border-slate-200/80 dark:border-slate-700/70 grid grid-cols-[auto_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
               <button
@@ -1028,11 +1252,33 @@ export const ChatPage: React.FC = () => {
               </button>
               {activeChannel ? (
                 <div className="min-w-0 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
-                  <Hash size={17} className="text-primary shrink-0" />
+                  <button
+                    ref={headerIconBtnRef}
+                    type="button"
+                    disabled={!isCurrentChannelHost}
+                    onClick={() => isCurrentChannelHost && setHeaderIconPickerOpen((v) => !v)}
+                    title={isCurrentChannelHost ? (isEn ? 'Change room icon' : 'Đổi icon phòng') : activeChannel.name}
+                    className={`w-7 h-7 rounded-[7px] grid place-items-center shrink-0 transition-colors ${
+                      isCurrentChannelHost ? 'hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer' : 'cursor-default'
+                    }`}
+                  >
+                    <ChannelIconGlyph icon={activeChannel.icon} isPrivate={activeChannel.is_private} size={17} className="text-primary shrink-0" />
+                  </button>
                   <div className="min-w-0">
-                    <h1 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                      {activeChannel.name}
-                    </h1>
+                    <div className="grid grid-cols-[minmax(0,auto)_auto] justify-start items-center gap-1.5 min-w-0">
+                      <h1 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                        {activeChannel.name}
+                      </h1>
+                      {activeChannel.is_locked && (
+                        <span
+                          title={isEn ? 'Locked — only host can post' : 'Đang khóa — chỉ chủ phòng được nhắn'}
+                          className="inline-grid grid-flow-col auto-cols-max items-center gap-1 w-fit whitespace-nowrap justify-self-start px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/50"
+                        >
+                          <Lock size={10} />
+                          <span>{isEn ? 'Host only' : 'Chỉ Host'}</span>
+                        </span>
+                      )}
+                    </div>
                     {activeChannel.description && (
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                         {activeChannel.description}
@@ -1063,34 +1309,107 @@ export const ChatPage: React.FC = () => {
                 </div>
               )}
 
-              {activeChannel ? (
-                <button
-                  ref={channelOptionsBtnRef}
-                  type="button"
-                  onClick={() => setOpenMenu((m) => (m === 'channel_options' ? null : 'channel_options'))}
-                  title={t('chat.channelOptions')}
-                  aria-label={t('chat.channelOptions')}
-                  className={`w-8 h-8 rounded-[8px] grid place-items-center text-slate-500 dark:text-slate-400 cursor-pointer ${ITEM_HOVER_CLASS}`}
-                >
-                  <MoreHorizontal size={16} />
-                </button>
-              ) : (
-                <button
-                  ref={dmOptionsBtnRef}
-                  type="button"
-                  onClick={() => setOpenMenu((m) => (m === 'dm_options' ? null : 'dm_options'))}
-                  title={t('chat.channelOptions')}
-                  aria-label={t('chat.channelOptions')}
-                  className={`w-8 h-8 rounded-[8px] grid place-items-center text-slate-500 dark:text-slate-400 cursor-pointer ${ITEM_HOVER_CLASS}`}
-                >
-                  <MoreHorizontal size={16} />
-                </button>
-              )}
+              <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1">
+                {hasValidRecipient && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openInfoPanel('members')}
+                      title={isEn ? 'Members & Add people' : 'Thành viên & Thêm người'}
+                      aria-label={isEn ? 'Members & Add people' : 'Thành viên & Thêm người'}
+                      className={`h-8 px-2 rounded-[8px] inline-grid grid-flow-col auto-cols-max items-center gap-1 text-xs font-semibold cursor-pointer transition-colors ${
+                        infoPanelTab === 'members'
+                          ? 'bg-blue-50 text-primary dark:bg-sky-400/15 dark:text-sky-300'
+                          : `text-slate-500 dark:text-slate-400 ${ITEM_HOVER_CLASS}`
+                      }`}
+                    >
+                      <Users size={15} />
+                      <span>{roomMembersList.length}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openInfoPanel('media')}
+                      title={isEn ? 'Files & Links' : 'Tệp & Liên kết'}
+                      aria-label={isEn ? 'Files & Links' : 'Tệp & Liên kết'}
+                      className={`w-8 h-8 rounded-[8px] grid place-items-center cursor-pointer transition-colors ${
+                        infoPanelTab === 'media'
+                          ? 'bg-blue-50 text-primary dark:bg-sky-400/15 dark:text-sky-300'
+                          : `text-slate-500 dark:text-slate-400 ${ITEM_HOVER_CLASS}`
+                      }`}
+                    >
+                      <Link2 size={15} />
+                    </button>
+                  </>
+                )}
+                {activeChannel ? (
+                  <button
+                    ref={channelOptionsBtnRef}
+                    type="button"
+                    onClick={() => setOpenMenu((m) => (m === 'channel_options' ? null : 'channel_options'))}
+                    title={t('chat.channelOptions')}
+                    aria-label={t('chat.channelOptions')}
+                    className={`w-8 h-8 rounded-[8px] grid place-items-center text-slate-500 dark:text-slate-400 cursor-pointer ${ITEM_HOVER_CLASS}`}
+                  >
+                    <MoreHorizontal size={16} />
+                  </button>
+                ) : (
+                  <button
+                    ref={dmOptionsBtnRef}
+                    type="button"
+                    onClick={() => setOpenMenu((m) => (m === 'dm_options' ? null : 'dm_options'))}
+                    title={t('chat.channelOptions')}
+                    aria-label={t('chat.channelOptions')}
+                    className={`w-8 h-8 rounded-[8px] grid place-items-center text-slate-500 dark:text-slate-400 cursor-pointer ${ITEM_HOVER_CLASS}`}
+                  >
+                    <MoreHorizontal size={16} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Pinned Messages Bar (follows scroll under header) */}
+            {pinnedMessages.length > 0 && (() => {
+              const firstPin = pinnedMessages[0];
+              const extraCount = pinnedMessages.length - 1;
+              const previewText = (firstPin.postTitle ? `${firstPin.postTitle} — ` : '') + (firstPin.body || '').replace(/!\[[^\]]*\]\([^)]+\)/g, '[Ảnh]').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s+/g, ' ').trim();
+              return (
+                <div className="px-3 xl:px-4 py-1.5 border-b border-slate-200/80 dark:border-slate-700/70 bg-amber-50/75 dark:bg-slate-800/75">
+                  <button
+                    ref={pinnedBarBtnRef}
+                    type="button"
+                    onClick={() => {
+                      if (pinnedMessages.length === 1) {
+                        jumpToMessage(firstPin.id);
+                      } else {
+                        setPinnedMenuOpen((v) => !v);
+                      }
+                    }}
+                    className="w-full text-left grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 cursor-pointer group"
+                  >
+                    <Pin size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span className="min-w-0 truncate text-xs text-slate-700 dark:text-slate-200 group-hover:text-[#002e6d] dark:group-hover:text-sky-300 transition-colors">
+                      <span className="font-bold mr-1.5">{firstPin.authorName}:</span>
+                      <span>{previewText}</span>
+                    </span>
+                    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
+                      {extraCount > 0 && (
+                        <span className="inline-grid place-items-center w-fit whitespace-nowrap justify-self-start px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-500/15 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300 border border-amber-500/25">
+                          +{extraCount}
+                        </span>
+                      )}
+                      {extraCount > 0 && (
+                        <ChevronDown size={13} className="text-slate-400 dark:text-slate-500" />
+                      )}
+                    </span>
+                  </button>
+                </div>
+              );
+            })()}
             </div>
 
             {/* Messages / Posts Feed (bottom-anchored so latest chat sits right above composer) */}
-            <div ref={feedScrollRef} className="overflow-y-auto custom-scrollbar px-4 py-2 min-h-0">
-              <div style={{ maxWidth: `${composerWidth}px` }} className="w-full mx-auto min-h-full grid">
+            <div ref={feedScrollRef} className="overflow-y-auto overflow-x-hidden overscroll-x-none max-xl:touch-pan-y custom-scrollbar px-3 xl:px-4 py-2 min-h-0 min-w-0">
+              <div style={{ maxWidth: `${composerWidth}px` }} className="w-full min-w-0 mx-auto min-h-full grid">
               {activeMessages.length === 0 ? (
                 <div className="h-full grid place-items-center text-center py-8">
                   <div className="space-y-1.5 max-w-sm">
@@ -1107,7 +1426,7 @@ export const ChatPage: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="min-h-full pt-5 grid content-end gap-1.5">
+                <div className="min-h-full min-w-0 w-full pt-5 grid content-end gap-1.5">
                   <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 py-1.5">
                     <div className="h-px bg-slate-200/80 dark:bg-slate-700/60" />
                     <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
@@ -1138,7 +1457,7 @@ export const ChatPage: React.FC = () => {
                       <div
                         key={msg.id}
                         data-msg-id={msg.id}
-                        className={`relative px-0 py-1.5 rounded-[10px] transition-colors grid items-end gap-2.5 ${
+                        className={`relative min-w-0 w-full max-w-full px-0 py-1.5 rounded-[10px] transition-colors grid items-end gap-2 xl:gap-2.5 ${
                           isMine
                             ? 'grid-cols-[minmax(0,1fr)_auto] justify-items-end'
                             : 'grid-cols-[auto_minmax(0,1fr)] justify-items-start'
@@ -1150,7 +1469,7 @@ export const ChatPage: React.FC = () => {
                           <Avatar name={msg.authorName} src={msg.authorAvatar || undefined} className="w-7 h-7 text-[10px] mb-1 shrink-0" />
                         )}
 
-                        <div className={`min-w-0 max-w-[78%] space-y-1 ${isMine ? 'justify-items-end grid' : 'justify-items-start grid'}`}>
+                        <div className={`min-w-0 max-w-[84%] xl:max-w-[78%] space-y-1 ${isMine ? 'justify-items-end grid' : 'justify-items-start grid'}`}>
                           <div className="relative group/bubble max-w-full w-fit">
                             {/* Hover Floating Action Bar */}
                             <div
@@ -1234,11 +1553,25 @@ export const ChatPage: React.FC = () => {
                               )}
                             </div>
 
+                            {(() => {
+                              const catKey = msg.postCategory ? (STORE_TO_CATEGORY_KEY[msg.postCategory] || 'announcement') : 'announcement';
+                              const catStyle = postCategoryStyles[catKey] || DEFAULT_POST_CATEGORY_STYLES.announcement;
+                              const colorToken = POST_TRACK_COLOR_MAP[catStyle.color] || POST_TRACK_COLOR_MAP.amber;
+                              return (
                             <div
                             data-highlighted={highlightedMsgId === msg.id ? 'true' : undefined}
+                            style={
+                              msg.mode === 'post'
+                                ? {
+                                    borderColor: colorToken.borderRgba,
+                                    backgroundImage: colorToken.gradientCss,
+                                    boxShadow: `0 0 0 1px ${colorToken.glowRgba}, 0 2px 10px -2px ${colorToken.glowRgba}`,
+                                  }
+                                : undefined
+                            }
                             className={`rounded-2xl px-3.5 py-2.5 text-sm shadow-sm transition-all duration-300 ${
                               msg.mode === 'post'
-                                ? 'chat-bubble-other text-slate-900 dark:text-white'
+                                ? 'bg-white dark:bg-slate-900/80 text-slate-900 dark:text-white border'
                                 : isMine
                                 ? 'rounded-br-md chat-bubble-mine'
                                 : 'rounded-bl-md chat-bubble-other'
@@ -1373,10 +1706,17 @@ export const ChatPage: React.FC = () => {
                               </div>
                             ) : msg.mode === 'post' ? (
                               <div className="space-y-2 pt-0.5">
-                                <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                                  <Megaphone size={12} className="text-amber-500" />
-                                  <span>{getCategoryLabel(msg.postCategory)}</span>
-                                </div>
+                                {(() => {
+                                  const catKey = msg.postCategory ? (STORE_TO_CATEGORY_KEY[msg.postCategory] || 'announcement') : 'announcement';
+                                  const catStyle = postCategoryStyles[catKey] || DEFAULT_POST_CATEGORY_STYLES.announcement;
+                                  const colorToken = POST_TRACK_COLOR_MAP[catStyle.color] || POST_TRACK_COLOR_MAP.amber;
+                                  return (
+                                    <div style={{ borderColor: colorToken.borderRgba }} className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 w-fit whitespace-nowrap justify-self-start px-2 py-0.5 rounded-full border text-[11px] font-semibold ${colorToken.badgeBg} ${colorToken.textClass}`}>
+                                      <ChannelIconGlyph icon={catStyle.icon} size={12} />
+                                      <span>{getCategoryLabel(msg.postCategory)}</span>
+                                    </div>
+                                  );
+                                })()}
                                 {msg.postTitle && (
                                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                                     {msg.postTitle}
@@ -1388,6 +1728,8 @@ export const ChatPage: React.FC = () => {
                               <RichCommentBody body={msg.body} isMineBubble={isMine} />
                             )}
                           </div>
+                              );
+                            })()}
                           <button
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
@@ -1474,10 +1816,34 @@ export const ChatPage: React.FC = () => {
             </div>
 
             {/* Composer (locked at bottom with clean breathing room) */}
-            <div ref={composerContainerRef} className="px-2 xl:px-4 pb-1 xl:pb-0 pt-1">
+            {(() => {
+              if (isCurrentChannelLockedForMe) {
+                return (
+                  <div ref={composerContainerRef} className="px-3 xl:px-4 py-3 border-t border-slate-200/80 dark:border-slate-700/70 bg-slate-50/80 dark:bg-slate-900/60">
+                    <div className="max-w-2xl mx-auto grid grid-cols-[auto_minmax(0,1fr)] items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                      <Lock size={14} className="text-amber-500 dark:text-amber-400 shrink-0" />
+                      <span className="font-medium">
+                        {isEn
+                          ? 'This room is locked — only the host can send messages.'
+                          : 'Phòng này đang khóa — chỉ chủ phòng (Host) mới được gửi tin nhắn.'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              }
+              const isMobileComposerExpanded =
+                mobileComposerFocused ||
+                hasComposerContent ||
+                Boolean(replyingTo) ||
+                showFormatBar ||
+                openMenu !== null ||
+                emojiPicker?.kind === 'composer' ||
+                composerMode === 'post';
+              return (
+            <div ref={composerContainerRef} className="px-0 xl:px-4 pb-0 pt-0 xl:pt-1">
               <div style={{ maxWidth: `${composerWidth}px` }} className="w-full mx-auto space-y-1.5">
               {activeTarget.type === 'channel' && (
-                <div className="grid grid-flow-col auto-cols-max items-center gap-1">
+                <div className={`${isMobileComposerExpanded ? 'grid' : 'hidden xl:grid'} grid-flow-col auto-cols-max items-center gap-1`}>
                   <button
                     type="button"
                     onClick={() => setComposerMode('message')}
@@ -1505,7 +1871,15 @@ export const ChatPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="chat-composer-bezel-outer relative">
+              <div
+                onFocusCapture={() => setMobileComposerFocused(true)}
+                onBlurCapture={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setMobileComposerFocused(false);
+                  }
+                }}
+                className="chat-composer-bezel-outer chat-mobile-sheet relative"
+              >
                 <div
                   onPointerDown={(e) => startComposerResize('w', e)}
                   title={isEn ? 'Drag to resize width' : 'Kéo để đổi chiều rộng khung chat'}
@@ -1521,7 +1895,24 @@ export const ChatPage: React.FC = () => {
                     {composerWidth}px
                   </div>
                 )}
-                <div className="chat-composer-bezel-inner p-2.5 transition-colors grid gap-1.5">
+                <div
+                  className={`chat-composer-bezel-inner transition-colors grid gap-1.5 ${
+                    isMobileComposerExpanded
+                      ? 'xl:p-2.5 max-xl:px-3.5 max-xl:pt-2 max-xl:pb-[calc(10px+env(safe-area-inset-bottom,0px))]'
+                      : 'xl:p-2.5 max-xl:px-3.5 max-xl:pt-3 max-xl:pb-[calc(12px+env(safe-area-inset-bottom,0px))]'
+                  }`}
+                >
+                {isMobileComposerExpanded && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      composerInputRef.current?.blur();
+                      setMobileComposerFocused(false);
+                    }}
+                    aria-label={isEn ? 'Collapse composer' : 'Thu gọn khung nhập'}
+                    className="xl:hidden w-9 h-1 rounded-full bg-slate-300 dark:bg-white/25 justify-self-center cursor-pointer mb-0.5"
+                  />
+                )}
                 {showFormatBar && (
                   <div className="grid grid-flow-col auto-cols-max items-center gap-0.5 px-1 pb-1.5 border-b border-slate-100 dark:border-slate-800 overflow-x-auto scrollbar-none">
                     <button
@@ -1656,18 +2047,27 @@ export const ChatPage: React.FC = () => {
                 )}
                 {activeTarget.type === 'channel' && composerMode === 'post' && (
                   <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-1 pb-1.5 border-b border-slate-100 dark:border-slate-800">
-                    <select
-                      value={postCategory}
-                      onChange={(e) => setPostCategory(e.target.value as PostCategoryKey)}
-                      aria-label={t('chat.modePost')}
-                      className="px-2 py-1 rounded-[6px] text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 outline-none cursor-pointer"
-                    >
-                      {postCategories.map((cat) => (
-                        <option key={cat.key} value={cat.key}>
-                          {cat.label}
-                        </option>
-                      ))}
-                    </select>
+                    {(() => {
+                      const activeStyle = postCategoryStyles[postCategory] || DEFAULT_POST_CATEGORY_STYLES.announcement;
+                      const activeColor = POST_TRACK_COLOR_MAP[activeStyle.color] || POST_TRACK_COLOR_MAP.amber;
+                      const activeLabel = postCategories.find((c) => c.key === postCategory)?.label || '';
+                      return (
+                        <button
+                          ref={postCatBtnRef}
+                          type="button"
+                          onClick={() => {
+                            setEditingCatIconKey(null);
+                            setPostCatMenuOpen((v) => !v);
+                          }}
+                          style={{ borderColor: activeColor.borderRgba, backgroundImage: activeColor.gradientCss }}
+                          className={`px-2.5 py-1 rounded-[7px] text-xs font-semibold bg-white dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border inline-grid grid-flow-col auto-cols-max items-center gap-1.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors`}
+                        >
+                          <ChannelIconGlyph icon={activeStyle.icon} size={13} className={activeColor.textClass} />
+                          <span>{activeLabel}</span>
+                          <ChevronDown size={12} className="text-slate-400" />
+                        </button>
+                      );
+                    })()}
                     <input
                       type="text"
                       value={postTitle}
@@ -1698,28 +2098,41 @@ export const ChatPage: React.FC = () => {
                   </div>
                 )}
 
-                <SmartCommentInput
-                  key={String(profile?.id) + activeThreadKey}
-                  chatMessageId={draftMessageId}
-                  inputRef={composerInputRef}
-                  value={draft}
-                  onChange={(val) => {
-                    setDraft(val);
-                    if (val.endsWith('/')) {
-                      setOpenMenu('slash');
-                    }
-                  }}
-                  onSubmit={(finalBody) => sendMessage(undefined, finalBody)}
-                  people={peopleList}
-                  placeholder={composerMode === 'post' ? t('chat.postPlaceholder') : t('chat.msgPlaceholder')}
-                  hideRightActions
-                  embeddedBare
-                  composerApiRef={composerApiRef}
-                  onCanSendChange={setHasComposerContent}
-                  onActiveFormatsChange={setActiveFormats}
-                />
+                <div className={!isMobileComposerExpanded ? 'max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)] max-xl:items-center max-xl:gap-2' : ''}>
+                  {!isMobileComposerExpanded && (
+                    <button
+                      type="button"
+                      onClick={() => setOpenMenu('slash')}
+                      title={t('chat.slashMenu')}
+                      aria-label={t('chat.slashMenu')}
+                      className="xl:hidden w-9 h-9 rounded-full grid place-items-center bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
+                    >
+                      <Plus size={16} />
+                    </button>
+                  )}
+                  <SmartCommentInput
+                    key={String(profile?.id) + activeThreadKey}
+                    chatMessageId={draftMessageId}
+                    inputRef={composerInputRef}
+                    value={draft}
+                    onChange={(val) => {
+                      setDraft(val);
+                      if (val.endsWith('/')) {
+                        setOpenMenu('slash');
+                      }
+                    }}
+                    onSubmit={(finalBody) => sendMessage(undefined, finalBody)}
+                    people={peopleList}
+                    placeholder={composerMode === 'post' ? t('chat.postPlaceholder') : t('chat.msgPlaceholder')}
+                    hideRightActions
+                    embeddedBare
+                    composerApiRef={composerApiRef}
+                    onCanSendChange={setHasComposerContent}
+                    onActiveFormatsChange={setActiveFormats}
+                  />
+                </div>
 
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1">
+                <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 ${!isMobileComposerExpanded ? 'max-xl:hidden' : ''}`}>
                   <div className="grid grid-flow-col auto-cols-max items-center gap-1 overflow-x-auto scrollbar-none">
                     <button
                       ref={slashBtnRef}
@@ -1727,7 +2140,7 @@ export const ChatPage: React.FC = () => {
                       onClick={() => setOpenMenu((m) => (m === 'slash' ? null : 'slash'))}
                       title={t('chat.slashMenu')}
                       aria-label={t('chat.slashMenu')}
-                      className={`w-7 h-7 rounded-[6px] grid place-items-center text-slate-500 dark:text-slate-400 cursor-pointer ${ITEM_HOVER_CLASS}`}
+                      className={`w-7 h-7 max-xl:w-8 max-xl:h-8 rounded-[6px] max-xl:rounded-full grid place-items-center text-slate-500 dark:text-slate-400 max-xl:bg-slate-200/80 max-xl:dark:bg-white/10 max-xl:text-slate-700 max-xl:dark:text-slate-200 cursor-pointer ${ITEM_HOVER_CLASS}`}
                     >
                       <Plus size={14} />
                     </button>
@@ -1804,7 +2217,27 @@ export const ChatPage: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="inline-grid grid-flow-col auto-cols-max items-center rounded-[8px] overflow-hidden border border-slate-200/80 dark:border-slate-700/80">
+                  {/* Mobile: light borderless Send button */}
+                  <div className="xl:hidden inline-grid grid-flow-col auto-cols-max items-center gap-2">
+                    <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+                    <button
+                      type="button"
+                      disabled={!hasComposerContent}
+                      onClick={() => composerApiRef.current?.submit()}
+                      title={isEn ? 'Send message' : 'Gửi tin nhắn'}
+                      aria-label={isEn ? 'Send message' : 'Gửi tin nhắn'}
+                      className={`w-8 h-8 rounded-full grid place-items-center transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                        hasComposerContent
+                          ? 'text-[#002e6d] dark:text-sky-400'
+                          : 'text-slate-400 dark:text-slate-500 opacity-60'
+                      }`}
+                    >
+                      <Send size={16} />
+                    </button>
+                  </div>
+
+                  {/* Desktop: Send + Schedule split box */}
+                  <div className="hidden xl:inline-grid grid-flow-col auto-cols-max items-center rounded-[8px] overflow-hidden border border-slate-200/80 dark:border-slate-700/80">
                     <button
                       type="button"
                       disabled={!hasComposerContent}
@@ -1845,6 +2278,8 @@ export const ChatPage: React.FC = () => {
               </div>
               </div>
             </div>
+              );
+            })()}
           </>
         )}
       </div>
@@ -2129,6 +2564,12 @@ export const ChatPage: React.FC = () => {
           </div>
 
           {/* Thread Composer (locked at bottom with clean breathing room) */}
+          {isCurrentChannelLockedForMe ? (
+            <div className="px-3 py-3 border-t border-slate-200/80 dark:border-slate-700/70 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <Lock size={13} className="text-amber-500 dark:text-amber-400 shrink-0" />
+              <span>{isEn ? 'Room is locked — only host can reply.' : 'Phòng đang khóa — chỉ chủ phòng mới được trả lời.'}</span>
+            </div>
+          ) : (
           <div className="px-3 pb-4 pt-2 border-t border-slate-200/80 dark:border-slate-700/70 space-y-1.5">
             <div className="chat-composer-bezel-outer">
               <div className="chat-composer-bezel-inner p-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-1.5">
@@ -2170,7 +2611,206 @@ export const ChatPage: React.FC = () => {
               <span>{t('chat.alsoSendOutside')}</span>
             </label>
           </div>
+          )}
         </aside>
+      )}
+
+      {infoPanelTab && !activeThreadParentMsg && hasValidRecipient && (
+        <ChatRoomInfoPanel
+          isEn={isEn}
+          targetType={activeChannel ? 'channel' : 'dm'}
+          roomName={activeChannel ? activeChannel.name : activeDmPerson?.name || ''}
+          roomDescription={activeChannel?.description}
+          isPrivate={Boolean(activeChannel?.is_private)}
+          isLocked={Boolean(activeChannel?.is_locked)}
+          isHost={isCurrentChannelHost}
+          creatorId={activeChannel?.creator ?? null}
+          currentUserId={profile?.id ? Number(profile.id) : null}
+          members={roomMembersList}
+          allPeople={normalizedPeople}
+          files={trackedMedia.files}
+          links={trackedMedia.links}
+          mediaLoading={mediaLog.loading}
+          initialTab={infoPanelTab}
+          onClose={() => setInfoPanelTab(null)}
+          onToggleLock={activeChannel && isCurrentChannelHost ? handleToggleChannelLock : undefined}
+          onAddMembers={activeChannel ? handleAddChannelMembers : undefined}
+          onRemoveMember={activeChannel ? handleRemoveChannelMember : undefined}
+          onCreateGroupFromDm={activeDmPerson ? handleCreateGroupFromDm : undefined}
+          onJumpToMessage={(messageId) => {
+            setInfoPanelTab(null);
+            window.setTimeout(() => jumpToMessage(messageId), 80);
+          }}
+        />
+      )}
+
+      {headerIconPickerOpen && activeChannel && isCurrentChannelHost && (
+        <FilterPopover
+          anchorRef={headerIconBtnRef as unknown as React.RefObject<HTMLDivElement | null>}
+          panelRef={headerIconPanelRef}
+          onClose={() => setHeaderIconPickerOpen(false)}
+          align="left"
+          className="p-2.5"
+        >
+          <ChatChannelIconPickerContent
+            isEn={isEn}
+            value={activeChannel.icon}
+            onSelect={async (nextIcon) => {
+              const ok = await channelChange('set_icon', activeChannel.id, undefined, undefined, { icon: nextIcon });
+              if (ok) {
+                toast.success(isEn ? 'Room icon updated' : 'Đã đổi icon phòng');
+              }
+              setHeaderIconPickerOpen(false);
+            }}
+          />
+        </FilterPopover>
+      )}
+
+      {pinnedMenuOpen && pinnedMessages.length > 1 && (
+        <FilterPopover
+          anchorRef={pinnedBarBtnRef as unknown as React.RefObject<HTMLDivElement | null>}
+          panelRef={pinnedMenuPanelRef}
+          onClose={() => setPinnedMenuOpen(false)}
+          align="left"
+          className="w-[min(420px,92vw)] p-2"
+        >
+          <div className="grid gap-1.5">
+            <div className="px-2 py-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 border-b border-slate-200/70 dark:border-slate-700/70">
+              <Pin size={12} className="text-amber-500 shrink-0" />
+              <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                {isEn ? `Pinned messages (${pinnedMessages.length})` : `Tin nhắn đã ghim (${pinnedMessages.length})`}
+              </span>
+            </div>
+            <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80 custom-scrollbar">
+              {pinnedMessages.map((pm) => {
+                const line = (pm.postTitle ? `${pm.postTitle} — ` : '') + (pm.body || '').replace(/!\[[^\]]*\]\([^)]+\)/g, '[Ảnh]').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s+/g, ' ').trim();
+                return (
+                  <button
+                    key={pm.id}
+                    type="button"
+                    onClick={() => {
+                      setPinnedMenuOpen(false);
+                      jumpToMessage(pm.id);
+                    }}
+                    className={`w-full text-left px-2 py-2 rounded-[7px] grid gap-0.5 cursor-pointer ${ITEM_HOVER_CLASS}`}
+                  >
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                      <span className="text-[11px] font-bold text-[#002e6d] dark:text-sky-300 truncate">
+                        {pm.authorName}
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        {formatTimeShort(pm.createdAt, lang)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-700 dark:text-slate-200 line-clamp-2">
+                      {line}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </FilterPopover>
+      )}
+
+      {postCatMenuOpen && (
+        <FilterPopover
+          anchorRef={postCatBtnRef as unknown as React.RefObject<HTMLDivElement | null>}
+          panelRef={postCatPanelRef}
+          onClose={() => {
+            setPostCatMenuOpen(false);
+            setEditingCatIconKey(null);
+          }}
+          align="left"
+          className="w-72 p-2"
+        >
+          <div className="grid gap-1.5">
+            <p className="px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+              {isEn ? 'Post type & custom track border' : 'Loại bài đăng · Custom màu & icon'}
+            </p>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {postCategories.map((cat) => {
+                const st = postCategoryStyles[cat.key] || DEFAULT_POST_CATEGORY_STYLES[cat.key];
+                const tok = POST_TRACK_COLOR_MAP[st.color] || POST_TRACK_COLOR_MAP.amber;
+                const isSelected = postCategory === cat.key;
+                const isPickingIcon = editingCatIconKey === cat.key;
+                return (
+                  <div key={cat.key} className="py-1.5 grid gap-1.5">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPostCategory(cat.key);
+                          setPostCatMenuOpen(false);
+                        }}
+                        style={
+                          isSelected
+                            ? { borderColor: tok.borderRgba, backgroundImage: tok.gradientCss }
+                            : undefined
+                        }
+                        className={`w-full text-left px-2 py-1 rounded-[7px] text-xs font-semibold border grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'text-slate-900 dark:text-white'
+                            : 'border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                        }`}
+                      >
+                        <ChannelIconGlyph icon={st.icon} size={13} className={tok.textClass} />
+                        <span className="truncate">{cat.label}</span>
+                        {isSelected && <Check size={12} className="text-[#002e6d] dark:text-sky-300" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setEditingCatIconKey((cur) => (cur === cat.key ? null : cat.key))}
+                        title={isEn ? 'Change icon' : 'Đổi icon'}
+                        className={`w-7 h-7 rounded-[6px] border border-slate-200 dark:border-slate-700 grid place-items-center cursor-pointer ${
+                          isPickingIcon ? 'bg-[#002e6d] text-white border-[#002e6d]' : 'text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <ChannelIconGlyph icon={st.icon} size={13} />
+                      </button>
+                    </div>
+
+                    {/* Color swatches */}
+                    <div className="px-2 grid grid-flow-col auto-cols-max items-center gap-1.5">
+                      {(Object.keys(POST_TRACK_COLOR_MAP) as PostTrackColorKey[]).map((ck) => {
+                        const hex = POST_TRACK_COLOR_MAP[ck].hex;
+                        const activeColor = st.color === ck;
+                        return (
+                          <button
+                            key={ck}
+                            type="button"
+                            onClick={() => updatePostCategoryStyle(cat.key, { color: ck })}
+                            aria-label={ck}
+                            style={{ backgroundColor: hex }}
+                            className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
+                              activeColor ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white scale-110' : 'opacity-75 hover:opacity-100'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    {isPickingIcon && (
+                      <div className="rounded-[8px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                        <ChatChannelIconPickerContent
+                          isEn={isEn}
+                          value={st.icon}
+                          onSelect={(nextIcon) => {
+                            updatePostCategoryStyle(cat.key, {
+                              icon: nextIcon || DEFAULT_POST_CATEGORY_STYLES[cat.key].icon,
+                            });
+                            setEditingCatIconKey(null);
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </FilterPopover>
       )}
 
       {/* Popover: Channel options */}
@@ -2199,6 +2839,23 @@ export const ChatPage: React.FC = () => {
             >
               {activeChannel?.muted ? t('chat.unmute') : t('chat.mute')}
             </button>
+            {activeChannel && isCurrentChannelHost && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenu(null);
+                  void handleToggleChannelLock();
+                }}
+                className={`w-full text-left px-2.5 py-2 rounded-[8px] text-xs font-medium text-slate-800 dark:text-slate-200 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 cursor-pointer ${ITEM_HOVER_CLASS}`}
+              >
+                <Lock size={13} className="text-amber-500 shrink-0" />
+                <span>
+                  {activeChannel.is_locked
+                    ? isEn ? 'Unlock room' : 'Mở khóa phòng'
+                    : isEn ? 'Lock room (Host only)' : 'Khóa phòng (Chỉ Host)'}
+                </span>
+              </button>
+            )}
           </div>
         </FilterPopover>
       )}
@@ -2522,6 +3179,52 @@ export const ChatPage: React.FC = () => {
           }
         }}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ChatChannelCreateModal
+        open={Boolean(createModalState)}
+        onClose={() => {
+          setCreateModalState(null);
+          if (activeTarget.type === 'new_channel' || activeTarget.type === 'new_group') {
+            navigate('/chat', { replace: true });
+          }
+        }}
+        isEn={isEn}
+        canCreatePublicChannel={canCreateChannel}
+        people={normalizedPeople}
+        currentUserId={profile?.id ? Number(profile.id) : null}
+        initialMode={createModalState?.mode || 'group'}
+        initialMemberIds={createModalState?.initialMemberIds}
+        initialTitle={createModalState?.initialTitle}
+        onSubmit={async ({ name, description, isPrivate, isLocked, memberIds, icon }) => {
+          const clean = name.trim();
+          if (!clean) return false;
+          const slug = clean
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '');
+          const id = `${isPrivate ? 'grp' : 'ch'}-${slug || 'room'}-${Date.now().toString(36).slice(-4)}`;
+          const ok = await channelChange('create', id, clean, description.trim() || undefined, {
+            isPrivate,
+            isLocked,
+            memberIds,
+            icon,
+          });
+          if (!ok) return false;
+          if (createModalState?.targetGroupId) {
+            assignChannelToGroup(id, createModalState.targetGroupId);
+          }
+          toast.success(
+            isPrivate
+              ? isEn ? `Created group "${clean}"` : `Đã tạo nhóm "${clean}"`
+              : isEn ? `Created channel #${clean}` : `Đã tạo kênh #${clean}`
+          );
+          setCreateModalState(null);
+          navigate(`/chat?channel=${encodeURIComponent(id)}`, { replace: true });
+          return true;
+        }}
       />
 
       {/* Popover: Staff Profile */}

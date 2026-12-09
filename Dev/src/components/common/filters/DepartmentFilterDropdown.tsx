@@ -33,10 +33,12 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
   const defaultLabel = label || t('common.allDepartments');
   const containerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     if (!isOpen) {
+      setSearchOpen(false);
       setSearchQuery('');
       return;
     }
@@ -121,38 +123,51 @@ export const DepartmentFilterDropdown: React.FC<DepartmentFilterDropdownProps> =
 
       {isOpen && (
         <FilterPopover onClose={onClose} anchorRef={containerRef} panelRef={panelRef} align={align}
-          className="w-56 rounded-[12px] p-2 animate-in fade-in zoom-in-95 duration-200 grid grid-rows-[auto_auto_1fr] max-h-80"
+          className="w-56 rounded-[12px] p-2 animate-in fade-in zoom-in-95 duration-200 grid grid-rows-[auto_1fr] max-h-80"
           onClick={e => e.stopPropagation()}
         >
-          <div className="px-1.5 pb-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-            {t('common.department')}
-          </div>
-
-          {/* Quick Search Department Input */}
-          <div className="pb-1.5">
-            <div className="relative">
-              <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={lang === 'en' ? 'Search department...' : 'Tìm phòng ban...'}
-                className="w-full text-xs pl-7 pr-6 py-1.5 rounded-[6px] bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/80 text-gray-900 dark:text-white outline-none focus:border-blue-500"
-                autoFocus
-              />
-              {searchQuery && (
+          <div className="px-1.5 pb-1.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-h-[30px]">
+            {searchOpen ? (
+              <>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder={lang === 'en' ? 'Search department...' : 'Tìm phòng ban...'}
+                  className="w-full min-w-0 text-xs px-2.5 py-1 rounded-[6px] bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/80 text-gray-900 dark:text-white outline-none focus:border-blue-500"
+                  autoFocus
+                />
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSearchOpen(false);
+                  }}
+                  aria-label={lang === 'en' ? 'Close search' : 'Đóng tìm kiếm'}
+                  className="p-1 rounded-[6px] text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer shrink-0"
                 >
-                  <X size={10} />
+                  <X size={12} />
                 </button>
-              )}
-            </div>
+              </>
+            ) : (
+              <>
+                <span className="text-[11px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-wider truncate">
+                  {t('common.department')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label={lang === 'en' ? 'Search department...' : 'Tìm phòng ban...'}
+                  title={lang === 'en' ? 'Search department...' : 'Tìm phòng ban...'}
+                  className="p-1 rounded-[6px] text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer shrink-0"
+                >
+                  <Search size={13} />
+                </button>
+              </>
+            )}
           </div>
 
-          <div className="overflow-y-auto custom-scrollbar grid grid-cols-1 gap-0.5 max-h-56">
+          <div className="overflow-y-auto custom-scrollbar grid grid-cols-1 divide-y divide-blue-100/80 dark:divide-sky-500/15 max-h-56">
             <button
               type="button"
               onClick={() => {

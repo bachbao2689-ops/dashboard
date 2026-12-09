@@ -50,9 +50,9 @@ export async function enablePush(publicKey:string,authId:string){
  catch(error){if(created)await subscription.unsubscribe();throw error;}
 }
 export async function syncPush(authId:string){
- if(!supportsPush())return false;
+ if(!supportsPush()||Notification.permission!=='granted')return false;
  const worker=await registerPushWorker(),subscription=await worker.pushManager.getSubscription();
- if(!subscription||Notification.permission!=='granted')return false;
+ if(!subscription)return false;
  if(localStorage.getItem(ownerKey)!==authId){await subscription.unsubscribe();localStorage.removeItem(ownerKey);return false;}
  await saveSubscription(subscription);return true;
 }

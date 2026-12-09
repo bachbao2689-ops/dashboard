@@ -157,10 +157,43 @@ function formatDueShort(dueDate?: string | null): string {
   return `${d}/${m}`;
 }
 
+type SubTabTone = 'blue' | 'sky' | 'rose' | 'emerald';
+
 interface SubTabOption<T extends string> {
   key: T;
   label: string;
+  tone?: SubTabTone;
 }
+
+const SUBTAB_TONE_STYLES: Record<
+  SubTabTone,
+  { pillBg: string; pillBorder: string; text: string; dot: string }
+> = {
+  blue: {
+    pillBg: 'rgba(37, 99, 235, 0.14)',
+    pillBorder: 'rgba(59, 130, 246, 0.34)',
+    text: 'text-[#002e6d] dark:text-blue-300',
+    dot: 'bg-blue-600 dark:bg-blue-400',
+  },
+  sky: {
+    pillBg: 'rgba(14, 165, 233, 0.14)',
+    pillBorder: 'rgba(56, 189, 248, 0.36)',
+    text: 'text-sky-700 dark:text-sky-300',
+    dot: 'bg-sky-500',
+  },
+  rose: {
+    pillBg: 'rgba(244, 63, 94, 0.14)',
+    pillBorder: 'rgba(251, 113, 133, 0.36)',
+    text: 'text-rose-700 dark:text-rose-300',
+    dot: 'bg-rose-500',
+  },
+  emerald: {
+    pillBg: 'rgba(16, 185, 129, 0.14)',
+    pillBorder: 'rgba(52, 211, 153, 0.36)',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    dot: 'bg-emerald-500',
+  },
+};
 
 function SlidingSubTabs<T extends string>({
   options,
@@ -180,6 +213,8 @@ function SlidingSubTabs<T extends string>({
     visible: false,
   });
   const optionsKey = options.map((o) => `${o.key}:${o.label}`).join('|');
+  const activeOpt = options.find((o) => o.key === value);
+  const activeToneStyle = activeOpt?.tone ? SUBTAB_TONE_STYLES[activeOpt.tone] : null;
 
   useEffect(() => {
     const surface = surfaceRef.current;
@@ -206,13 +241,15 @@ function SlidingSubTabs<T extends string>({
   }, [value, optionsKey]);
 
   return (
-    <div
-      ref={surfaceRef}
-      className="home-sliding-tabs justify-self-start relative inline-grid grid-flow-col auto-cols-max items-center gap-1 p-0.5 rounded-[10px] max-w-full overflow-x-auto [scrollbar-width:none]"
-    >
+    <div className="max-w-full overflow-x-auto [scrollbar-width:none] p-1.5 -m-1.5 justify-self-start">
+      <div
+        ref={surfaceRef}
+        className="home-sliding-tabs relative inline-grid grid-flow-col auto-cols-max items-center gap-1 p-1 rounded-[10px] overflow-visible"
+      >
       <div
         aria-hidden="true"
         data-visible={pillStyle.visible ? 'true' : 'false'}
+        data-tone={activeOpt?.tone || undefined}
         className="sb-sliding-active-pill [transform:translate3d(var(--pill-x,0px),var(--pill-y,0px),0)] w-[var(--pill-w,0px)] h-[var(--pill-h,0px)] opacity-0 data-[visible='true']:opacity-100"
         style={
           {
@@ -220,20 +257,30 @@ function SlidingSubTabs<T extends string>({
             '--pill-y': `${pillStyle.y}px`,
             '--pill-w': `${pillStyle.width}px`,
             '--pill-h': `${pillStyle.height}px`,
+            ...(activeToneStyle
+              ? {
+                  background: activeToneStyle.pillBg,
+                  borderColor: activeToneStyle.pillBorder,
+                }
+              : {}),
           } as React.CSSProperties
         }
       />
       {options.map((opt) => {
         const active = opt.key === value;
+        const toneStyle = opt.tone ? SUBTAB_TONE_STYLES[opt.tone] : null;
         return (
           <button
             key={opt.key}
             type="button"
             data-active={active ? 'true' : 'false'}
+            data-tone={opt.tone || undefined}
             onClick={() => onChange(opt.key)}
             className={`relative z-10 px-2.5 py-1 rounded-[8px] text-[11.5px] leading-4 font-semibold whitespace-nowrap transition-colors cursor-pointer ${
               active
-                ? 'text-[#002e6d] dark:text-[#85df7d]'
+                ? toneStyle
+                  ? toneStyle.text
+                  : 'text-[#002e6d] dark:text-[#85df7d]'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -241,6 +288,7 @@ function SlidingSubTabs<T extends string>({
           </button>
         );
       })}
+      </div>
     </div>
   );
 }
@@ -296,6 +344,7 @@ const FreeformHomeWidget: React.FC<{
   icon?: React.ReactNode;
   accentTone?: WidgetAccentTone;
   countBadge?: number | string;
+  headerLeft?: React.ReactNode;
   headerRight?: React.ReactNode;
   rect: WidgetRect;
   canvasRef: React.RefObject<HTMLDivElement | null>;
@@ -311,6 +360,7 @@ const FreeformHomeWidget: React.FC<{
   icon,
   accentTone = 'blue',
   countBadge,
+  headerLeft,
   headerRight,
   rect,
   canvasRef,
@@ -462,30 +512,27 @@ const FreeformHomeWidget: React.FC<{
         title={dragLabel}
         className="hw-widget-header grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 min-w-0 pb-2.5 border-b border-slate-200/80 dark:border-slate-700/60 xl:cursor-grab xl:active:cursor-grabbing"
       >
-        <div
-          className={`grid items-center gap-2 min-w-0 overflow-hidden ${
-            icon ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]'
-          }`}
-        >
-          {icon && (
-            <span
-              aria-hidden="true"
-              className={`w-7 h-7 rounded-[8px] border grid place-items-center shrink-0 ${accent.squircle}`}
-            >
-              {icon}
-            </span>
-          )}
-          <h2 className="min-w-0 line-clamp-2 leading-tight text-[13.5px] xl:text-[14px] font-bold text-slate-900 dark:text-white">
-            {title}
-          </h2>
-          {countBadge !== undefined && (
-            <span
-              className={`hw-count-badge inline-grid place-items-center px-2 py-0.5 rounded-full border text-[11px] font-bold tabular-nums shrink-0 ${accent.badge}`}
-            >
-              {countBadge}
-            </span>
-          )}
-        </div>
+        {headerLeft ? (
+          headerLeft
+        ) : (
+          <div className="inline-grid grid-flow-col auto-cols-max items-center gap-2 min-w-0 max-w-full overflow-hidden">
+            {icon && (
+              <span aria-hidden="true" className="grid place-items-center shrink-0 text-[#002e6d] dark:text-sky-300">
+                {icon}
+              </span>
+            )}
+            <h2 className="min-w-0 truncate leading-tight text-[13.5px] xl:text-[14px] font-bold text-slate-900 dark:text-white">
+              {title}
+            </h2>
+            {countBadge !== undefined && (
+              <span
+                className={`hw-count-badge inline-grid place-items-center px-2 py-0.5 rounded-full border text-[11px] font-bold tabular-nums shrink-0 ${accent.badge}`}
+              >
+                {countBadge}
+              </span>
+            )}
+          </div>
+        )}
         <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
           {headerRight}
         </div>
@@ -1106,6 +1153,20 @@ export const HomePage: React.FC = () => {
     userDeptById,
   ]);
 
+  const [projectKindFilter, setProjectKindFilter] = useState<'all' | 'project' | 'campaign'>('all');
+  const projectTracksCount = useMemo(
+    () => featuredTracks.filter((tr) => tr.kind === 'project').length,
+    [featuredTracks]
+  );
+  const campaignTracksCount = useMemo(
+    () => featuredTracks.filter((tr) => tr.kind === 'campaign').length,
+    [featuredTracks]
+  );
+  const visibleFeaturedTracks = useMemo(
+    () => (projectKindFilter === 'all' ? featuredTracks : featuredTracks.filter((tr) => tr.kind === projectKindFilter)),
+    [featuredTracks, projectKindFilter]
+  );
+
   const activeMembers = useMemo(() => {
     const targetPicId = picFilter === 'me' ? String(profile?.id || '') : picFilter;
     return workspace.users
@@ -1420,7 +1481,7 @@ export const HomePage: React.FC = () => {
             id={key}
             title={widgetLabels.assigned}
             icon={<Layers size={14} />}
-            accentTone="indigo"
+            accentTone="navy"
             countBadge={filteredAssigned.length}
             dragLabel={dragLabel}
             rect={rect}
@@ -1446,10 +1507,10 @@ export const HomePage: React.FC = () => {
                 value={assignedTab}
                 onChange={setAssignedTab}
                 options={[
-                  { key: 'week', label: isEn ? 'This week' : 'Tuần này' },
-                  { key: 'upcoming', label: isEn ? 'Upcoming' : 'Sắp tới' },
-                  { key: 'overdue', label: isEn ? 'Overdue' : 'Quá hạn' },
-                  { key: 'done', label: isEn ? 'Done' : 'Hoàn thành' },
+                  { key: 'week', label: isEn ? 'This week' : 'Tuần này', tone: 'blue' },
+                  { key: 'upcoming', label: isEn ? 'Upcoming' : 'Sắp tới', tone: 'sky' },
+                  { key: 'overdue', label: isEn ? 'Overdue' : 'Quá hạn', tone: 'rose' },
+                  { key: 'done', label: isEn ? 'Done' : 'Hoàn thành', tone: 'emerald' },
                 ]}
               />
               <div className="overflow-y-auto pr-1 space-y-1.5">
@@ -1472,7 +1533,7 @@ export const HomePage: React.FC = () => {
             id={key}
             title={widgetLabels.mine}
             icon={<CheckSquare size={14} />}
-            accentTone="blue"
+            accentTone="navy"
             countBadge={filteredMine.length}
             dragLabel={dragLabel}
             rect={rect}
@@ -1498,9 +1559,9 @@ export const HomePage: React.FC = () => {
                 value={mineTab}
                 onChange={setMineTab}
                 options={[
-                  { key: 'upcoming', label: isEn ? 'Upcoming' : 'Sắp tới' },
-                  { key: 'overdue', label: isEn ? 'Overdue' : 'Quá hạn' },
-                  { key: 'done', label: isEn ? 'Done' : 'Hoàn thành' },
+                  { key: 'upcoming', label: isEn ? 'Upcoming' : 'Sắp tới', tone: 'sky' },
+                  { key: 'overdue', label: isEn ? 'Overdue' : 'Quá hạn', tone: 'rose' },
+                  { key: 'done', label: isEn ? 'Done' : 'Hoàn thành', tone: 'emerald' },
                 ]}
               />
               <div className="overflow-y-auto pr-1 space-y-1.5">
@@ -1523,8 +1584,8 @@ export const HomePage: React.FC = () => {
             id={key}
             title={widgetLabels.projects}
             icon={<FolderKanban size={14} />}
-            accentTone="violet"
-            countBadge={featuredTracks.length}
+            accentTone="navy"
+            countBadge={visibleFeaturedTracks.length}
             dragLabel={dragLabel}
             rect={rect}
             canvasRef={canvasRef}
@@ -1532,26 +1593,77 @@ export const HomePage: React.FC = () => {
             onBringToFront={onBringToFront}
             isOverlapping={overlappingWidgetKeys.has(key)}
             resizeLabel={resizeLabel}
+            headerLeft={
+              <div className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
+                <button
+                  type="button"
+                  data-scope-kind="project"
+                  onClick={() => setProjectKindFilter((prev) => (prev === 'project' ? 'all' : 'project'))}
+                  aria-pressed={projectKindFilter === 'project'}
+                  className={`wf-scope-btn inline-grid grid-flow-col auto-cols-max items-center gap-1.5 rounded-[8px] border px-2 py-1 text-[11.5px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    projectKindFilter === 'project'
+                      ? 'bg-gradient-to-b from-violet-100/95 to-violet-200/80 text-violet-700 ring-1 ring-inset ring-violet-300/85 border-violet-300/80 dark:from-violet-500/35 dark:to-purple-500/20 dark:text-violet-100 dark:ring-violet-400/45 dark:border-violet-400/40 shadow-2xs'
+                      : 'bg-violet-50/75 dark:bg-violet-500/10 border-violet-200/70 dark:border-violet-500/25 text-violet-700/85 dark:text-violet-300/90 hover:bg-violet-100/70 dark:hover:bg-violet-500/20'
+                  }`}
+                >
+                  <FolderKanban size={13} className="shrink-0" />
+                  <span>{isEn ? 'Projects' : 'Dự án'}</span>
+                  <span
+                    className={`inline-grid place-items-center px-1.5 py-px rounded-full text-[10.5px] font-bold tabular-nums leading-tight ${
+                      projectKindFilter === 'project'
+                        ? 'bg-violet-200/80 text-violet-800 dark:bg-white/15 dark:text-violet-100'
+                        : 'bg-violet-100/90 dark:bg-violet-500/20 text-violet-700 dark:text-violet-200'
+                    }`}
+                  >
+                    {projectTracksCount}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-scope-kind="campaign"
+                  onClick={() => setProjectKindFilter((prev) => (prev === 'campaign' ? 'all' : 'campaign'))}
+                  aria-pressed={projectKindFilter === 'campaign'}
+                  className={`wf-scope-btn inline-grid grid-flow-col auto-cols-max items-center gap-1.5 rounded-[8px] border px-2 py-1 text-[11.5px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    projectKindFilter === 'campaign'
+                      ? 'bg-gradient-to-b from-amber-100/95 to-amber-200/75 text-amber-800 ring-1 ring-inset ring-amber-300/85 border-amber-300/80 dark:from-amber-500/35 dark:to-orange-500/20 dark:text-amber-100 dark:ring-amber-300/45 dark:border-amber-300/40 shadow-2xs'
+                      : 'bg-amber-50/75 dark:bg-amber-500/10 border-amber-200/70 dark:border-amber-500/25 text-amber-700/85 dark:text-amber-300/90 hover:bg-amber-100/70 dark:hover:bg-amber-500/20'
+                  }`}
+                >
+                  <Megaphone size={13} className="shrink-0" />
+                  <span>{isEn ? 'Campaigns' : 'Chiến dịch'}</span>
+                  <span
+                    className={`inline-grid place-items-center px-1.5 py-px rounded-full text-[10.5px] font-bold tabular-nums leading-tight ${
+                      projectKindFilter === 'campaign'
+                        ? 'bg-amber-200/85 text-amber-900 dark:bg-white/15 dark:text-amber-100'
+                        : 'bg-amber-100/90 dark:bg-amber-500/20 text-amber-700 dark:text-amber-200'
+                    }`}
+                  >
+                    {campaignTracksCount}
+                  </span>
+                </button>
+              </div>
+            }
             headerRight={
               <button
                 type="button"
                 onClick={() => navigate('/projects?action=new')}
                 title={isEn ? 'New project' : 'Tạo dự án mới'}
-                className="hw-action-btn inline-grid grid-flow-col auto-cols-max items-center gap-1.5 h-7 px-2.5 rounded-[8px] text-[11px] font-semibold bg-gradient-to-b from-blue-50/95 to-blue-100/75 border border-blue-200/80 text-[#002e6d] hover:from-blue-100 hover:to-blue-200/80 dark:from-slate-800/90 dark:to-slate-800/70 dark:border-sky-500/25 dark:text-sky-200 dark:hover:border-sky-400/50 shadow-2xs transition-all cursor-pointer"
+                aria-label={isEn ? 'New project' : 'Tạo dự án mới'}
+                className="hw-action-btn w-7 h-7 p-0 grid place-items-center rounded-[8px] bg-gradient-to-b from-blue-50/95 to-blue-100/75 border border-blue-200/80 text-[#002e6d] hover:from-blue-100 hover:to-blue-200/80 dark:from-slate-800/90 dark:to-slate-800/70 dark:border-sky-500/25 dark:text-sky-200 dark:hover:border-sky-400/50 shadow-2xs transition-all cursor-pointer"
               >
-                <Plus size={12} />
-                <span className="hw-action-label">{isEn ? 'New project' : 'Tạo dự án mới'}</span>
+                <Plus size={14} />
               </button>
             }
           >
             <div className="grid grid-rows-[minmax(0,1fr)] h-full min-h-0">
               <div className="hw-projects-grid content-start overflow-y-auto pr-1">
-                {featuredTracks.length === 0 ? (
+                {visibleFeaturedTracks.length === 0 ? (
                   <p className="col-span-full py-10 text-center text-xs text-slate-400">
                     {isEn ? 'No active projects or campaigns.' : 'Chưa có dự án hoặc chiến dịch.'}
                   </p>
                 ) : (
-                  featuredTracks.map((tr) => {
+                  visibleFeaturedTracks.map((tr) => {
                     const pics = (tr.track.pics || []).slice(0, 2);
                     const subPics = (tr.track.sub_pics || []).slice(0, 2);
                     return (
@@ -1630,7 +1742,7 @@ export const HomePage: React.FC = () => {
             id={key}
             title={widgetLabels.members}
             icon={<Users size={14} />}
-            accentTone="sky"
+            accentTone="navy"
             countBadge={activeMembers.length}
             dragLabel={dragLabel}
             rect={rect}
@@ -1800,7 +1912,7 @@ export const HomePage: React.FC = () => {
             id={key}
             title={widgetLabels.staff_spotlight}
             icon={<User size={14} />}
-            accentTone="emerald"
+            accentTone="navy"
             dragLabel={dragLabel}
             rect={rect}
             canvasRef={canvasRef}
@@ -1842,7 +1954,7 @@ export const HomePage: React.FC = () => {
             id={key}
             title={widgetLabels.activity_history}
             icon={<Activity size={14} />}
-            accentTone="teal"
+            accentTone="navy"
             dragLabel={dragLabel}
             rect={rect}
             canvasRef={canvasRef}

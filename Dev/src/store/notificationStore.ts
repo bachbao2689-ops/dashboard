@@ -42,14 +42,14 @@ export function retainNotifications(id?:number){
   cleanup();generation++;actor=id;users=0;inflight=false;pending=false;
   useNotificationStore.setState({actor:id,counts:empty,items:[],history:[],sidebarUnread:[],writerVersion:0,ready:false,features:{},unread:0,error:null});
   let timer:ReturnType<typeof setTimeout>;let connected=false;
-  const schedule=()=>{clearTimeout(timer);if(document.visibilityState==='visible')timer=setTimeout(()=>void refreshNotifications(),250);};
+  let lastPoll=Date.now();const schedule=()=>{clearTimeout(timer);if(document.visibilityState==='visible')timer=setTimeout(()=>{lastPoll=Date.now();void refreshNotifications();},250);};const passive=()=>{if(document.visibilityState==='visible'&&Date.now()-lastPoll>=180000)schedule();};
   const channel=supabase.channel(`notification-center-${id}`)
    .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:`user_id=eq.${id}`},schedule)
    .on('postgres_changes',{event:'*',schema:'public',table:'borrow_requests'},schedule)
    .subscribe(status=>{if(status==='SUBSCRIBED'){if(connected)schedule();connected=true;}});
-  window.addEventListener('focus',schedule);window.addEventListener('notifications:changed',schedule);document.addEventListener('visibilitychange',schedule);
-  const poll=setInterval(schedule,60000);
-  cleanup=()=>{clearTimeout(timer);clearInterval(poll);window.removeEventListener('focus',schedule);window.removeEventListener('notifications:changed',schedule);document.removeEventListener('visibilitychange',schedule);void supabase.removeChannel(channel);};
+  window.addEventListener('focus',passive);window.addEventListener('notifications:changed',schedule);document.addEventListener('visibilitychange',passive);
+  const poll=setInterval(passive,300000);
+  cleanup=()=>{clearTimeout(timer);clearInterval(poll);window.removeEventListener('focus',passive);window.removeEventListener('notifications:changed',schedule);document.removeEventListener('visibilitychange',passive);void supabase.removeChannel(channel);};
   void refreshNotifications();
  }
  users++;

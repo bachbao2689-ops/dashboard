@@ -10,13 +10,14 @@ function fixture(options={}){
  const admin={id:2,auth_id:'auth-admin',email:'admin@example.invalid',name:'Admin',role:'admin',is_active:true,employment_level:'ADMIN',department_id:null};
  const staff={id:20,auth_id:'auth-staff',email:'staff@example.invalid',name:'Staff',role:'member',is_active:true,employment_level:'Staff',department_id:'marketing'};
  const peer={...staff,id:21,auth_id:'auth-peer',name:'Peer'};
- const users=[admin,staff,peer],bindings=[],counts={signOut:0,starts:0,profileReads:0,statusReads:0},listeners=new Set(),events=new Map();
+ const users=[admin,staff,peer],bindings=[],counts={signOut:0,starts:0,profileReads:0,statusReads:0,refreshes:0,resets:0},listeners=new Set(),events=new Map();
  let state,authHandler,selected=null,statusFailure=false,pendingStart,failStart=false;
+ const previewErrors=[...(options.previewErrors??[])];
  const sessionFor=(row,sid='session-'+row.id)=>({access_token:'h.'+btoa(JSON.stringify({session_id:sid}))+'.sig',user:{id:row.auth_id,email:row.email,user_metadata:{}}});
  const session=sessionFor(options.staff?staff:admin);
  const preview=()=>selected?{active:true,actor:{...selected},expires_at:new Date(Date.now()+1800000).toISOString()}:{active:false};
  const db={rpc:async(name,args)=>{
-  if(name==='admin_preview_status'){counts.statusReads++;return statusFailure?{error:new Error('Offline')}:{data:preview(),error:null};}
+  if(name==='admin_preview_status'){counts.statusReads++;const error=previewErrors.shift();if(error)return {error};return statusFailure?{error:new Error('Offline')}:{data:preview(),error:null};}
   if(name==='admin_preview_start'){counts.starts++;selected=users.find(u=>u.id===args.p_actor);if(pendingStart)await pendingStart;return failStart?{error:new Error('Response lost')}:{data:preview(),error:null};}
   if(name==='admin_preview_stop'){selected=null;return {data:null,error:null};}
   throw Error(name);
@@ -24,12 +25,27 @@ function fixture(options={}){
   select:()=>q,eq:(key,value)=>{filters.push([key,value]);return q;},ilike:(key,value)=>{filters.push([key,value]);return q;},update:value=>{updates=value;return q;},
   maybeSingle:async()=>{if(table==='departments')return {data:{name:'MARKETING'}};counts.profileReads++;if(options.profileFailure)return {data:null,error:new Error('database timeout')};const row=users.find(u=>filters.every(([k,v])=>u[k]===v));if(row&&updates)Object.assign(row,updates);return {data:row?{...row}:null,error:null};},
   single:()=>q.maybeSingle(),then:(resolve,reject)=>q.maybeSingle().then(resolve,reject),
- };return q;},auth:{getSession:async()=>{if(options.sessionFailure)throw new Error('refresh timeout');if(options.sessionPromise)await options.sessionPromise;return {data:{session}};},onAuthStateChange:handler=>{authHandler=handler;},signOut:async()=>{counts.signOut++;}}};
+ };return q;},auth:{
+  getSession:async()=>{if(options.sessionFailure)throw new Error('refresh timeout');if(options.sessionPromise)await options.sessionPromise;return {data:{session}};},
+  refreshSession:async()=>{
+   counts.refreshes++;
+   if(options.refreshWait)await options.refreshWait;
+   if(options.refreshError){
+    if(options.refreshSignsOut)authHandler('SIGNED_OUT',null);
+    return {data:{session:null},error:options.refreshError};
+   }
+   const refreshed=sessionFor(options.staff?staff:admin,options.refreshedSessionId);
+   authHandler('TOKEN_REFRESHED',refreshed);
+   return {data:{session:refreshed},error:null};
+  },
+  onAuthStateChange:handler=>{authHandler=handler;},
+  signOut:async()=>{counts.signOut++;},
+ }};
  const create=factory=>{const set=next=>{state={...state,...(typeof next==='function'?next(state):next)};listeners.forEach(fn=>fn());};state=factory(set,()=>state);return {getState:()=>state,setState:set,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}};};
  const realtime={retainWorkspaceRealtime:(actor,tables,refresh,status,filter)=>{const b={actor,tables,refresh,filter,released:false};bindings.push(b);return()=>{b.released=true;};}};
  const exports={};
  vm.runInNewContext(source,{exports,__env:{DEV:false},console:{error(){},warn(){}},document:{visibilityState:'visible'},window:{addEventListener:(key,fn)=>events.set(key,fn)},localStorage:{removeItem(){}},sessionStorage:{removeItem(){}},setTimeout:(fn,ms)=>{const timer=setTimeout(fn,ms);timer.unref();return timer;},clearTimeout,
-  require:name=>name==='zustand'?{create}:name.includes('workspaceRealtime')?realtime:name.includes('pushNotifications')?{disablePush:async()=>{}}:name.includes('adminPreview')?previewApi:name.includes('backendRequest')?backendRequest:{supabase:db},
+  require:name=>name==='zustand'?{create}:name.includes('workspaceRealtime')?realtime:name.includes('pushNotifications')?{disablePush:async()=>{}}:name.includes('adminPreview')?previewApi:name.includes('backendRequest')?backendRequest:{supabase:db,resetSupabaseRecoveryCooldown:()=>{counts.resets++;}},
  });
  return {store:exports.useAuthStore,admin,staff,peer,bindings,counts,sessionFor,emitAuth:(kind,row,sid)=>authHandler(kind,sessionFor(row,sid)),select:p=>{selected=p;},failStatus:()=>{statusFailure=true;},loseStartResponse:()=>{failStart=true;},pauseStart:()=>{let resolve;pendingStart=new Promise(r=>{resolve=r;});return resolve;},storage:()=>events.get('storage')({key:'kcoffee_admin_test_changed'})};
 }
@@ -93,4 +109,65 @@ test('a late initial session cannot overwrite a newer successful sign-in',async(
 test('sign-out from recovery clears the error even when Auth emits no event',async()=>{
  const f=fixture({profileFailure:true});await f.store.getState().initialize();assert.ok(f.store.getState().authError);
  await f.store.getState().signOut();assert.equal(f.store.getState().authError,null);assert.equal(f.store.getState().user,null);assert.equal(f.store.getState().loading,false);
+});
+
+const revokedSession = { code: '42501', message: 'A real signed-in session is required' };
+
+test('cached Admin session rejected by REST refreshes once and verifies the selected actor again', async () => {
+  const f = fixture({ previewErrors: [revokedSession], refreshedSessionId: 'refreshed-session' });
+  f.select(f.staff);
+  await f.store.getState().initialize();
+  await settle();
+  assert.equal(f.counts.refreshes, 1);
+  assert.equal(f.counts.statusReads, 2);
+  assert.equal(f.store.getState().profile.id, 20);
+  assert.equal(f.store.getState().authError, null);
+  assert.equal(previewApi.authSessionIdentity(f.store.getState().session), 'auth-admin:refreshed-session');
+});
+
+test('revoked and repeatedly rejected sessions leave no profile and require sign-in', async () => {
+  for (const options of [
+    { refreshError: { code: 'refresh_token_not_found' }, refreshSignsOut: true },
+    { refreshError: { code: 'refresh_token_not_found' } },
+    { previewErrors: [revokedSession, revokedSession] },
+  ]) {
+    const f = fixture({ previewErrors: [revokedSession], ...options });
+    await f.store.getState().initialize();
+    await settle();
+    assert.equal(f.counts.refreshes, 1);
+    assert.equal(f.store.getState().authError, backendRequest.SESSION_EXPIRED_MESSAGE);
+    assert.equal(f.store.getState().loading, false);
+    assert.equal(f.store.getState().profile, null);
+    assert.equal(f.store.getState().user, null);
+    f.emitAuth('SIGNED_IN', f.staff);
+    await settle();
+    assert.equal(f.store.getState().profile.id, 20);
+  }
+});
+
+test('outage during token recovery stays retryable and never loads stale Admin scope', async () => {
+  const f = fixture({ previewErrors: [revokedSession], refreshError: { status: 503 } });
+  await f.store.getState().initialize();
+  assert.equal(f.counts.refreshes, 1);
+  assert.equal(f.store.getState().profile, null);
+  assert.equal(f.store.getState().authError, backendRequest.BACKEND_BUSY_MESSAGE);
+  await f.store.getState().retrySession();
+  assert.equal(f.counts.resets, 1);
+  assert.equal(f.store.getState().profile.id, 2);
+});
+
+test('a late token refresh cannot replace a newer account and profile', async () => {
+  let finish;
+  const refreshWait = new Promise(resolve => { finish = resolve; });
+  const f = fixture({ previewErrors: [revokedSession], refreshWait });
+  const initialize = f.store.getState().initialize();
+  await settle();
+  assert.equal(f.counts.refreshes, 1);
+  f.emitAuth('SIGNED_IN', f.staff);
+  await settle();
+  finish();
+  await initialize;
+  await settle();
+  assert.equal(f.store.getState().user.id, 'auth-staff');
+  assert.equal(f.store.getState().profile.id, 20);
 });

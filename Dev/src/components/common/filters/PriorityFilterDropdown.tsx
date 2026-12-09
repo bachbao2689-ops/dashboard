@@ -39,11 +39,11 @@ export const PriorityFilterDropdown: React.FC<PriorityFilterDropdownProps> = ({
   }, [isOpen, onClose]);
 
   const options = [
-    { key: 'all', label: t('projects.allPriorities'), dot: 'bg-gray-400' },
-    { key: 'urgent', label: t('projects.priorityUrgent'), dot: 'bg-red-500' },
-    { key: 'high', label: t('projects.priorityHigh'), dot: 'bg-rose-500' },
-    { key: 'medium', label: t('projects.priorityMedium'), dot: 'bg-amber-400' },
-    { key: 'low', label: t('projects.priorityLow'), dot: 'bg-blue-400' }
+    { key: 'all', label: t('projects.allPriorities'), dot: 'bg-slate-400', pill: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-400/25' },
+    { key: 'urgent', label: t('projects.priorityUrgent'), dot: 'bg-red-500', pill: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/25' },
+    { key: 'high', label: t('projects.priorityHigh'), dot: 'bg-rose-500', pill: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25' },
+    { key: 'medium', label: t('projects.priorityMedium'), dot: 'bg-amber-500', pill: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25' },
+    { key: 'low', label: t('projects.priorityLow'), dot: 'bg-blue-500', pill: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/25' }
   ];
 
   const selectedOption = options.find(o => o.key === value);
@@ -94,10 +94,10 @@ export const PriorityFilterDropdown: React.FC<PriorityFilterDropdownProps> = ({
 
       {isOpen && (
         <FilterPopover onClose={onClose} anchorRef={containerRef} panelRef={panelRef} align={align}
-          className={`w-44 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[8px] shadow-xl z-50 py-1.5 animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] grid grid-cols-1 gap-0.5`}
+          className="w-48 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-[10px] shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] grid grid-cols-1 gap-0.5"
           onClick={e => e.stopPropagation()}
         >
-          <div className="px-3 py-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+          <div className="px-2 py-1 text-[10.5px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider">
             {t('projects.filterPriority')}
           </div>
           {options.map(opt => {
@@ -110,17 +110,15 @@ export const PriorityFilterDropdown: React.FC<PriorityFilterDropdownProps> = ({
                   onChange(opt.key);
                   onClose();
                 }}
-                className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between hover:bg-gray-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
-                  active
-                    ? 'font-bold text-primary dark:text-blue-400 bg-primary/5 dark:bg-primary/10'
-                    : 'text-gray-700 dark:text-gray-300'
+                className={`w-full text-left px-2 py-1.5 rounded-[7px] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 hover:bg-slate-100/80 dark:hover:bg-slate-700/60 transition-colors cursor-pointer ${
+                  active ? 'bg-primary/5 dark:bg-primary/15' : ''
                 }`}
               >
-                <span className="flex items-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${opt.dot}`} />
+                <span className={`inline-grid grid-flow-col auto-cols-max items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border w-fit max-w-full justify-self-start whitespace-nowrap ${opt.pill}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${opt.dot}`} />
                   <span>{opt.label}</span>
                 </span>
-                {active && <CheckCircle2 size={12} className="text-primary dark:text-blue-400" />}
+                {active && <CheckCircle2 size={13} className="text-primary dark:text-blue-400 shrink-0" />}
               </button>
             );
           })}

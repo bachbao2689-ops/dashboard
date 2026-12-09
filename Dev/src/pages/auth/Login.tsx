@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { supabase } from '../../services/supabase';
+import { supabase, backendMode } from '../../services/supabase';
 import { useAuthStore } from '../../store/authStore';
 import {withDeadline,authFailureMessage} from '../../lib/backendRequest';
 import toast from 'react-hot-toast';
@@ -19,11 +19,21 @@ const LOGIN_CONCEPT: LoginConcept = {
   btnClass: 'concept-btn-2',
 };
 
+const usesCloudflareAuth = backendMode === 'local' || import.meta.env.VITE_DASHBOARD_UNUSED_DRAFT_ACTIVATION === 'true';
+const googleFailures: Record<string, string> = {
+  cancelled: 'Bạn đã huỷ đăng nhập Google. Bạn có thể thử lại.',
+  unavailable: 'Đăng nhập Google chưa sẵn sàng.',
+  retry: 'Chưa xác minh được phiên Google. Vui lòng thử lại.',
+  account: 'Hãy chọn Gmail đã được cấp tài khoản Dashboard.',
+};
+
 export const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleReady, setGoogleReady] = useState(false);
+  const [googleHint, setGoogleHint] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,6 +41,22 @@ export const Login: React.FC = () => {
   const profile = useAuthStore(state=>state.profile);
   const authError = useAuthStore(state=>state.authError);
   const authLoading = useAuthStore(state=>state.loading);
+  const googleError = new URLSearchParams(location.search).get('google_error');
+  const googleMessage = usesCloudflareAuth && googleError && Object.hasOwn(googleFailures, googleError)
+    ? googleFailures[googleError]
+    : null;
+
+  useEffect(() => {
+    if (!usesCloudflareAuth) return;
+    const controller = new AbortController();
+    void fetch('/api/auth/google/status', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(status => {
+        if (!controller.signal.aborted) setGoogleReady(status?.enabled === true);
+      })
+      .catch(() => { /* Email and password remain available. */ });
+    return () => controller.abort();
+  }, []);
 
   const from =
     typeof location.state?.from === 'string' &&
@@ -202,6 +228,27 @@ export const Login: React.FC = () => {
               )}
             </button>
           </form>
+          {googleMessage && <p role="alert" className="mt-3 text-sm text-white">{googleMessage}</p>}
+          {googleReady ? (
+            <a className="login-google-link" href="/api/auth/google/start">
+              <img src="/login/google-g.png" alt="" width={20} height={20} />
+              Continue with Google
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="login-google-link"
+              onClick={() => setGoogleHint(true)}
+            >
+              <img src="/login/google-g.png" alt="" width={20} height={20} />
+              Continue with Google
+            </button>
+          )}
+          {googleHint && !googleReady && (
+            <p role="status" className="mt-2 text-xs text-white/90 text-center">
+              Google Sign-In cần cấu hình GOOGLE_CLIENT_ID trên môi trường này.
+            </p>
+          )}
         </div>
 
       </div>

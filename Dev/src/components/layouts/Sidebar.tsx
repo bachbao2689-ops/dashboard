@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   RefreshCw,
 } from "../common/icons";
@@ -11,19 +12,14 @@ import {
   PointerSensor,
   closestCenter,
   useDraggable,
-  useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
 import {
-  SortableContext,
   arrayMove,
-  useSortable,
-  verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import {
   CheckSquare,
   ChevronDown,
@@ -35,7 +31,9 @@ import {
   Layers,
   Megaphone,
   MessageSquare,
+  MoreHorizontal,
   PanelLeft,
+  Pin,
   Plus,
   Search,
   Download,
@@ -46,7 +44,6 @@ import { PhucSinhLogoMotion } from '../common/PhucSinhLogoMotion';
 import { Avatar } from '../common/Avatar';
 import { ChatSidebarSection } from '../features/chat/ChatSidebarSection';
 import { SidebarUniversalSearch } from './SidebarUniversalSearch';
-import { StylizedPinIcon } from '../common/StylizedPinIcon';
 import { useSidebarPinStore, type PinnedEntity } from '../../store/sidebarPinStore';
 import { useVisibleSidebarPins } from '../../hooks/useVisibleSidebarPins';
 import { cn } from '../common/KpiCard';
@@ -415,81 +412,6 @@ export const ButtonDrilldownDrawer: React.FC<{
 /**
  * Sortable Pinned Pill Item inside the top "Pinned" zone (Brief: UX_UI pin hover custom.docx)
  */
-const SortablePinnedItemRow: React.FC<{
-  sortableId: string;
-  dragPayload: ActiveDragPayload;
-  label: string;
-  icon: React.ReactNode;
-  active: boolean;
-  onClick: () => void;
-  onUnpin: () => void;
-}> = ({ sortableId, dragPayload, label, icon, active, onClick, onUnpin }) => {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: sortableId,
-    data: dragPayload,
-  });
-
-  const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.32 : 1,
-  };
-
-  return (
-    <li ref={setNodeRef} style={style} className="group">
-      <div
-        {...attributes}
-        {...listeners}
-        role="button"
-        tabIndex={0}
-        onClick={onClick}
-        onKeyDown={e => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onClick();
-          }
-        }}
-        className={cn(
-          'sidebar-link sb-pinned-pill-item',
-          active ? 'sidebar-link-active font-semibold' : 'sidebar-link-idle'
-        )}
-      >
-        <span className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 min-w-0">
-          <span className="inline-grid place-items-center transition-transform duration-150 group-hover:scale-105">
-            {icon}
-          </span>
-          <span className="truncate">{label}</span>
-        </span>
-
-        <button
-          type="button"
-          title="Bỏ ghim khỏi thanh truy cập nhanh"
-          aria-label="Bỏ ghim"
-          onPointerDown={e => e.stopPropagation()}
-          onClick={e => {
-            e.stopPropagation();
-            onUnpin();
-          }}
-          className="sb-pin-btn is-pinned opacity-0 group-hover:opacity-100 shrink-0"
-        >
-          <StylizedPinIcon
-            size={12.5}
-            pinned
-            className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-          />
-        </button>
-      </div>
-    </li>
-  );
-};
-
 /**
  * Draggable Child Item inside the Tree Accordion ("Workspaces" zone)
  */
@@ -842,36 +764,16 @@ const SidebarTreeGroupSection: React.FC<{
   );
 };
 
-/**
- * Droppable Pinned Zone Container at the top of the Sidebar
- */
-const PinnedDropZone: React.FC<{
-  isDraggingAny: boolean;
-  children: React.ReactNode;
-}> = ({ isDraggingAny, children }) => {
-  const { isOver, setNodeRef } = useDroppable({
-    id: 'sidebar-pinned-dropzone',
-  });
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={cn('sb-pin-dropzone', (isOver || isDraggingAny) && isOver && 'is-drag-over')}
-    >
-      {children}
-    </div>
-  );
-};
-
 export const Sidebar: React.FC = () => {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { isSidebarCollapsed, toggleSidebarCollapsed, lang } = useUiStore();
   const { data: directoryData } = useWorkspaceDirectory();
-  const chatChannels = useChannels();
-  const chatUnreadCounts = useChatUnreadCounts();
-  const dmLatest = useDmLatest();
+  const showCollapsedChat = isSidebarCollapsed && location.pathname.startsWith('/chat');
+  const chatChannels = useChannels(showCollapsedChat);
+  const chatUnreadCounts = useChatUnreadCounts(showCollapsedChat);
+  const dmLatest = useDmLatest(showCollapsedChat);
   const activeChatChannelId = useMemo(
     () => new URLSearchParams(location.search).get('channel') || '',
     [location.search]
@@ -966,7 +868,7 @@ export const Sidebar: React.FC = () => {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pinnedEntities = useVisibleSidebarPins();
-  const unpinEntity = useSidebarPinStore(s => s.unpinEntity);
+  const toggleEntityPin = useSidebarPinStore(s => s.toggleEntityPin);
   const reorderPinnedEntities = useSidebarPinStore(s => s.reorderPinnedEntities);
   const pinnedNavIds = useSidebarPinStore(s => s.pinnedNavIds);
   const toggleNavPinStore = useSidebarPinStore(s => s.toggleNavPin);
@@ -1115,15 +1017,76 @@ export const Sidebar: React.FC = () => {
 
   const [workProjectsOpen, setWorkProjectsOpen] = useState(true);
   const [workCampaignsOpen, setWorkCampaignsOpen] = useState(true);
+  const [workPinnedTasksOpen, setWorkPinnedTasksOpen] = useState(true);
+  const [workEntityMenu, setWorkEntityMenu] = useState<{
+    key: string;
+    top: number;
+    left: number;
+    kind: 'project' | 'campaign';
+    id: string;
+    name: string;
+    href: string;
+    isPinned: boolean;
+  } | null>(null);
+  const workEntityMenuRef = useRef<HTMLDivElement>(null);
 
-  const projectTracks = useMemo(
-    () => enrichedTracks.filter(tr => tr.kind === 'project'),
-    [enrichedTracks]
-  );
-  const campaignTracks = useMemo(
-    () => enrichedTracks.filter(tr => tr.kind === 'campaign'),
-    [enrichedTracks]
-  );
+  useEffect(() => {
+    if (!workEntityMenu) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (workEntityMenuRef.current && !workEntityMenuRef.current.contains(e.target as Node)) {
+        setWorkEntityMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setWorkEntityMenu(null);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [workEntityMenu]);
+
+  const pinnedProjectOrder = useMemo(() => {
+    const map = new Map<string, number>();
+    pinnedEntities.forEach((e, idx) => {
+      if (e.kind === 'project') map.set(String(e.id), idx);
+    });
+    return map;
+  }, [pinnedEntities]);
+
+  const pinnedCampaignOrder = useMemo(() => {
+    const map = new Map<string, number>();
+    pinnedEntities.forEach((e, idx) => {
+      if (e.kind === 'campaign') map.set(String(e.id), idx);
+    });
+    return map;
+  }, [pinnedEntities]);
+
+  const projectTracks = useMemo(() => {
+    const list = enrichedTracks.filter(tr => tr.kind === 'project');
+    return [...list].sort((a, b) => {
+      const ia = pinnedProjectOrder.get(String(a.track.entity_id));
+      const ib = pinnedProjectOrder.get(String(b.track.entity_id));
+      if (ia !== undefined && ib !== undefined) return ia - ib;
+      if (ia !== undefined) return -1;
+      if (ib !== undefined) return 1;
+      return 0;
+    });
+  }, [enrichedTracks, pinnedProjectOrder]);
+
+  const campaignTracks = useMemo(() => {
+    const list = enrichedTracks.filter(tr => tr.kind === 'campaign');
+    return [...list].sort((a, b) => {
+      const ia = pinnedCampaignOrder.get(String(a.track.entity_id));
+      const ib = pinnedCampaignOrder.get(String(b.track.entity_id));
+      if (ia !== undefined && ib !== undefined) return ia - ib;
+      if (ia !== undefined) return -1;
+      if (ib !== undefined) return 1;
+      return 0;
+    });
+  }, [enrichedTracks, pinnedCampaignOrder]);
 
   const activeProjectId = useMemo(() => {
     if (location.pathname !== '/projects') return null;
@@ -1169,15 +1132,6 @@ export const Sidebar: React.FC = () => {
     });
     return map;
   }, [groups]);
-
-  const visiblePinnedNavs = useMemo(
-    () =>
-      pinnedNavIds
-        .filter(id => id !== 'tp:root:profile')
-        .map(id => navLookup.get(id))
-        .filter((entry): entry is { item: DrillMenuItem; group: SidebarGroupModel } => Boolean(entry)),
-    [pinnedNavIds, navLookup]
-  );
 
   // Single-Expand Accordion State (Brief: UI_UX sidebar.docx)
   const findGroupForRoute = useCallback(
@@ -1714,18 +1668,6 @@ export const Sidebar: React.FC = () => {
     }
   };
 
-  const totalPinnedCount =
-    visiblePinnedNavs.length + pinnedEntities.length + pinnedTaskItems.length;
-
-  const sortableIds = useMemo(
-    () => [
-      ...visiblePinnedNavs.map(({ item }) => `pinned-nav:${item.id}`),
-      ...pinnedEntities.map(e => `pinned-entity:${e.kind}:${e.id}`),
-      ...pinnedTaskItems.map(t => `pinned-task:${t.id}`),
-    ],
-    [visiblePinnedNavs, pinnedEntities, pinnedTaskItems]
-  );
-
   const renderDragOverlayIcon = (drag: ActiveDragPayload) => {
     if (drag.navId) {
       const found = navLookup.get(drag.navId);
@@ -1966,10 +1908,11 @@ export const Sidebar: React.FC = () => {
             {(pinnedTaskItems.length > 0 || pinnedEntities.length > 0) && (
               <div className="w-full grid grid-cols-1 justify-items-center gap-1.5 pb-1.5 border-b border-gray-200/80 dark:border-slate-800/80 mb-1">
                 {pinnedTaskItems.map(task => {
-                  const href = `/workflow?task=${encodeURIComponent(task.id)}`;
-                  const active =
-                    location.pathname === '/workflow' &&
-                    location.search.includes(`task=${task.id}`);
+                  const href = task.href || `/workflow?task=${encodeURIComponent(task.id)}`;
+                  const taskQuery = href.includes('?') ? href.split('?')[1] : '';
+                  const active = taskQuery
+                    ? location.pathname === href.split('?')[0] && location.search.includes(taskQuery)
+                    : false;
 
                   return (
                     <div key={`col-pinned-task-${task.id}`} className="group/nav relative grid place-items-center w-full">
@@ -2233,122 +2176,6 @@ export const Sidebar: React.FC = () => {
                   }
                 />
 
-                {/* ZONE 1: PINNED (ĐÃ GHIM - Sortable & Drop-to-Pin) */}
-              {totalPinnedCount > 0 && (
-                <div className="mb-3">
-                  <div className="sb-section-divider">
-                    <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5">
-                      <StylizedPinIcon size={11.5} pinned className="text-blue-600 dark:text-emerald-400" />
-                      <span>{lang === 'en' ? 'Pinned' : 'Đã ghim'}</span>
-                    </span>
-                    <span className="text-[10px] font-bold opacity-75">{totalPinnedCount}</span>
-                  </div>
-
-                  <PinnedDropZone isDraggingAny={Boolean(activeDrag)}>
-                    {totalPinnedCount === 0 ? (
-                      <div className="py-2.5 px-3 text-center text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
-                        {lang === 'en' ? 'Drop items here to pin to top' : 'Thả mục vào đây để ghim lên đầu'}
-                      </div>
-                    ) : (
-                      <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-                        <ul className="space-y-1">
-                          {visiblePinnedNavs.map(({ item, group }) => {
-                            const [basePath, query] = (item.path || '').split('?');
-                            const active =
-                              Boolean(item.path) &&
-                              location.pathname === basePath &&
-                              (!query || location.search.includes(query));
-                            const sortableId = `pinned-nav:${item.id}`;
-
-                            return (
-                              <SortablePinnedItemRow
-                                key={sortableId}
-                                sortableId={sortableId}
-                                dragPayload={{
-                                  id: sortableId,
-                                  source: 'pinned-nav',
-                                  label: item.label,
-                                  accentColor: group.accentColor,
-                                  navId: item.id,
-                                }}
-                                label={item.label}
-                                icon={item.icon}
-                                active={active}
-                                onClick={() => item.path && navigate(item.path)}
-                                onUnpin={() => toggleNavPinStore(item.id, profile?.id)}
-                              />
-                            );
-                          })}
-
-                          {pinnedEntities.map(entity => {
-                            const href =
-                              entity.kind === 'campaign'
-                                ? `/projects?campaign=${encodeURIComponent(entity.id)}`
-                                : `/projects?project=${encodeURIComponent(entity.id)}`;
-                            const active =
-                              location.pathname === '/projects' &&
-                              location.search.includes(`${entity.kind}=${entity.id}`);
-                            const sortableId = `pinned-entity:${entity.kind}:${entity.id}`;
-                            const icon =
-                              entity.kind === 'campaign' ? (
-                                <Megaphone size={16} className="text-amber-500" />
-                              ) : (
-                                <FolderKanban size={16} className="text-violet-500" />
-                              );
-
-                            return (
-                              <SortablePinnedItemRow
-                                key={sortableId}
-                                sortableId={sortableId}
-                                dragPayload={{
-                                  id: sortableId,
-                                  source: 'pinned-entity',
-                                  label: entity.name,
-                                  accentColor: entity.kind === 'campaign' ? '#F59E0B' : '#7C3AED',
-                                  entity,
-                                }}
-                                label={entity.name}
-                                icon={icon}
-                                active={active}
-                                onClick={() => navigate(href)}
-                                onUnpin={() => unpinEntity(entity.kind, entity.id)}
-                              />
-                            );
-                          })}
-
-                          {pinnedTaskItems.map(task => {
-                            const href = `/workflow?task=${encodeURIComponent(task.id)}`;
-                            const active =
-                              location.pathname === '/workflow' &&
-                              location.search.includes(`task=${task.id}`);
-                            const sortableId = `pinned-task:${task.id}`;
-
-                            return (
-                              <SortablePinnedItemRow
-                                key={sortableId}
-                                sortableId={sortableId}
-                                dragPayload={{
-                                  id: sortableId,
-                                  source: 'pinned-task',
-                                  label: task.title,
-                                  accentColor: '#3B82F6',
-                                  taskId: task.id,
-                                }}
-                                label={task.title}
-                                icon={<CheckSquare size={16} className="text-blue-500" />}
-                                active={active}
-                                onClick={() => navigate(href)}
-                                onUnpin={() => togglePin(task.id)}
-                              />
-                            );
-                          })}
-                        </ul>
-                      </SortableContext>
-                    )}
-                  </PinnedDropZone>
-                </div>
-              )}
-
               {/* ZONE 2: WORKSPACE ACCORDION GROUPS */}
               {activeSection !== 'chat' && (
               <div className="relative space-y-1">
@@ -2439,6 +2266,86 @@ export const Sidebar: React.FC = () => {
                 <div className="sb-work-quick-section">
                   <div className="sb-work-divider" role="separator" aria-hidden="true" />
 
+                  {pinnedTaskItems.length > 0 && (
+                    <div className="sb-work-accordion">
+                      <div className="sb-work-acc-head">
+                        <button
+                          type="button"
+                          onClick={() => setWorkPinnedTasksOpen(prev => !prev)}
+                          aria-expanded={workPinnedTasksOpen}
+                          className="sb-work-acc-toggle"
+                        >
+                          <span className="sb-work-acc-chevron">
+                            {workPinnedTasksOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                          </span>
+                          <span className="inline-grid grid-flow-col auto-cols-max items-center gap-1.5 min-w-0">
+                            <Pin size={13} className="text-blue-500 shrink-0" />
+                            <span className="text-gray-800 dark:text-slate-100 normal-case tracking-normal text-[12.5px] font-bold truncate">
+                              {lang === 'en' ? 'Pinned Tasks' : 'Công việc đã ghim'}
+                            </span>
+                            <span className="rounded-full bg-blue-100 dark:bg-sky-500/20 px-1.5 py-0.5 text-[10.5px] font-bold text-blue-600 dark:text-sky-300 leading-none">
+                              {pinnedTaskItems.length}
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                      {workPinnedTasksOpen && (
+                        <div className="sb-work-acc-list">
+                          {pinnedTaskItems.map(task => {
+                            const href = task.href || `/workflow?task=${encodeURIComponent(task.id)}`;
+                            const taskQuery = href.includes('?') ? href.split('?')[1] : '';
+                            const isActive = taskQuery
+                              ? location.pathname === href.split('?')[0] && location.search.includes(taskQuery)
+                              : false;
+                            const taskIcon =
+                              task.trackTone === 'project' ? (
+                                <FolderKanban size={13} />
+                              ) : task.trackTone === 'campaign' ? (
+                                <Megaphone size={13} />
+                              ) : (
+                                <CheckSquare size={13} />
+                              );
+                            const iconTone =
+                              task.trackTone === 'project'
+                                ? 'text-violet-500/85'
+                                : task.trackTone === 'campaign'
+                                  ? 'text-amber-500/85'
+                                  : 'text-blue-500/85';
+                            return (
+                              <div key={`work-pin-${task.id}`} className="group/pin relative grid grid-cols-[minmax(0,1fr)_auto] items-center">
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(href)}
+                                  aria-current={isActive ? 'page' : undefined}
+                                  title={task.title}
+                                  className={`sb-work-acc-item${isActive ? ' is-active' : ''}`}
+                                >
+                                  <span className={`sb-work-acc-icon ${iconTone}`}>
+                                    {taskIcon}
+                                  </span>
+                                  <span className="sb-work-acc-name">{task.title}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    togglePin(task.id);
+                                    showPinToast(lang === 'en' ? 'Unpinned task' : 'Đã bỏ ghim công việc');
+                                  }}
+                                  title={lang === 'en' ? 'Unpin' : 'Bỏ ghim'}
+                                  aria-label={lang === 'en' ? 'Unpin' : 'Bỏ ghim'}
+                                  className="opacity-0 group-hover/pin:opacity-100 focus-visible:opacity-100 w-5 h-5 mr-0.5 rounded-[5px] grid place-items-center text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-all cursor-pointer shrink-0"
+                                >
+                                  <X size={11} />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="sb-work-accordion">
                     <div className="sb-work-acc-head">
                       <button
@@ -2478,21 +2385,61 @@ export const Sidebar: React.FC = () => {
                           </div>
                         ) : (
                           projectTracks.map(track => {
-                            const isActive = activeProjectId === String(track.track.entity_id);
+                            const entityId = String(track.track.entity_id);
+                            const isActive = activeProjectId === entityId;
+                            const isEntityPinned = pinnedProjectOrder.has(entityId);
+                            const isMenuOpen = workEntityMenu?.key === track.key;
                             return (
-                              <button
-                                key={track.key}
-                                type="button"
-                                onClick={() => navigate(track.projectsHref)}
-                                aria-current={isActive ? 'page' : undefined}
-                                title={track.name}
-                                className={`sb-work-acc-item${isActive ? ' is-active' : ''}`}
-                              >
-                                <span className="sb-work-acc-icon text-violet-500/80">
-                                  <FolderKanban size={14} />
-                                </span>
-                                <span className="sb-work-acc-name">{track.name}</span>
-                              </button>
+                              <div key={track.key} className="group/ent relative grid grid-cols-[minmax(0,1fr)_auto] items-center">
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(track.projectsHref)}
+                                  aria-current={isActive ? 'page' : undefined}
+                                  title={track.name}
+                                  className={`sb-work-acc-item${isActive ? ' is-active' : ''}`}
+                                >
+                                  <span className="sb-work-acc-icon text-violet-500/80">
+                                    <FolderKanban size={14} />
+                                  </span>
+                                  <span className="sb-work-acc-name">{track.name}</span>
+                                </button>
+                                <div className="relative grid place-items-center shrink-0 pr-0.5">
+                                  {isEntityPinned && !isMenuOpen && (
+                                    <span className="col-start-1 row-start-1 pointer-events-none text-violet-500 dark:text-violet-400 group-hover/ent:opacity-0 transition-opacity">
+                                      <Pin size={11} />
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (isMenuOpen) {
+                                        setWorkEntityMenu(null);
+                                        return;
+                                      }
+                                      const rect = e.currentTarget.getBoundingClientRect();
+                                      const menuW = 176;
+                                      setWorkEntityMenu({
+                                        key: track.key,
+                                        top: Math.min(rect.top, window.innerHeight - 96),
+                                        left: Math.min(rect.right + 6, window.innerWidth - menuW - 12),
+                                        kind: track.kind,
+                                        id: entityId,
+                                        name: track.name,
+                                        href: track.projectsHref,
+                                        isPinned: isEntityPinned,
+                                      });
+                                    }}
+                                    aria-expanded={isMenuOpen}
+                                    aria-label={lang === 'en' ? 'More actions' : 'Thao tác khác'}
+                                    className={`col-start-1 row-start-1 w-6 h-6 rounded-[6px] grid place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700/60 transition-opacity cursor-pointer ${
+                                      isMenuOpen ? 'opacity-100 bg-slate-200/70 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200' : 'opacity-0 group-hover/ent:opacity-100 focus-visible:opacity-100'
+                                    }`}
+                                  >
+                                    <MoreHorizontal size={13} />
+                                  </button>
+                                </div>
+                              </div>
                             );
                           })
                         )}
@@ -2539,21 +2486,61 @@ export const Sidebar: React.FC = () => {
                           </div>
                         ) : (
                           campaignTracks.map(track => {
-                            const isActive = activeCampaignId === String(track.track.entity_id);
+                            const entityId = String(track.track.entity_id);
+                            const isActive = activeCampaignId === entityId;
+                            const isEntityPinned = pinnedCampaignOrder.has(entityId);
+                            const isMenuOpen = workEntityMenu?.key === track.key;
                             return (
-                              <button
-                                key={track.key}
-                                type="button"
-                                onClick={() => navigate(track.projectsHref)}
-                                aria-current={isActive ? 'page' : undefined}
-                                title={track.name}
-                                className={`sb-work-acc-item${isActive ? ' is-active' : ''}`}
-                              >
-                                <span className="sb-work-acc-icon text-amber-500/80">
-                                  <Megaphone size={14} />
-                                </span>
-                                <span className="sb-work-acc-name">{track.name}</span>
-                              </button>
+                              <div key={track.key} className="group/ent relative grid grid-cols-[minmax(0,1fr)_auto] items-center">
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(track.projectsHref)}
+                                  aria-current={isActive ? 'page' : undefined}
+                                  title={track.name}
+                                  className={`sb-work-acc-item${isActive ? ' is-active' : ''}`}
+                                >
+                                  <span className="sb-work-acc-icon text-amber-500/80">
+                                    <Megaphone size={14} />
+                                  </span>
+                                  <span className="sb-work-acc-name">{track.name}</span>
+                                </button>
+                                <div className="relative grid place-items-center shrink-0 pr-0.5">
+                                  {isEntityPinned && !isMenuOpen && (
+                                    <span className="col-start-1 row-start-1 pointer-events-none text-amber-500 dark:text-amber-400 group-hover/ent:opacity-0 transition-opacity">
+                                      <Pin size={11} />
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (isMenuOpen) {
+                                        setWorkEntityMenu(null);
+                                        return;
+                                      }
+                                      const rect = e.currentTarget.getBoundingClientRect();
+                                      const menuW = 176;
+                                      setWorkEntityMenu({
+                                        key: track.key,
+                                        top: Math.min(rect.top, window.innerHeight - 96),
+                                        left: Math.min(rect.right + 6, window.innerWidth - menuW - 12),
+                                        kind: track.kind,
+                                        id: entityId,
+                                        name: track.name,
+                                        href: track.projectsHref,
+                                        isPinned: isEntityPinned,
+                                      });
+                                    }}
+                                    aria-expanded={isMenuOpen}
+                                    aria-label={lang === 'en' ? 'More actions' : 'Thao tác khác'}
+                                    className={`col-start-1 row-start-1 w-6 h-6 rounded-[6px] grid place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700/60 transition-opacity cursor-pointer ${
+                                      isMenuOpen ? 'opacity-100 bg-slate-200/70 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200' : 'opacity-0 group-hover/ent:opacity-100 focus-visible:opacity-100'
+                                    }`}
+                                  >
+                                    <MoreHorizontal size={13} />
+                                  </button>
+                                </div>
+                              </div>
                             );
                           })
                         )}
@@ -2578,6 +2565,64 @@ export const Sidebar: React.FC = () => {
             </DragOverlay>
           </DndContext>
         )}
+
+        {workEntityMenu &&
+          createPortal(
+            <div
+              ref={workEntityMenuRef}
+              data-filter-popover="true"
+              data-anchored-popover="true"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                position: 'fixed',
+                top: `${workEntityMenu.top}px`,
+                left: `${workEntityMenu.left}px`,
+                zIndex: 9999,
+              }}
+              className="dropdown-liquid-glass w-44 p-1 rounded-[10px] grid gap-0.5"
+              role="menu"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  const wasPinned = workEntityMenu.isPinned;
+                  toggleEntityPin(
+                    { kind: workEntityMenu.kind, id: workEntityMenu.id, name: workEntityMenu.name },
+                    profile?.id
+                  );
+                  setWorkEntityMenu(null);
+                  showPinToast(
+                    wasPinned
+                      ? (lang === 'en' ? 'Unpinned from top' : 'Đã bỏ ghim')
+                      : (lang === 'en' ? 'Pinned to top' : 'Đã ghim lên đầu')
+                  );
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[7px] text-xs font-medium grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-sky-400/15 transition-colors cursor-pointer"
+                role="menuitem"
+              >
+                <Pin size={13} className={workEntityMenu.isPinned ? 'text-rose-500' : 'text-blue-500'} />
+                <span className="truncate">
+                  {workEntityMenu.isPinned
+                    ? (lang === 'en' ? 'Unpin' : 'Bỏ ghim')
+                    : (lang === 'en' ? 'Pin to top' : 'Ghim lên đầu')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetHref = workEntityMenu.href;
+                  setWorkEntityMenu(null);
+                  navigate(targetHref);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[7px] text-xs font-medium grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-sky-400/15 transition-colors cursor-pointer"
+                role="menuitem"
+              >
+                <ExternalLink size={13} className="text-slate-400" />
+                <span className="truncate">{lang === 'en' ? 'Open details' : 'Mở chi tiết'}</span>
+              </button>
+            </div>,
+            document.body
+          )}
 
         {/* Floating Toast Pill Feedback when pinning */}
         {pinToastMessage && (

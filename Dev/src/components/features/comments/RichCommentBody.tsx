@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Calendar,
   Clock,
+  Download,
   ExternalLink,
   FileText,
   FolderKanban,
@@ -47,9 +48,15 @@ export const CommentImagePreviewModal: React.FC<{
   image: ImagePopupState | null;
   onClose: () => void;
 }> = ({ image, onClose }) => {
-  const [dimensions, setDimensions] = useState<{ w: number; h: number } | null>(null);
-
   if (!image || typeof document === 'undefined') return null;
+
+  const triggerDownload = () => {
+    if (!image.url || image.url.startsWith('#')) return;
+    const link = document.createElement('a');
+    link.href = image.url;
+    link.download = image.name || 'image.png';
+    link.click();
+  };
 
   return createPortal(
     <div
@@ -57,69 +64,55 @@ export const CommentImagePreviewModal: React.FC<{
       aria-modal="true"
       aria-label={image.name}
       onClick={onClose}
-      className="fixed inset-0 z-[10050] grid place-items-center bg-slate-950/55 dark:bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[10050] grid place-items-center bg-black/80 backdrop-blur-xs p-4 animate-in fade-in duration-150"
     >
+      {/* Floating Top-Right Controls */}
       <div
         onClick={e => e.stopPropagation()}
-        data-modal-surface="true"
-        className="modal-liquid-glass relative max-w-3xl w-full rounded-2xl border border-white/95 dark:border-slate-700/80 overflow-hidden"
+        className="fixed top-4 right-4 z-[10051] grid grid-flow-col auto-cols-max items-center gap-2"
       >
-        {/* Header with Image Info */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 border-b border-gray-200 dark:border-slate-800 bg-gray-50/80 dark:bg-slate-800/60">
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 inline-grid place-items-center shrink-0">
-              <ImageIcon size={16} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                {image.name}
-              </p>
-              <p className="text-[11px] text-gray-500 dark:text-slate-400 truncate">
-                {dimensions
-                  ? `Kích thước: ${dimensions.w} × ${dimensions.h} px`
-                  : 'Tệp hình ảnh đính kèm trong bình luận'}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-flow-col auto-cols-max items-center gap-1.5 shrink-0">
-            {image.url && !image.url.startsWith('#') && (
-              <a
-                href={image.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-grid grid-flow-col auto-cols-max items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700 transition-colors"
-              >
-                <ExternalLink size={13} />
-                <span>Mở ảnh gốc</span>
-              </a>
-            )}
+        {image.url && !image.url.startsWith('#') && (
+          <>
             <button
               type="button"
-              onClick={onClose}
-              aria-label="Đóng"
-              className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-200/70 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-700 transition-colors"
+              onClick={triggerDownload}
+              title="Tải xuống"
+              aria-label="Tải xuống"
+              className="h-9 px-3 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/15 inline-grid grid-flow-col auto-cols-max items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
             >
-              <X size={16} />
+              <Download size={14} />
+              <span>Tải xuống</span>
             </button>
-          </div>
-        </div>
-
-        {/* Image Body */}
-        <div className="p-4 grid place-items-center bg-slate-100/70 dark:bg-slate-950/60 max-h-[75vh] overflow-auto">
-          <img
-            src={image.url}
-            alt={image.name}
-            onLoad={e => {
-              const el = e.currentTarget;
-              if (el.naturalWidth && el.naturalHeight) {
-                setDimensions({ w: el.naturalWidth, h: el.naturalHeight });
-              }
-            }}
-            className="max-w-full max-h-[68vh] object-contain rounded-xl shadow-md"
-          />
-        </div>
+            <a
+              href={image.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Mở ảnh gốc"
+              aria-label="Mở ảnh gốc"
+              className="w-9 h-9 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/15 grid place-items-center transition-colors"
+            >
+              <ExternalLink size={15} />
+            </a>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          title="Đóng"
+          aria-label="Đóng"
+          className="w-9 h-9 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/15 grid place-items-center transition-colors cursor-pointer"
+        >
+          <X size={16} />
+        </button>
       </div>
+
+      {/* Frameless Image */}
+      <img
+        src={image.url}
+        alt={image.name}
+        onClick={e => e.stopPropagation()}
+        className="max-w-[94vw] max-h-[90vh] w-auto h-auto object-contain rounded-lg shadow-2xl select-none"
+      />
     </div>,
     document.body
   );
@@ -311,7 +304,40 @@ const AttachmentInlineChip: React.FC<{
       ) : (
         <FileText size={13} className={isMineBubble ? 'text-[#002e6d] dark:text-sky-200' : 'text-blue-600 dark:text-blue-400'} />
       )}
-      <strong className="font-bold truncate max-w-[210px]">{cleanName}</strong>
+      <strong className="font-bold truncate max-w-[190px]">{cleanName}</strong>
+      <button
+        type="button"
+        title="Tải xuống"
+        aria-label="Tải xuống"
+        onClick={e => {
+          e.stopPropagation();
+          if (isChatFile) {
+            void ensureChatFileUrl().then((objUrl) => {
+              if (!objUrl) return;
+              const link = document.createElement('a');
+              link.href = objUrl;
+              link.download = cleanName;
+              link.click();
+            });
+            return;
+          }
+          const safe = sanitizeUrl(url);
+          if (safe === '#') return;
+          const link = document.createElement('a');
+          link.href = safe;
+          link.download = cleanName;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.click();
+        }}
+        className={`w-5 h-5 -mr-1 rounded-full grid place-items-center transition-colors cursor-pointer ${
+          isMineBubble
+            ? 'hover:bg-[#002e6d]/15 dark:hover:bg-white/20 text-[#002e6d] dark:text-sky-200'
+            : 'hover:bg-slate-200/80 dark:hover:bg-slate-600/70 text-slate-500 dark:text-slate-300'
+        }`}
+      >
+        <Download size={12} />
+      </button>
 
       {/* Hover Image Preview (portaled outside scroll/popover clip, image-only without dark frame/text) */}
       {hovered && isImg && resolvedUrl && !resolvedUrl.startsWith('#') && typeof document !== 'undefined' && createPortal(

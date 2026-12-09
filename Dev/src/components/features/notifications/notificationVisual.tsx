@@ -1,12 +1,12 @@
 import type {CSSProperties,ReactNode} from 'react';
-import {Bell} from '../../common/icons';
+import {AtSign,Bell,CheckSquare,FolderKanban,Megaphone,MessageSquare} from '../../common/icons';
 import {useWorkspaceDirectory} from '../../../hooks/useWorkspaceData';
 import type {NotificationItem} from '../../../store/notificationStore';
 import type {DetailChip,DetailChipTone} from '../../../lib/activityDetailFormatter';
 import '../../../styles/notification-popup.css';
 
 // Track colors match the Profile calendar filters: Task blue, Project violet, Campaign amber, Internal violet, Update sky.
-export const TONES={task:{label:'Task',rgb:'37,99,235'},project:{label:'Project',rgb:'124,58,237'},campaign:{label:'Campaign',rgb:'217,119,6'},internal:{label:'Nội bộ',rgb:'139,92,246'},other:{label:'Thông báo',rgb:'100,116,139'},update:{label:'Bản mới',rgb:'14,165,233'}};
+export const TONES={task:{label:'Task',rgb:'37,99,235'},project:{label:'Project',rgb:'124,58,237'},campaign:{label:'Campaign',rgb:'217,119,6'},internal:{label:'Nội bộ',rgb:'139,92,246'},other:{label:'Thông báo',rgb:'37,99,235'},update:{label:'Bản mới',rgb:'14,165,233'}};
 export type Tone=keyof typeof TONES;
 export const toneOf=(n:Pick<NotificationItem,'entity_type'>):Tone=>{
  const k=n.entity_type||'';
@@ -41,14 +41,24 @@ function usePic(name:string|null,metadata?:NotificationItem['metadata']){
  return {known,src:known?(actor?.actor_avatar_url||matches[0]?.avatar_url||null):null};
 }
 
-// Left slot: PIC avatar ringed and glowing in the track color, with a small bell badge. Falls back to the bell.
-export function NotificationIcon({dim=false,message='',metadata}:{dim?:boolean;message?:string;metadata?:NotificationItem['metadata']}){
+function resolveNotificationBadgeIcon(entityType?:string|null,isMention=false){
+ if(isMention)return AtSign;
+ if(entityType==='project'||entityType==='project_subtask')return FolderKanban;
+ if(entityType==='campaign'||entityType==='campaign_subtask')return Megaphone;
+ if(entityType==='task')return CheckSquare;
+ if(entityType&&(entityType.includes('chat')||entityType.includes('comment')))return MessageSquare;
+ return Bell;
+}
+
+// Left slot: PIC avatar ringed and glowing in the track color, with a small function badge. Falls back to the function icon.
+export function NotificationIcon({dim=false,message='',metadata,entityType,isMention=false}:{dim?:boolean;message?:string;metadata?:NotificationItem['metadata'];entityType?:string|null;isMention?:boolean;}){
  const name=picName(message),{known,src}=usePic(name,metadata);
  const isReadCls=dim?' is-read':'';
+ const BadgeIcon=resolveNotificationBadgeIcon(entityType,isMention);
  if(!name||!known){
   return (
    <span className={`notif-icon notif-icon-standalone grid place-items-center h-10 w-10 shrink-0 rounded-full${isReadCls}`}>
-    <Bell size={18}/>
+    <BadgeIcon size={18}/>
    </span>
   );
  }
@@ -61,7 +71,7 @@ export function NotificationIcon({dim=false,message='',metadata}:{dim?:boolean;m
      <span className="notif-avatar-initial">{name.charAt(0).toUpperCase()}</span>
     )}
    </span>
-   <span className="notif-badge"><Bell size={9}/></span>
+   <span className="notif-badge"><BadgeIcon size={9}/></span>
   </span>
  );
 }
