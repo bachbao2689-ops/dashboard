@@ -165,7 +165,7 @@ function buildPushdown(entry, searchParams, startIndex) {
 }
 
 // Build fast PK/indexed scope filter from cached actor work scope (zero CTE overhead!)
-async function buildScopedFilter(db, actor, resource) {
+async function buildScopedFilter(db, actor, resource, searchParams) {
   if (resource === 'borrow_requests') {
     if (await isAssetApprover(db, actor)) return { empty: false, clauses: [], params: [] };
     return { empty: false, clauses: ['b.requester_id = ?1'], params: [actor.id] };
@@ -205,16 +205,51 @@ async function buildScopedFilter(db, actor, resource) {
     }
     case 'activity_log': {
       if (!scope.activityEntityIds.length) return { empty: true, clauses: [], params: [], scope };
-      return {
-        empty: false,
-        clauses: [
-          "l.entity_type IN ('project','campaign','task','project_subtask','campaign_subtask','workflow_phase')",
-          "l.action IN ('creation_details','details_updated','comment','phase_permission_updated')",
-          'l.entity_id IN (SELECT value FROM json_each(?1))',
-        ],
-        params: [JSON.stringify(scope.activityEntityIds)],
-        scope,
-      };
+      const reqType = searchParams?.get('entity_type');
+      const reqAction = searchParams?.get('action');
+      const reqEntityId = searchParams?.get('entity_id');
+
+      // Narrow allowed entity IDs by requested entity_type so SQLite doesn't scan 300+ mixed IDs
+      let allowedIds = scope.activityEntityIds;
+      if (reqType?.startsWith('eq.')) {
+        const t = reqType.slice(3);
+        if (t === 'project') allowedIds = scope.fullProjectIds;
+        else if (t === 'campaign') allowedIds = scope.fullCampaignIds;
+        else if (t === 'task') allowedIds = scope.taskIds;
+        else if (t === 'project_subtask') allowedIds = scope.projectSubtaskIds;
+        else if (t === 'campaign_subtask') allowedIds = scope.campaignSubtaskIds;
+        else if (t === 'workflow_phase') allowedIds = scope.phaseIds;
+        else return { empty: true, clauses: [], params: [], scope };
+      }
+
+      // If caller already filtered entity_id (eq. or in.(...)), intersect in JS!
+      let skipEntityIdFilter = false;
+      if (reqEntityId?.startsWith('eq.')) {
+        const targetId = reqEntityId.slice(3);
+        if (!new Set(allowedIds).has(targetId)) return { empty: true, clauses: [], params: [], scope };
+        skipEntityIdFilter = true;
+      } else if (reqEntityId?.startsWith('in.(') && reqEntityId.endsWith(')')) {
+        const allowedSet = new Set(allowedIds);
+        const rawItems = reqEntityId.slice(4, -1).split(',').map(v => v.replace(/^"|"$/g, '')).filter(Boolean);
+        const requested = rawItems.filter(id => allowedSet.has(id));
+        if (!requested.length) return { empty: true, clauses: [], params: [], scope };
+        if (requested.length === rawItems.length) skipEntityIdFilter = true;
+      }
+
+      if (!allowedIds.length) return { empty: true, clauses: [], params: [], scope };
+      const clauses = [];
+      const params = [];
+      if (!reqType?.startsWith('eq.')) {
+        clauses.push("l.entity_type IN ('project','campaign','task','project_subtask','campaign_subtask','workflow_phase')");
+      }
+      if (!reqAction?.startsWith('eq.')) {
+        clauses.push("l.action IN ('creation_details','details_updated','comment','phase_permission_updated')");
+      }
+      if (!skipEntityIdFilter) {
+        clauses.push('l.entity_id IN (SELECT value FROM json_each(?1))');
+        params.push(JSON.stringify(allowedIds));
+      }
+      return { empty: false, clauses, params, scope };
     }
     default:
       return null;
@@ -258,7 +293,7 @@ export async function readProductionBusiness(request, env, actor, url) {
 
   let scopeFilter = { empty: false, clauses: [], params: [], scope: null };
   if (!isGlobal) {
-    const built = await buildScopedFilter(db, activeActor, resource);
+    const built = await buildScopedFilter(db, activeActor, resource, url.searchParams);
     if (!built) return null;
     if (built.empty) return request.method === 'HEAD' ? { count: 0 } : { data: [] };
     scopeFilter = built;

@@ -126,8 +126,20 @@ export default {
           ?? await handleProductionRpcs(request, env, actor, url)
           ?? await handleProductionWrites(request, env, actor, url);
         if (writeResult) {
-          if (!writeResult.error && !url.pathname.endsWith('/rpc/workflow_task_comment_counts') && !url.pathname.endsWith('/rpc/dashboard_push_public_config')) {
-            invalidateActorWorkScope();
+          const nonScopePaths = new Set([
+            '/api/data/rpc/workflow_task_comment_counts',
+            '/api/data/rpc/dashboard_push_public_config',
+            '/api/data/rpc/dashboard_set_ui_preference',
+            '/api/data/rpc/mark_notifications_read',
+            '/api/data/user_preferences',
+            '/api/data/notifications',
+            '/api/data/push_subscriptions',
+            '/api/data/assets',
+            '/api/data/borrow_requests',
+          ]);
+          const isChatPath = url.pathname.startsWith('/api/data/chat_') || url.pathname.startsWith('/api/data/rpc/chat_');
+          if (!writeResult.error && !nonScopePaths.has(url.pathname) && !isChatPath) {
+            invalidateActorWorkScope(null, env.PRODUCTION_DB);
           }
           if (!writeResult.error && clonedForNotify) {
             const job = clonedForNotify.json().catch(() => null).then(reqBody =>

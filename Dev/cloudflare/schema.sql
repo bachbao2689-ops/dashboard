@@ -629,3 +629,9 @@ CREATE INDEX IF NOT EXISTS "idx_workflow_tracks_entity" ON "workflow_tracks" (en
 CREATE INDEX IF NOT EXISTS "idx_workflow_phases_workflow" ON "workflow_phases" (workflow_id, position, id);
 CREATE INDEX IF NOT EXISTS "idx_project_subtasks_assignee" ON "project_subtasks" (assignee_id);
 CREATE INDEX IF NOT EXISTS "idx_campaign_subtasks_assignee" ON "campaign_subtasks" (assignee_id);
+CREATE INDEX IF NOT EXISTS "idx_activity_log_action_type_entity_date" ON "activity_log" ("action", "entity_type", "entity_id", "created_at" DESC, "id" DESC);
+CREATE INDEX IF NOT EXISTS "idx_activity_log_subtask_mentions" ON "activity_log" ("action", "entity_type") WHERE "action" = 'comment' AND "entity_type" IN ('project_subtask', 'campaign_subtask');
+CREATE INDEX IF NOT EXISTS "idx_comments_mentions_task" ON "comments" ("task_id") WHERE "mentions" IS NOT NULL AND "mentions" <> '[]';
+CREATE TABLE IF NOT EXISTS "scope_epoch" ("id" INTEGER PRIMARY KEY CHECK ("id" = 1), "epoch" INTEGER NOT NULL DEFAULT 1) STRICT;
+INSERT OR IGNORE INTO "scope_epoch" ("id", "epoch") VALUES (1, 1);
+CREATE TABLE IF NOT EXISTS "actor_scope_cache" ("actor_id" INTEGER PRIMARY KEY, "epoch" INTEGER NOT NULL DEFAULT 0, "fingerprint" TEXT NOT NULL, "scope_json" TEXT NOT NULL, "updated_at" TEXT NOT NULL) STRICT;

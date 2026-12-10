@@ -213,7 +213,7 @@ export async function readProductionWorkflow(db, actorId) {
   }));
 }
 
-const SCOPE_TTL_MS = 120_000;
+const SCOPE_TTL_MS = 600_000;
 const dbScopeCaches = new WeakMap();
 const dbScopeInFlight = new WeakMap();
 
@@ -293,12 +293,15 @@ const parseIdList = raw => {
 let globalEpoch = 0;
 const actorInvalidatedAt = new Map();
 
-export function invalidateActorWorkScope(actorId) {
+export function invalidateActorWorkScope(actorId, db = null) {
   if (actorId != null) {
     actorInvalidatedAt.set(actorId, ++globalEpoch);
   } else {
     globalEpoch += 1;
     actorInvalidatedAt.clear();
+  }
+  if (db) {
+    db.prepare('UPDATE scope_epoch SET epoch = epoch + 1 WHERE id = 1').run().catch(() => {});
   }
 }
 
@@ -324,11 +327,48 @@ export async function getActorWorkScope(db, actorId) {
     try {
       const epochAtStart = globalEpoch;
       const actorEpochAtStart = actorInvalidatedAt.get(actorId) ?? 0;
-      const [row, fpRow] = await Promise.all([
-        db.prepare(scopeSummarySql).bind(actorId).first(),
-        db.prepare(scopeFingerprintSql).bind(actorId).first(),
-      ]);
+      const fpRow = await db.prepare(scopeFingerprintSql).bind(actorId).first();
       const fingerprint = fpRow ? `${fpRow.u ?? ''}|${fpRow.pm ?? ''}|${fpRow.cm ?? ''}|${fpRow.wm ?? ''}` : '';
+
+      let dbEpoch = 0;
+      let persistentHit = null;
+      try {
+        const [epRow, cacheRow] = await Promise.all([
+          db.prepare('SELECT epoch FROM scope_epoch WHERE id = 1').first(),
+          db.prepare('SELECT epoch, fingerprint, scope_json FROM actor_scope_cache WHERE actor_id = ?1').bind(actorId).first(),
+        ]);
+        dbEpoch = Number(epRow?.epoch ?? 0);
+        if (cacheRow && Number(cacheRow.epoch) === dbEpoch && cacheRow.fingerprint === fingerprint && cacheRow.scope_json) {
+          persistentHit = JSON.parse(cacheRow.scope_json);
+        }
+      } catch {
+        // Older fixture DBs without scope_epoch / actor_scope_cache fall back cleanly
+      }
+
+      if (persistentHit) {
+        const data = {
+          ...persistentHit,
+          fullProjectSet: new Set(persistentHit.fullProjectIds || []),
+          fullCampaignSet: new Set(persistentHit.fullCampaignIds || []),
+          taskSet: new Set(persistentHit.taskIds || []),
+          rootProjectSet: new Set(persistentHit.rootProjectIds || []),
+          rootCampaignSet: new Set(persistentHit.rootCampaignIds || []),
+        };
+        if (scopeCache.size >= 64) {
+          const oldestKey = scopeCache.keys().next().value;
+          if (oldestKey !== undefined) scopeCache.delete(oldestKey);
+        }
+        scopeCache.set(actorId, {
+          data,
+          fingerprint,
+          epoch: epochAtStart,
+          actorEpoch: actorEpochAtStart,
+          expiresAt: Date.now() + SCOPE_TTL_MS,
+        });
+        return data;
+      }
+
+      const row = await db.prepare(scopeSummarySql).bind(actorId).first();
       const projectIds = parseIdList(row?.project_ids);
       const fullProjectIds = parseIdList(row?.full_project_ids);
       const campaignIds = parseIdList(row?.campaign_ids);
@@ -358,6 +398,20 @@ export async function getActorWorkScope(db, actorId) {
         rootCampaignSet: new Set(rootCampaignIds),
         activityEntityIds: [...new Set([...fullProjectIds, ...fullCampaignIds, ...taskIds, ...projectSubtaskIds, ...campaignSubtaskIds, ...phaseIds])],
       };
+      try {
+        const serializable = {
+          projectIds, fullProjectIds, campaignIds, fullCampaignIds, taskIds,
+          projectSubtaskIds, campaignSubtaskIds, phaseIds, rootProjectIds, rootCampaignIds,
+          activityEntityIds: data.activityEntityIds,
+        };
+        await db.prepare(
+          `INSERT INTO actor_scope_cache (actor_id, epoch, fingerprint, scope_json, updated_at)
+           VALUES (?1, ?2, ?3, ?4, ?5)
+           ON CONFLICT (actor_id) DO UPDATE SET epoch = excluded.epoch, fingerprint = excluded.fingerprint, scope_json = excluded.scope_json, updated_at = excluded.updated_at`
+        ).bind(actorId, dbEpoch, fingerprint, JSON.stringify(serializable), new Date().toISOString()).run();
+      } catch {
+        // Ignore if fixture DB lacks actor_scope_cache
+      }
       if (scopeCache.size >= 64) {
         const oldestKey = scopeCache.keys().next().value;
         if (oldestKey !== undefined) scopeCache.delete(oldestKey);
