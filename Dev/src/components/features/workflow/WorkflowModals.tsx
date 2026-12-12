@@ -2,10 +2,11 @@ import type {WorkflowModel} from '../../../hooks/useWorkflowManagement';
 import { createPortal } from 'react-dom';
 import {Plus, X, Trash2, AlertTriangle} from '../../common/icons';
 import {MultiSelect} from '../../common/MultiSelect';
+import {ConfirmDeleteModal} from '../../common/ConfirmDeleteModal';
 import {WorkflowDateField} from '../../features/projects/WorkflowDateField';
 
 export function WorkflowModals({model}: {model: WorkflowModel}) {
-  const {hub, isEn, isCampaign, allTasks, parentCalendar, showAddPhaseModal, setShowAddPhaseModal, editingPhaseId, insertPhaseIndex, newPhaseName, setNewPhaseName, newPhaseDesc, setNewPhaseDesc, phasePicIds, setPhasePicIds, phaseSubIds, setPhaseSubIds, phaseStart, setPhaseStart, phaseDue, setPhaseDue, phaseStatus, setPhaseStatus, phaseOpportunity, setPhaseOpportunity, phaseReason, setPhaseReason, personOptions, handleCreatePhase, phaseToDelete, setPhaseToDelete, confirmDeletePhase, field} = model;
+  const {hub, isEn, isCampaign, allTasks, parentCalendar, showAddPhaseModal, setShowAddPhaseModal, editingPhaseId, insertPhaseIndex, newPhaseName, setNewPhaseName, newPhaseDesc, setNewPhaseDesc, phasePicIds, setPhasePicIds, phaseSubIds, setPhaseSubIds, phaseStart, setPhaseStart, phaseDue, setPhaseDue, phaseStatus, setPhaseStatus, phaseOpportunity, setPhaseOpportunity, phaseReason, setPhaseReason, personOptions, handleCreatePhase, phaseToDelete, setPhaseToDelete, confirmDeletePhase, taskToDelete, setTaskToDelete, confirmDeleteTask, field} = model;
   return (<>
 {showAddPhaseModal && typeof document !== 'undefined' && createPortal(
         <div
@@ -249,5 +250,21 @@ export function WorkflowModals({model}: {model: WorkflowModel}) {
         </div>,
         document.body
       )}
+      <ConfirmDeleteModal
+        isOpen={Boolean(taskToDelete)}
+        title={isEn ? 'Delete task?' : 'Xóa công việc?'}
+        message={
+          isEn
+            ? `Remove "${taskToDelete?.row.title ?? ''}" from this phase?`
+            : `Ẩn công việc "${taskToDelete?.row.title ?? ''}" khỏi giai đoạn này?`
+        }
+        confirmLabel={isEn ? (hub.busy ? 'Deleting...' : 'Delete') : (hub.busy ? 'Đang xóa...' : 'Xóa ngay')}
+        cancelLabel={isEn ? 'Cancel' : 'Hủy'}
+        anchorEl={taskToDelete?.anchorEl ?? null}
+        anchorRect={taskToDelete?.anchorRect ?? null}
+        busy={hub.busy}
+        onConfirm={() => void confirmDeleteTask()}
+        onCancel={() => !hub.busy && setTaskToDelete(null)}
+      />
   </>);
 }
