@@ -109,7 +109,6 @@ export const MobileTopBar: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidde
       { id: 'workflow', label: isEn ? 'Workflow' : 'Tiến độ', path: '/workflow' },
       { id: 'tasks', label: isEn ? 'All Tasks' : 'Công việc', path: '/tasks' },
       { id: 'projects', label: isEn ? 'Projects / Campaigns' : 'Dự án / Chiến dịch', path: '/projects' },
-      { id: 'chat', label: 'Chat', path: '/chat' },
       { id: 'reports', label: isEn ? 'Reports' : 'Báo cáo', path: '/reports' },
       ...(isAdmin(profile) ? [{ id: 'org-chart', label: isEn ? 'Org Chart' : 'Sơ đồ tổ chức', path: '/org-chart' }] : []),
       { id: 'assets', label: isEn ? 'Assets' : 'Tài sản', path: '/assets' },

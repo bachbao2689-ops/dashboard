@@ -3,7 +3,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  MessageSquare,
   Home,
   Clock,
   Mail,
@@ -22,7 +21,6 @@ import { cn } from '../common/KpiCard';
 import { useTranslation } from '../../i18n/translations';
 import { useAuthStore } from '../../store/authStore';
 import { useSidebarBadges } from '../../hooks/useSidebarBadges';
-import { useChatUnreadCounts } from '../../services/chatBackend';
 import { useNotificationCenter } from '../../hooks/useNotificationCenter';
 
 type MobileDockMenu = 'more' | 'quickCreate' | null;
@@ -48,7 +46,6 @@ export const MobileNav: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidden =
   const mobileSearchOpen = useOverlayStore((s) => s.mobileSearchOpen);
   const isHidden = scrollHidden || taskDetailsOpen;
   const badges = useSidebarBadges();
-  const chatUnreadTotal = useChatUnreadCounts().total;
   const { unread: unreadCount } = useNotificationCenter();
 
   const [activeMenu, setActiveMenu] = useState<MobileDockMenu>(null);
@@ -91,7 +88,6 @@ export const MobileNav: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidden =
   }, [activeMenu]);
 
   const isRecentActive = location.pathname === '/mobile-home';
-  const isChatActive = location.pathname.startsWith('/chat');
   const isInboxActive = location.pathname.startsWith('/inbox');
   const isMobileChatRoom =
     location.pathname.startsWith('/chat') &&
@@ -289,8 +285,8 @@ export const MobileNav: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidden =
             </div>
           )}
 
-          {/* Hàng 4 nút bottom luôn nằm ở phần đáy */}
-          <div className="h-[58px] px-1.5 grid grid-cols-4 items-center gap-0.5">
+          {/* Hàng 3 nút bottom luôn nằm ở phần đáy */}
+          <div className="h-[58px] px-1.5 grid grid-cols-3 items-center gap-0.5">
             {/* 1. Recent */}
             <button
               type="button"
@@ -311,34 +307,7 @@ export const MobileNav: React.FC<{ scrollHidden?: boolean }> = ({ scrollHidden =
               <span className="text-[10px] leading-none font-semibold truncate max-w-full">Recent</span>
             </button>
 
-            {/* 2. Chat */}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveMenu(null);
-                navigate('/chat');
-              }}
-              aria-current={isChatActive ? 'page' : undefined}
-              aria-label="Chat"
-              className={cn(
-                'relative min-h-[46px] rounded-[18px] grid justify-items-center content-center gap-0.5 transition-colors cursor-pointer px-1',
-                isChatActive
-                  ? 'bg-[#002e6d]/10 text-[#002e6d] dark:bg-sky-500/20 dark:text-sky-300 font-bold'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
-              )}
-            >
-              <div className="relative grid place-items-center">
-                <MessageSquare size={18} strokeWidth={2} />
-                {chatUnreadTotal > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[8.5px] font-bold grid place-items-center ring-2 ring-white dark:ring-[#0a192f]">
-                    {chatUnreadTotal > 99 ? '99+' : chatUnreadTotal}
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] leading-none font-semibold truncate max-w-full">Chat</span>
-            </button>
-
-            {/* 3. Inbox */}
+            {/* 2. Inbox */}
             <button
               type="button"
               onClick={() => {

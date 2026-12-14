@@ -1,4 +1,3 @@
-import { useChatUnreadCounts } from '../../services/chatBackend';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -32,7 +31,6 @@ import {
   RotateCcw,
   Settings,
   Smartphone,
-  MessageSquare,
 } from '../common/icons';
 
 interface PillRect {
@@ -47,7 +45,6 @@ const HIDDEN_PILL: PillRect = { x: 0, y: 0, width: 0, height: 0, visible: false 
 const WORK_ROUTES = ['/home', '/updates', '/inbox', '/workflow', '/tasks', '/projects', '/overview', '/software-update'];
 
 export const GlobalRail: React.FC = () => {
-  const chatUnreadTotal = useChatUnreadCounts().total;
   const location = useLocation();
   const navigate = useNavigate();
   const profile = useAuthStore((s) => s.profile);
@@ -296,28 +293,6 @@ export const GlobalRail: React.FC = () => {
           <span className="railitem-icon">
             <Network size={16} strokeWidth={2.1} />
           </span>
-        </button>
-
-        <button
-          type="button"
-          data-rail-item="true"
-          onClick={() => {
-            if (isSidebarCollapsed) setSidebarCollapsed(false);
-            navigate('/chat');
-          }}
-          aria-current={activeKey === 'chat' ? 'page' : undefined}
-          title={lang === 'en' ? 'Chat' : 'Trò chuyện'}
-          aria-label={lang === 'en' ? 'Chat' : 'Trò chuyện'}
-          className={`railitem${activeKey === 'chat' ? ' on' : ''}`}
-        >
-          <span className="railitem-icon">
-            <MessageSquare size={16} strokeWidth={2.1} />
-          </span>
-          {chatUnreadTotal > 0 && (
-            <span className="rail-badge">
-              {chatUnreadTotal > 99 ? '99+' : chatUnreadTotal}
-            </span>
-          )}
         </button>
 
         <button
