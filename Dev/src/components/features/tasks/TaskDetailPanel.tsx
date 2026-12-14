@@ -190,15 +190,7 @@ const TaskDetailPanelContent: React.FC<TaskDetailPanelProps> = ({ task, isOpen, 
     setChecklistItems(loadedChecklist);
   }, [isOpen, isCanonicalTaskId, taskId, (task as any)?.quantity]);
 
-  useEffect(() => {
-    if (!isOpen || !isCanonicalTaskId || !taskId) return;
-    const channel = supabase.channel(`realtime-activity_log-task-${taskId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_log', filter: `entity_id=eq.${taskId}` }, () => {
-        void reload().catch(() => toast.error('Không thể đồng bộ thông tin công việc.'));
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [isOpen, isCanonicalTaskId, taskId, reload]);
+  // Realtime channel disabled to minimize DB reads; updates sync on user interaction / reload.
 
   useEffect(() => {
     setDescription(task?.description || '');

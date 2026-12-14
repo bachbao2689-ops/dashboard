@@ -31,17 +31,6 @@ export function useBorrowRequests() {
   useEffect(() => {
     if (!canSubmitAssetRequest(profile)) { setRequests([]); setLoading(false); return; }
     void fetchRequests();
-    
-    const channel = supabase
-      .channel('borrow_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'borrow_requests' }, () => {
-        fetchRequests();
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, [profile?.id, profile?.role, profile?.employment_level, profile?.department_name]);
 
   const fetchRequests = async () => {

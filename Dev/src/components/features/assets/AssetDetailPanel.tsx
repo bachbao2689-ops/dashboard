@@ -120,21 +120,6 @@ export const AssetDetailPanel: React.FC<AssetDetailPanelProps> = ({
   useEffect(() => {
     if (isOpen && asset?.id && canViewHistory) {
       fetchBorrowHistory();
-
-      const channel = supabase
-        .channel(`asset_borrow_${asset.id}`)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'borrow_requests', filter: `asset_id=eq.${asset.id}` },
-          () => {
-            fetchBorrowHistory();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
     } else {
       setHistory([]);
     }

@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { History, X, Clock, Calendar, CheckCircle2, User, Plus, Edit3, MessageSquare, AlertCircle, Sparkles } from '../../common/icons';
 import { supabase } from '../../../services/supabase';
 import { formatNotificationTimestamp } from '../notifications/notificationVisual';
+import { getKnownServerEpoch } from '../../../lib/workspaceEpoch';
+
+const taskActivityLogCache = new Map<string, { epoch: number | null; logs: TaskActivityLogItem[] }>();
 import { displayDate } from '../../../lib/workflowHub';
 import { useTranslation } from '../../../i18n/translations';
 
@@ -56,8 +59,15 @@ export const TaskActivityLogPopover: React.FC<TaskActivityLogPopoverProps> = ({
   const [loading, setLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const loadLogs = useCallback(async () => {
+  const loadLogs = useCallback(async (force = false) => {
     if (!entityType || !entityId) return;
+    const cacheKey = `${entityType}:${entityId}`;
+    const ep = getKnownServerEpoch();
+    const hit = !force ? taskActivityLogCache.get(cacheKey) : undefined;
+    if (hit && ep !== null && hit.epoch === ep) {
+      setLogs(hit.logs);
+      return;
+    }
     setLoading(true);
     try {
       let query = supabase
@@ -92,6 +102,7 @@ export const TaskActivityLogPopover: React.FC<TaskActivityLogPopoverProps> = ({
           }
           return true;
         });
+        taskActivityLogCache.set(cacheKey, { epoch: getKnownServerEpoch(), logs: filtered });
         setLogs(filtered);
       }
     } catch (err) {
@@ -107,29 +118,7 @@ export const TaskActivityLogPopover: React.FC<TaskActivityLogPopoverProps> = ({
     }
   }, [isOpen, loadLogs]);
 
-  // Real-time subscription to activity_log for this entity
-  useEffect(() => {
-    if (!entityId) return;
-    const channel = supabase
-      .channel(`task-activity-log-${entityId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'activity_log',
-          filter: `entity_id=eq.${entityId}`,
-        },
-        () => {
-          void loadLogs();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [entityId, loadLogs]);
+  // Realtime channel disabled; logs refresh on demand when popover opens or epoch changes.
 
   // Dismiss on click outside or Escape
   useEffect(() => {

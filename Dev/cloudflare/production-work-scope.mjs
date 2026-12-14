@@ -291,6 +291,7 @@ const parseIdList = raw => {
 
 // Track a global invalidation epoch so invalidateActorWorkScope() invalidates across all db instances
 let globalEpoch = 0;
+export const getGlobalEpoch = () => globalEpoch;
 const actorInvalidatedAt = new Map();
 
 export function invalidateActorWorkScope(actorId, db = null) {

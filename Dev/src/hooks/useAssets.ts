@@ -26,19 +26,7 @@ export function useAssets() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchAssets();
-    
-    const channel = supabase
-      .channel('assets_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'assets' }, () => {
-        fetchAssets();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'borrow_requests' }, () => { fetchAssets(); })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    void fetchAssets();
   }, []);
 
   const fetchAssets = async () => {

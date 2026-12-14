@@ -1021,15 +1021,7 @@ const SubtaskDetailPanelContent: React.FC<SubtaskDetailPanelProps> = ({ subtask,
     }
   };
 
-  useEffect(() => {
-    if (!subtask?.id) return;
-    const channel = supabase.channel(`realtime-activity_log-${subtask?.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_log', filter: `entity_id=eq.${subtask?.id}` }, () => {
-        void reload().catch(() => toast.error('Không thể đồng bộ thông tin công việc.'));
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [subtask?.id, reload]);
+  // Realtime channel disabled to minimize DB reads; updates sync on user interaction / reload.
 
   const panelRef = useRef<HTMLElement>(null);
 

@@ -3,6 +3,7 @@ import type {FormEvent} from 'react';
 import {Eye,RefreshCw,Search,ShieldCheck,LogOut} from '../components/common/icons';
 import {useAuthStore} from '../store/authStore';
 import {officialReadClient} from '../services/officialReadOnly';
+import {checkServerEpoch} from '../lib/workspaceEpoch';
 import {displayDate} from '../lib/workflowHub';
 
 type Kind='projects'|'campaigns'|'tasks';
@@ -65,10 +66,14 @@ export default function MainReadOnly(){
 
   useEffect(()=>{
     if(!connected)return;
-    const refresh=()=>{if(document.visibilityState==='visible')void load();};
-    const interval=window.setInterval(refresh,60000);
+    const refresh=()=>{
+      if(document.visibilityState!=='visible')return;
+      void checkServerEpoch(5000).then(({supported,changed})=>{
+        if(!supported||changed)void load();
+      });
+    };
     document.addEventListener('visibilitychange',refresh);
-    return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',refresh);};
+    return()=>{document.removeEventListener('visibilitychange',refresh);};
   },[connected,load]);
 
   const visible=useMemo(()=>Object.fromEntries(sections.map(([kind])=>[kind,collections[kind].rows.filter(row=>

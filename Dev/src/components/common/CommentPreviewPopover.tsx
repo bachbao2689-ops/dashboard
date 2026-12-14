@@ -6,6 +6,12 @@ import { supabase } from '../../services/supabase';
 import { readTaskComments, type ThreadComment } from '../../services/taskComments';
 import { useTranslation } from '../../i18n/translations';
 import { RichCommentBody } from '../features/comments/RichCommentBody';
+import { getKnownServerEpoch } from '../../lib/workspaceEpoch';
+
+const previewCommentsCache = new Map<string, { epoch: number | null; items: LoadedComment[] }>();
+if (typeof window !== 'undefined') {
+  window.addEventListener('task-comments:changed', () => previewCommentsCache.clear());
+}
 
 export interface CommentPreviewPopoverProps {
   entityType: 'project' | 'campaign' | 'task' | 'project_subtask' | 'campaign_subtask';
@@ -69,6 +75,13 @@ export const CommentPreviewPopover: React.FC<CommentPreviewPopoverProps> = ({
 
   const loadComments = useCallback(async () => {
     if (!entityId) return;
+    const cacheKey = `${entityType}:${entityId}`;
+    const ep = getKnownServerEpoch();
+    const hit = previewCommentsCache.get(cacheKey);
+    if (hit && ep !== null && hit.epoch === ep) {
+      setComments(hit.items);
+      return;
+    }
     setLoading(true);
     try {
       if (entityType === 'project') {
@@ -86,6 +99,7 @@ export const CommentPreviewPopover: React.FC<CommentPreviewPopoverProps> = ({
           createdAt: row.created_at,
           body: row.body || '',
         }));
+        previewCommentsCache.set(cacheKey, { epoch: getKnownServerEpoch(), items: mapped });
         setComments(mapped);
       } else if (entityType === 'campaign') {
         const { data, error } = await supabase
@@ -104,6 +118,7 @@ export const CommentPreviewPopover: React.FC<CommentPreviewPopoverProps> = ({
           createdAt: row.created_at,
           body: row.metadata?.body || '',
         }));
+        previewCommentsCache.set(cacheKey, { epoch: getKnownServerEpoch(), items: mapped });
         setComments(mapped);
       } else {
         let rows = await readTaskComments({ kind: entityType, id: entityId });
@@ -126,6 +141,7 @@ export const CommentPreviewPopover: React.FC<CommentPreviewPopoverProps> = ({
           createdAt: row.created_at,
           body: row.body || '',
         }));
+        previewCommentsCache.set(cacheKey, { epoch: getKnownServerEpoch(), items: mapped });
         setComments(mapped);
       }
     } catch (err) {

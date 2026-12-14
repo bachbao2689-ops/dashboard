@@ -60,6 +60,11 @@ export default {
       const realActor = await productionActor(request, env);
       if (!realActor) return json({ message: 'Cần đăng nhập.' }, 401);
 
+      if (url.pathname === '/api/data/epoch' && request.method === 'GET') {
+        const epRow = await env.PRODUCTION_DB.prepare('SELECT epoch FROM scope_epoch WHERE id = 1').first().catch(() => null);
+        return json({ epoch: Number(epRow?.epoch ?? 1) });
+      }
+
       const previewRpc = await handleAdminPreviewRpc(request, env, realActor, url);
       if (previewRpc) return respondPostgrest(request, previewRpc);
 
@@ -99,7 +104,8 @@ export default {
         }
       }
 
-      const actor = await resolveEffectiveActor(request, env, realActor);
+      const resolvedActor = await resolveEffectiveActor(request, env, realActor);
+      const actor = resolvedActor ? { ...resolvedActor, _verifiedByWorker: true } : resolvedActor;
       const memberAction = await memberAdmin(request, env.PRODUCTION_DB, actor, url);
       if (memberAction) return memberAction;
 

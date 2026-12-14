@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../services/supabase';
+import { activityFeedResource, workspaceScope } from '../services/workspaceResources';
+import { useSharedResource } from '../hooks/useSharedResource';
 import { useAuthStore } from '../store/authStore';
 import { useTranslation } from '../i18n/translations';
 import { useWorkspaceDirectory } from '../hooks/useWorkspaceData';
@@ -50,58 +51,20 @@ export const UpdatesPage: React.FC = () => {
 
   const [filter, setFilter] = useState<UpdatesFilter>('all');
   const [density, setDensity] = useState<UpdatesDensity>('detailed');
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [logs, setLogs] = useState<ActivityItem[]>([]);
-
-  const scopeKey = `${profile?.id ?? ''}:${profile?.role ?? ''}:${profile?.employment_level ?? ''}:${profile?.department_id ?? ''}:${profile?.is_active ?? ''}:${scopeRevision}`;
-  const generationRef = useRef(0);
+  const feedScope = useMemo(() => workspaceScope(), [profile?.id, profile?.role, profile?.employment_level, profile?.department_id, profile?.is_active, scopeRevision]);
+  const feed = useSharedResource(activityFeedResource, feedScope, Boolean(profile));
+  const logs = useMemo(() => (feed.data || []) as ActivityItem[], [feed.data]);
+  const loading = feed.loading && logs.length === 0;
 
   const fetchUpdates = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
-    const gen = ++generationRef.current;
     try {
-      const { data, error } = await supabase
-        .from('activity_log')
-        .select('id, user_id, action, entity_type, entity_id, old_value, new_value, metadata, created_at')
-        .order('created_at', { ascending: false })
-        .limit(120);
-
-      if (!error && data && gen === generationRef.current) {
-        setLogs(data as ActivityItem[]);
-      }
-    } catch (err) {
-      if (gen === generationRef.current) {
-        console.warn('Failed to load updates:', err);
-      }
+      await feed.refetch();
     } finally {
-      if (gen === generationRef.current) {
-        setLoading(false);
-        setRefreshing(false);
-      }
+      setRefreshing(false);
     }
-  }, []);
-
-  useEffect(() => {
-    generationRef.current += 1;
-    setLoading(true);
-    void fetchUpdates();
-
-    const channel = supabase
-      .channel(`updates-feed-${scopeKey}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'activity_log' },
-        () => {
-          void fetchUpdates();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [scopeKey, fetchUpdates]);
+  }, [feed]);
 
   const userMap = useMemo(() => {
     const map = new Map<string, (typeof users)[number]>();

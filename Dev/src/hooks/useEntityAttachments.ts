@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../services/supabase';
 import { useAuthStore } from '../store/authStore';
+import { getKnownServerEpoch } from '../lib/workspaceEpoch';
+
+const attachmentsCache = new Map<string, { epoch: number | null; list: EntityAttachmentItem[] }>();
 
 export interface EntityAttachmentItem {
   id: string;
@@ -27,6 +30,13 @@ export function useEntityAttachments(
       setAttachments([]);
       return;
     }
+    const cacheKey = `${kind}:${entityId}`;
+    const ep = getKnownServerEpoch();
+    const hit = attachmentsCache.get(cacheKey);
+    if (hit && ((ep !== null && hit.epoch === ep) || (ep === null && hit.epoch === null))) {
+      setAttachments(hit.list);
+      return;
+    }
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -43,21 +53,25 @@ export function useEntityAttachments(
         const list = Array.isArray((data[0] as any)?.metadata?.attachments)
           ? ((data[0] as any).metadata.attachments as EntityAttachmentItem[])
           : [];
+        attachmentsCache.set(cacheKey, { epoch: getKnownServerEpoch(), list });
         setAttachments(list);
         return;
       }
 
       if (initialAttachmentUrl) {
         const cleanName = decodeURIComponent(initialAttachmentUrl.split('/').pop()?.split('?')[0] || 'Attachment');
-        setAttachments([
+        const fallback = [
           {
             id: `init-${entityId}`,
             name: cleanName,
             url: initialAttachmentUrl,
             created_at: new Date().toISOString(),
           },
-        ]);
+        ];
+        attachmentsCache.set(cacheKey, { epoch: getKnownServerEpoch(), list: fallback });
+        setAttachments(fallback);
       } else {
+        attachmentsCache.set(cacheKey, { epoch: getKnownServerEpoch(), list: [] });
         setAttachments([]);
       }
     } finally {
@@ -83,6 +97,7 @@ export function useEntityAttachments(
       toast.error('Không thể lưu danh sách đính kèm');
       return false;
     }
+    attachmentsCache.set(`${kind}:${entityId}`, { epoch: getKnownServerEpoch(), list: nextList });
     setAttachments(nextList);
     return true;
   };

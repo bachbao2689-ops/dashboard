@@ -5,8 +5,110 @@ import { useTranslation } from '../../../i18n/translations';
 import { supabase } from '../../../services/supabase';
 import { useAuthStore } from '../../../store/authStore';
 import toast from 'react-hot-toast';
+import { getKnownServerEpoch } from '../../../lib/workspaceEpoch';
 
 const STORAGE_KEY = 'kcoffee.entity_notes.v1';
+const NOTE_META_KEY = 'kcoffee.entity_notes.meta.v1';
+const syncedKeysByEpoch = new Map<string, Set<string>>();
+const pendingNoteCallbacks = new Map<string, Set<(val: string) => void>>();
+const pendingNoteItems = new Map<string, { entityType: string; entityId: string }>();
+let batchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function currentNoteEpochKey(): string {
+  const actor = useAuthStore.getState().profile?.id ?? 'anon';
+  const ep = getKnownServerEpoch() ?? 0;
+  return `${actor}:${ep}`;
+}
+
+function isPersistedForEpoch(epochKey: string): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    return window.localStorage.getItem(NOTE_META_KEY) === epochKey;
+  } catch { return false; }
+}
+
+function markPersistedForEpoch(epochKey: string): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(NOTE_META_KEY, epochKey);
+  } catch {}
+}
+
+function flushEntityNoteBatch() {
+  batchTimer = null;
+  if (!pendingNoteItems.size) return;
+  const epochKey = currentNoteEpochKey();
+  const items = [...pendingNoteItems.values()];
+  pendingNoteItems.clear();
+  const callbacksSnapshot = new Map<string, Set<(val: string) => void>>();
+  for (const [k, cbs] of pendingNoteCallbacks) {
+    callbacksSnapshot.set(k, new Set(cbs));
+  }
+  pendingNoteCallbacks.clear();
+
+  let syncedSet = syncedKeysByEpoch.get(epochKey);
+  if (!syncedSet) {
+    syncedKeysByEpoch.clear();
+    syncedSet = new Set();
+    syncedKeysByEpoch.set(epochKey, syncedSet);
+  }
+  const types = [...new Set(items.map(i => i.entityType))];
+  const ids = [...new Set(items.map(i => i.entityId))];
+
+  void (async () => {
+    try {
+      const latestMap = new Map<string, string>();
+      for (let i = 0; i < ids.length; i += 200) {
+        const chunk = ids.slice(i, i + 200);
+        const { data, error } = await supabase
+          .from('activity_log')
+          .select('entity_type, entity_id, metadata, created_at')
+          .eq('action', 'entity_note')
+          .in('entity_type', types)
+          .in('entity_id', chunk)
+          .order('created_at', { ascending: false });
+        if (error || !Array.isArray(data)) continue;
+        for (const row of data as any[]) {
+          const k = `${row.entity_type}:${row.entity_id}`;
+          if (!latestMap.has(k) && typeof row.metadata?.note === 'string') {
+            latestMap.set(k, row.metadata.note);
+          }
+        }
+      }
+      for (const item of items) {
+        const k = `${item.entityType}:${item.entityId}`;
+        syncedSet!.add(k);
+        if (latestMap.has(k)) {
+          const remoteNote = latestMap.get(k)!;
+          if (remoteNote !== getCachedNote(item.entityType, item.entityId)) {
+            setCachedNote(item.entityType, item.entityId, remoteNote);
+          }
+          callbacksSnapshot.get(k)?.forEach(cb => cb(remoteNote));
+        }
+      }
+      markPersistedForEpoch(epochKey);
+    } catch {}
+  })();
+}
+
+function requestBatchedEntityNote(entityType: string, entityId: string, onUpdate: (val: string) => void): () => void {
+  const k = `${entityType}:${entityId}`;
+  const epochKey = currentNoteEpochKey();
+  const syncedSet = syncedKeysByEpoch.get(epochKey);
+  if (syncedSet?.has(k) || (getKnownServerEpoch() !== null && isPersistedForEpoch(epochKey))) {
+    return () => {};
+  }
+  let cbs = pendingNoteCallbacks.get(k);
+  if (!cbs) { cbs = new Set(); pendingNoteCallbacks.set(k, cbs); }
+  cbs.add(onUpdate);
+  pendingNoteItems.set(k, { entityType, entityId });
+  if (!batchTimer) {
+    batchTimer = setTimeout(flushEntityNoteBatch, 25);
+  }
+  return () => {
+    pendingNoteCallbacks.get(k)?.delete(onUpdate);
+  };
+}
 
 export const TEXT_COLOR_PRESETS: Array<{ id: string; label: string; hex: string }> = [
   { id: 'blue', label: 'Xanh dương (Blue)', hex: '#3b82f6' },
@@ -377,33 +479,13 @@ export const EntityNoteCell: React.FC<EntityNoteCellProps> = ({
   const toolbarRef = useRef<HTMLDivElement>(null);
   const isSavingRef = useRef(false);
 
-  // Sync cache and fetch activity_log on mount or when entity changes
+  // Sync cache via batched epoch-aware loader (eliminates per-row N+1 queries)
   useEffect(() => {
     const cached = getCachedNote(entityType, entityId);
     setRawNote(cached);
-
-    let active = true;
-    void supabase
-      .from('activity_log')
-      .select('metadata, created_at')
-      .eq('entity_type', entityType)
-      .eq('entity_id', entityId)
-      .eq('action', 'entity_note')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active || error || !data) return;
-        const remoteNote = typeof data.metadata?.note === 'string' ? data.metadata.note : '';
-        if (remoteNote !== cached) {
-          setRawNote(remoteNote);
-          setCachedNote(entityType, entityId, remoteNote);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
+    return requestBatchedEntityNote(entityType, entityId, (remoteNote) => {
+      setRawNote(remoteNote);
+    });
   }, [entityType, entityId]);
 
   // When opening edit mode: parse current markdown note into plain text and spans

@@ -151,12 +151,7 @@ function App() {
   useEffect(() => {
     if (profileId == null) return;
     void userCache.sync(profileId);
-    const refresh = () => { if (document.visibilityState === 'visible') void userCache.sync(profileId); };
-    document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('focus', refresh);
     return () => {
-      document.removeEventListener('visibilitychange', refresh);
-      window.removeEventListener('focus', refresh);
       userCache.cancelPending(profileId);
     };
   }, [profileId]);

@@ -1,4 +1,8 @@
+import { getKnownServerEpoch } from './workspaceEpoch';
 const STORAGE_KEY = 'kcoffee.phasePermissions.v1';
+const EPOCH_META_KEY = 'kcoffee.phasePermissions.epoch.v1';
+let loadedEpochInSession: number | null = null;
+let inFlightPhaseLoad: Promise<Record<string, boolean>> | null = null;
 const WORKSPACE_ID = '9000eae0-528c-47a2-b6f3-eba019d4edca';
 
 export function readPhasePermissionsCache(): Record<string, boolean> {
@@ -78,9 +82,22 @@ export async function saveEntityPhasePermission(
   }
 }
 
-export async function loadPhasePermissionsFromLogs(supabase: any): Promise<Record<string, boolean>> {
+export async function loadPhasePermissionsFromLogs(supabase: any, force = false): Promise<Record<string, boolean>> {
   const cache = readPhasePermissionsCache();
   if (!supabase) return cache;
+  const knownEp = getKnownServerEpoch();
+  if (!force) {
+    if (knownEp !== null && loadedEpochInSession === knownEp) return cache;
+    try {
+      if (knownEp !== null && typeof window !== 'undefined' && window.localStorage?.getItem(EPOCH_META_KEY) === String(knownEp) && Object.keys(cache).length > 0) {
+        loadedEpochInSession = knownEp;
+        return cache;
+      }
+    } catch {}
+    if (knownEp === null && loadedEpochInSession === -1) return cache;
+  }
+  if (inFlightPhaseLoad) return inFlightPhaseLoad;
+  inFlightPhaseLoad = (async () => {
   try {
     const { data, error } = await supabase
       .from('activity_log')
@@ -102,12 +119,19 @@ export async function loadPhasePermissionsFromLogs(supabase: any): Promise<Recor
         }
       });
       writePhasePermissionsCache(cache);
+      const ep = getKnownServerEpoch();
+      loadedEpochInSession = ep ?? -1;
+      try { if (ep !== null && typeof window !== 'undefined') window.localStorage?.setItem(EPOCH_META_KEY, String(ep)); } catch {}
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('phase-permission:changed', { detail: { all: true } }));
       }
     }
   } catch (err) {
     console.warn('Could not load phase permissions from activity_log:', err);
+  } finally {
+    inFlightPhaseLoad = null;
   }
   return cache;
+  })();
+  return inFlightPhaseLoad;
 }

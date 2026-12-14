@@ -25,6 +25,31 @@ import {workAssignmentPeople} from '../lib/workAccessScope';
 import {parentCreationError} from '../lib/parentCreationError';
 import {workspaceChangeRelevant} from '../lib/workspaceInvalidation';
 import {saveEntityPhasePermission, loadPhasePermissionsFromLogs} from '../lib/phasePermission';
+import {getKnownServerEpoch} from '../lib/workspaceEpoch';
+import {workspaceScope} from '../services/workspaceResources';
+import {useNotificationStore} from '../store/notificationStore';
+
+const PROJECTS_HUB_CACHE_KEY = 'kcoffee_ws_cache_v1:projects_hub';
+let projectsHubMemCache: { scope: string; epoch: number | null; payload: any } | null = null;
+function readProjectsHubCache(scope: string, epoch: number | null) {
+  if (projectsHubMemCache && projectsHubMemCache.scope === scope && ((epoch !== null && projectsHubMemCache.epoch === epoch) || (epoch === null && projectsHubMemCache.epoch === null))) return projectsHubMemCache.payload;
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(PROJECTS_HUB_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.scope === scope && epoch !== null && parsed.epoch === epoch && parsed.payload) {
+      projectsHubMemCache = parsed;
+      return parsed.payload;
+    }
+  } catch {}
+  return null;
+}
+function writeProjectsHubCache(scope: string, epoch: number | null, payload: any) {
+  const entry = { scope, epoch, payload };
+  projectsHubMemCache = entry;
+  try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(PROJECTS_HUB_CACHE_KEY, JSON.stringify(entry)); } catch {}
+}
 import {captureAnchorRect, type AnchorRectSnapshot} from '../lib/anchoredPopoverPosition';
 export function useProjectsController(){
   const { t, lang } = useTranslation();
@@ -524,10 +549,37 @@ export function useProjectsController(){
   }, [workflow.tracks, profile?.role, profile?.employment_level, campaigns, searchTerm, statusFilter, viewMode, picFilter, calendarFilter, customStartDate, customEndDate, priorityFilter, departmentFilter, campaignSubtaskMembers, profile?.id, userIsRestricted, resolvedDeptId]);
 
 
-  const load = async () => {
+  const applyProjectsPayload = (payload: any) => {
+    const { projectData, membersMap, picMembersMap, commentsMap, campCommentsMap, unreadMap, campaignData, primaryOwnersMap, subtaskMembersRecord, campSubtaskMembersRecord } = payload;
+    setProjects(projectData);
+    setSelected(current => current ? projectData.find((p: any) => p.id === current.id) || null : null);
+    setMembers(membersMap);
+    setPicMembers(picMembersMap);
+    setHasComments(commentsMap);
+    setHasCampaignComments(campCommentsMap);
+    setHasMentionOrUnread(unreadMap);
+    setCampaigns(campaignData);
+    setSelectedCampaign((current: any) => current ? campaignData.find((c: any) => c.id === current.id) || null : null);
+    setProjectPrimaryOwners(primaryOwnersMap);
+    setSubtaskMembers(subtaskMembersRecord);
+    setCampaignSubtaskMembers(campSubtaskMembersRecord);
+  };
+
+  const load = async (force = false) => {
     const token = ++loadRequest.current;
     if (!profile) { setProjects([]); setSelected(null); setSelectedCampaign(null); return; }
-    void loadPhasePermissionsFromLogs(supabase);
+    const curScope = workspaceScope();
+    const curEpoch = getKnownServerEpoch();
+    if (!force) {
+      const cached = readProjectsHubCache(curScope, curEpoch);
+      if (cached) {
+        applyProjectsPayload(cached);
+        return;
+      }
+    }
+    void loadPhasePermissionsFromLogs(supabase, force);
+    const notifHistory = useNotificationStore.getState().history || [];
+    const unreadNotifs = notifHistory.filter((n: any) => !n.is_read && ['project', 'campaign'].includes(n.entity_type || ''));
     const [projectRes, memberRes, commentRes, subtaskRes, campaignRes, creationRes, campaignCommentsRes, notificationsRes, campSubtaskRes] = await Promise.all([
       supabase.from('projects').select('*, creator:created_by(name,avatar_url)').neq('status', 'archived').neq('status', 'deleted').order('created_at', { ascending: false }),
       supabase.from('project_members').select('project_id,user_id,workflow_role'),
@@ -536,9 +588,7 @@ export function useProjectsController(){
       supabase.from('campaigns').select('*,lead:lead_id(name,avatar_url),creator:created_by(name,avatar_url)').neq('status','archived').neq('status','deleted').order('name'),
       supabase.from('activity_log').select('entity_id,metadata').eq('entity_type','project').eq('action','creation_details'),
       supabase.from('activity_log').select('entity_id').eq('entity_type', 'campaign').eq('action', 'comment'),
-      profile?.id
-        ? supabase.from('notifications').select('entity_type, entity_id').eq('user_id', profile.id).eq('is_read', false).in('entity_type', ['project', 'campaign'])
-        : Promise.resolve({ data: [] } as any),
+      Promise.resolve({ data: unreadNotifs } as any),
       supabase.from('campaign_subtasks').select('campaign_id,assignee_id').not('status','in','(deleted,archived)')
     ]);
     if (token !== loadRequest.current) return;
@@ -587,10 +637,23 @@ export function useProjectsController(){
     const campSubtaskMembersRecord: Record<string, string[]> = {};
     for (const cid in cStMap) campSubtaskMembersRecord[cid] = Array.from(cStMap[cid]);
     setCampaignSubtaskMembers(campSubtaskMembersRecord);
+
+    writeProjectsHubCache(curScope, getKnownServerEpoch(), {
+      projectData,
+      membersMap: (memberRes.data || []).reduce((acc: Record<string, string[]>, item: any) => ({ ...acc, [item.project_id]: [...(acc[item.project_id] || []), String(item.user_id)] }), {}),
+      picMembersMap: (memberRes.data || []).filter((item: any) => item.workflow_role === 'pic').reduce((acc: Record<string, string[]>, item: any) => ({ ...acc, [item.project_id]: [...(acc[item.project_id] || []), String(item.user_id)] }), {}),
+      commentsMap,
+      campCommentsMap,
+      unreadMap,
+      campaignData,
+      primaryOwnersMap: Object.fromEntries((creationRes.data || []).map((row: any) => [row.entity_id, row.metadata?.primary_owner_id])),
+      subtaskMembersRecord,
+      campSubtaskMembersRecord,
+    });
   };
   useEffect(() => {
-    void load();
-    const handleChanged = () => { void load(); };
+    void load(false);
+    const handleChanged = () => { void load(true); };
     window.addEventListener('projects:changed', handleChanged);
     window.addEventListener('campaigns:changed', handleChanged);
     return () => {
@@ -602,11 +665,11 @@ export function useProjectsController(){
   useWorkspaceRealtime(['projects','campaigns','project_subtasks','campaign_subtasks','project_members','campaign_members','project_comments','activity_log','users'], change => {
     const row=change?.new||change?.old;
     const table=change?.table;
-    if (!table) void load();
-    else if (table==='users') { if(workspaceChangeRelevant('workflow',change,profile))void load(); }
-    else if (['projects','campaigns','project_members','campaign_members'].includes(table)) void load();
+    if (!table) void load(true);
+    else if (table==='users') { if(workspaceChangeRelevant('workflow',change,profile))void load(true); }
+    else if (['projects','campaigns','project_members','campaign_members'].includes(table)) void load(true);
     else if (table==='project_subtasks'||table==='campaign_subtasks') void refreshSubtaskMembers();
-    else if (table==='activity_log' && row?.action==='creation_details') void load();
+    else if (table==='activity_log' && row?.action==='creation_details') void load(true);
     else if (table==='project_comments' && row?.project_id) {
       const projectId=String(row.project_id);
       if (change.eventType==='DELETE') {
@@ -895,7 +958,7 @@ export function useProjectsController(){
         toast.success('Đã tạo Project');
         window.dispatchEvent(new Event('projects:changed'));
       }
-      await load();
+      await load(true);
     } catch (error) {
       toast.error(parentCreationError(error),{id:'parent-create-error'});
     } finally { creationLock.current = false; setCreating(false); }
@@ -963,7 +1026,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
       const { error: picError } = await supabase.rpc('workflow_set_parent_pics', { p_kind: 'project', p_parent: data.id, p_ids: ownerIds.map(Number) });
       if (picError) { setSelected(data); setProjects(items => items.map(item => item.id === data.id ? data : item)); toast.error('Đã lưu thông tin; chưa cập nhật được PIC: ' + picError.message); return; }
     }
-    setEditMode(false); setProjects(items => items.map(item => item.id === data.id ? data : item)); setSelected(data); window.dispatchEvent(new Event('projects:changed')); void load(); toast.success('Đã lưu thông tin');
+    setEditMode(false); setProjects(items => items.map(item => item.id === data.id ? data : item)); setSelected(data); window.dispatchEvent(new Event('projects:changed')); void load(true); toast.success('Đã lưu thông tin');
     await notifyStakeholders('project', selected.id, 'đã cập nhật thông tin dự án: ' + title);
 
   };
@@ -978,7 +1041,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
       toast.error('Không thể ẩn Project');
     } else {
       if (selected?.id === projectToHide.id) setSelected(null);
-      await load();
+      await load(true);
       toast.success('Đã ẩn Project');
     }
     setProjectToHide(null);
@@ -999,7 +1062,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
       await supabase.from('project_subtasks').update({ status: 'deleted' }).eq('project_id', projectToDelete.id);
       toast.success('Đã chuyển Project vào thùng rác');
       if (selected?.id === projectToDelete.id) setSelected(null);
-      await load();
+      await load(true);
       window.dispatchEvent(new Event('tasks:changed'));
     } else {
       toast.error('Không thể xóa Project');
@@ -1022,7 +1085,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
       toast.error('Không thể ẩn Campaign');
     } else {
       if (selectedCampaign?.id === campaignToHide.id) setSelectedCampaign(null);
-      await load();
+      await load(true);
       toast.success('Đã ẩn Campaign');
     }
     setCampaignToHide(null);
@@ -1046,7 +1109,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
       await supabase.from('campaign_subtasks').update({ status: 'deleted' }).eq('campaign_id', cached.id);
       toast.success('Đã chuyển Campaign vào thùng rác');
       if (selectedCampaign?.id === cached.id) setSelectedCampaign(null);
-      await load();
+      await load(true);
       window.dispatchEvent(new Event('tasks:changed'));
     } else {
       toast.error('Không thể xóa Campaign');
@@ -1209,7 +1272,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
     const { error } = await supabase.from('projects').update({ status: newStatus }).eq('id', projectId);
     if (error) {
       toast.error(lang === 'en' ? 'Failed to update project status' : 'Lỗi cập nhật trạng thái dự án');
-      void load();
+      void load(true);
       return;
     }
     window.dispatchEvent(new Event('projects:changed'));
@@ -1223,7 +1286,7 @@ const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
     const { error } = await supabase.from('campaigns').update({ status: newStatus }).eq('id', campaignId);
     if (error) {
       toast.error(lang === 'en' ? 'Failed to update campaign status' : 'Lỗi cập nhật trạng thái chiến dịch');
-      void load();
+      void load(true);
       return;
     }
     window.dispatchEvent(new Event('campaigns:changed'));

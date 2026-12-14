@@ -1,4 +1,7 @@
 import {useNotificationCenter} from './useNotificationCenter';
+import {getKnownServerEpoch} from '../lib/workspaceEpoch';
+
+const calendarSnapshotCache = new Map<string, { epoch: number | null; items: CalendarItem[]; notifications: CalendarNotification[]; updatedAt: Date }>();
 import {useNotificationStore} from '../store/notificationStore';
 import {retainWorkspaceRealtime} from '../services/workspaceRealtime';
 import {taskResource,workspaceScope} from '../services/workspaceResources';
@@ -50,8 +53,17 @@ export function useProfileCalendar(targetUserId?: string | number, options?: { s
     let loadingNow = false;
     let pending = false;
     let debounce: ReturnType<typeof setTimeout>;
-    const load = async () => {
+    const calCacheKey = `${scope}:${profileId}:${scopeAllVisible ? '1' : '0'}`;
+    const load = async (forceRefresh = false) => {
       if (!profileId || !active) { setLoading(false); return; }
+      const knownEp = getKnownServerEpoch();
+      const cachedCal = !forceRefresh ? calendarSnapshotCache.get(calCacheKey) : undefined;
+      if (cachedCal && ((knownEp !== null && cachedCal.epoch === knownEp) || (knownEp === null && cachedCal.epoch === null))) {
+        setSnapshot({ userId: profileId, scope, scopeAllVisible, items: cachedCal.items, notifications: cachedCal.notifications, updatedAt: cachedCal.updatedAt });
+        setError(null);
+        setLoading(false);
+        return;
+      }
       if (loadingNow) { pending = true; return; }
       loadingNow = true;
       try {
@@ -84,7 +96,9 @@ export function useProfileCalendar(targetUserId?: string | number, options?: { s
           safeOptionalRows('tasks_archived_deleted', allRows(scopeAllVisible ? supabase.from('tasks').select('*').in('status', ['archived', 'deleted', 'hidden']).order('id') : supabase.from('tasks').select('*').in('status', ['archived', 'deleted', 'hidden']).or(`assignee_id.eq.${profileId},created_by.eq.${profileId}`).order('id'))),
           safeOptionalRows('project_subtasks_archived_deleted', allRows(scopeAllVisible ? supabase.from('project_subtasks').select('*').in('status', ['archived', 'deleted', 'hidden']).order('id') : supabase.from('project_subtasks').select('*').in('status', ['archived', 'deleted', 'hidden']).or(subtaskAssigneeFilter).order('id'))),
           safeOptionalRows('campaign_subtasks_archived_deleted', allRows(scopeAllVisible ? supabase.from('campaign_subtasks').select('*').in('status', ['archived', 'deleted', 'hidden']).order('id') : supabase.from('campaign_subtasks').select('*').in('status', ['archived', 'deleted', 'hidden']).or(subtaskAssigneeFilter).order('id'))),
-          taskResource.refresh(scope),
+          taskResource.getSnapshot(scope).data !== undefined && !forceRefresh
+            ? Promise.resolve()
+            : taskResource.refresh(scope),
         ]);
         const taskSnapshot=taskResource.getSnapshot(scope);
         if(taskSnapshot.error)throw new Error(taskSnapshot.error);
@@ -152,19 +166,21 @@ export function useProfileCalendar(targetUserId?: string | number, options?: { s
           ...allProjectSubtasks.filter(row => projectMap.has(row.project_id)).map(row => makeItem(row, 'project_subtask')),
           ...allCampaignSubtasks.filter(row => campaignMap.has(row.campaign_id)).map(row => makeItem(row, 'campaign_subtask')),
         ];
-        if (active) { setSnapshot({ userId: profileId, scope, scopeAllVisible, items, notifications: notificationResult.data || [], updatedAt: new Date() }); setError(null); }
+        const nowDate = new Date();
+        calendarSnapshotCache.set(calCacheKey, { epoch: getKnownServerEpoch(), items, notifications: notificationResult.data || [], updatedAt: nowDate });
+        if (active) { setSnapshot({ userId: profileId, scope, scopeAllVisible, items, notifications: notificationResult.data || [], updatedAt: nowDate }); setError(null); }
       } catch (cause) {
         console.warn('Could not refresh personal calendar', cause);
         if (active) setError('Chưa thể đồng bộ lịch. Dữ liệu đang hiển thị có thể chưa phải bản mới nhất.');
       } finally {
         loadingNow = false;
-        if (active) { setLoading(false); if (pending) { pending = false; void load(); } }
+        if (active) { setLoading(false); if (pending) { pending = false; void load(true); } }
       }
     };
-    const schedule = () => { clearTimeout(debounce); if(document.visibilityState==='hidden')return;debounce = setTimeout(() => void load(), 400); };
+    const schedule = () => { clearTimeout(debounce); if(document.visibilityState==='hidden')return;debounce = setTimeout(() => void load(true), 400); };
     reloadRef.current = schedule;
     setLoading(true);
-    void load();
+    void load(false);
     const stop=myProfileId?retainWorkspaceRealtime(myProfileId,['tasks','projects','project_members','project_subtasks','campaigns','campaign_members','campaign_subtasks','comments','activity_log','workflow_phase_members'],()=>schedule(),()=>{},change=>{
       if(change.table==='activity_log'&&change.eventType!=='DELETE')return ['comment','details_updated'].includes(change.new?.action||'');
       if(change.table==='comments'&&change.eventType==='INSERT')return (change.new?.mentions||[]).includes(Number(profileId));

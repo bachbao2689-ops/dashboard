@@ -21,42 +21,46 @@ export async function readWorkspaceTasks():Promise<Task[]> {
   const details = new Map<string, any>();
   const history = new Map<string, any[]>();
   const addDetail = (key: string, row: any) => { const rows = history.get(key) || []; rows.push(row); history.set(key, rows); };
-  const subtaskIds = [...new Set([...projects, ...campaigns].map((row) => row.id))];
-  const realIds = [...new Set(real.map((row) => row.id))];
+  const isLive = (row: any) => !['deleted', 'archived'].includes(String(row.status || '').toLowerCase());
+  const subtaskIds = [...new Set([...projects, ...campaigns].filter(isLive).map((row) => row.id))];
+  const realIds = [...new Set(real.filter(isLive).map((row) => row.id))];
 
+  const detailBatches: Promise<void>[] = [];
   for (let i = 0; i < subtaskIds.length; i += 200) {
-    const rows = await readAll(
-      supabase
-        .from('activity_log')
-        .select('entity_type,entity_id,metadata,created_at')
-        .eq('action', 'details_updated')
-        .in('entity_type', ['project_subtask', 'campaign_subtask'])
-        .in('entity_id', subtaskIds.slice(i, i + 200))
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false }),
+    const chunk = subtaskIds.slice(i, i + 200);
+    detailBatches.push(
+      readAll(
+        supabase
+          .from('activity_log')
+          .select('entity_type,entity_id,metadata,created_at')
+          .eq('action', 'details_updated')
+          .in('entity_type', ['project_subtask', 'campaign_subtask'])
+          .in('entity_id', chunk)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false }),
+      ).then((rows) => {
+        rows.forEach((row) => addDetail(taskKey(row.entity_type, row.entity_id), row));
+      }),
     );
-    rows.forEach((row) => {
-      const key = taskKey(row.entity_type, row.entity_id);
-      addDetail(key, row);
-    });
   }
-
   for (let i = 0; i < realIds.length; i += 200) {
-    const rows = await readAll(
-      supabase
-        .from('activity_log')
-        .select('entity_type,entity_id,metadata,created_at')
-        .eq('action', 'details_updated')
-        .eq('entity_type', 'task')
-        .in('entity_id', realIds.slice(i, i + 200))
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false }),
+    const chunk = realIds.slice(i, i + 200);
+    detailBatches.push(
+      readAll(
+        supabase
+          .from('activity_log')
+          .select('entity_type,entity_id,metadata,created_at')
+          .eq('action', 'details_updated')
+          .eq('entity_type', 'task')
+          .in('entity_id', chunk)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false }),
+      ).then((rows) => {
+        rows.forEach((row) => addDetail(String(row.entity_id), row));
+      }),
     );
-    rows.forEach((row) => {
-      const key = String(row.entity_id);
-      addDetail(key, row);
-    });
   }
+  await Promise.all(detailBatches);
 
   history.forEach((rows, key) => details.set(key, deliverableHistory(rows)));
   // Archived/deleted parents disappear consistently across the lists and analytics.

@@ -94,7 +94,7 @@ export function channelChange(
 
 export function useChannels(enabled = true) {
   const actor=useActor();
-  return useQuery({queryKey:['chat',actor,'channels'],enabled:!!actor&&enabled,refetchInterval:1200000,queryFn:async({signal})=>{
+  return useQuery({queryKey:['chat',actor,'channels'],enabled:!!actor&&enabled,refetchInterval: false,queryFn:async({signal})=>{
     const {data,error}=await supabase.from('chat_channels').select('id,name,description,creator,is_private,is_locked,icon').order('created_at').order('id').abortSignal(signal);
     if(error){if(!signal.aborted) report(error);throw error;}
     return (data ?? []) as ChatChannelRecord[];
@@ -106,7 +106,7 @@ export function useChannelMembers(channelId: string | null, enabled = true) {
   return useQuery({
     queryKey: ['chat', actor, 'members', channelId],
     enabled: !!actor && !!channelId && enabled,
-    refetchInterval: 300000,
+    refetchInterval: false,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from('chat_channel_members')
@@ -151,7 +151,7 @@ export function useChatMediaLog(
 
 export function useDmLatest(enabled=true) {
   const actor=useActor();
-  return useQuery({queryKey:['chat',actor,'inbox'],enabled:!!actor&&enabled,refetchInterval:30000,queryFn:async({signal})=>{
+  return useQuery({queryKey:['chat',actor,'inbox'],enabled:!!actor&&enabled,refetchInterval: false,queryFn:async({signal})=>{
     const {data,error}=await supabase.rpc('chat_dm_latest').abortSignal(signal);
     if(error){if(!signal.aborted) report(error);throw error;}
     return Object.fromEntries((data as {peer_id:number;item:ChatMessageItem}[]).map(r=>['dm:'+r.peer_id,[r.item]])) as Record<string,ChatMessageItem[]>;
@@ -162,7 +162,7 @@ export function useChatThread(key:string) {
   const size=80;
   const result=useInfiniteQuery({queryKey:['chat',actor,'thread',key],enabled:!!actor&&!!key,
     initialPageParam:null as null | {time:string;id:string},
-    refetchInterval:45000,
+    refetchInterval: false,
     queryFn:async({pageParam,signal})=>{
       const target=key.slice(key.indexOf(':')+1);
       let query=supabase.from('chat_messages').select('id,publish_at,item');
@@ -193,7 +193,7 @@ export function useChatUnreadCounts(enabled = true) {
   const rows = useQuery({
     queryKey: ['chat', actor, 'unread-feed'],
     enabled: !!actor && enabled,
-    refetchInterval: 120000,
+    refetchInterval: false,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.rpc('chat_unread_feed').abortSignal(signal);
       if (error) {

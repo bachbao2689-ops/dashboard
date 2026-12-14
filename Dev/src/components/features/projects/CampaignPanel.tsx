@@ -1,5 +1,30 @@
 import { QuickStatusDropdown } from '../../common/QuickStatusDropdown';
 import { EntityNoteCell, getCachedNote } from './EntityNoteCell';
+import { getKnownServerEpoch } from '../../../lib/workspaceEpoch';
+import { workspaceScope } from '../../../services/workspaceResources';
+import { useNotificationStore } from '../../../store/notificationStore';
+
+const CAMPAIGN_PANEL_CACHE_KEY = 'kcoffee_ws_cache_v1:campaign_panel';
+let campaignPanelMemCache: { scope: string; epoch: number | null; payload: any } | null = null;
+function readCampaignPanelCache(scope: string, epoch: number | null) {
+  if (campaignPanelMemCache && campaignPanelMemCache.scope === scope && ((epoch !== null && campaignPanelMemCache.epoch === epoch) || (epoch === null && campaignPanelMemCache.epoch === null))) return campaignPanelMemCache.payload;
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(CAMPAIGN_PANEL_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.scope === scope && epoch !== null && parsed.epoch === epoch && parsed.payload) {
+      campaignPanelMemCache = parsed;
+      return parsed.payload;
+    }
+  } catch {}
+  return null;
+}
+function writeCampaignPanelCache(scope: string, epoch: number | null, payload: any) {
+  const entry = { scope, epoch, payload };
+  campaignPanelMemCache = entry;
+  try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(CAMPAIGN_PANEL_CACHE_KEY, JSON.stringify(entry)); } catch {}
+}
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useWorkspaceRealtime } from '../../../hooks/useWorkspaceRealtime';
 import {workspaceChangeRelevant} from '../../../lib/workspaceInvalidation';
@@ -262,9 +287,27 @@ export const CampaignPanel: React.FC<{
     setExpandedSubtasks(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const load = async () => {
+  const load = async (force = false) => {
     const token = ++request.current;
     if (!profile) { setCampaigns([]); setSubtaskMap({}); return; }
+    const curScope = workspaceScope();
+    const curEpoch = getKnownServerEpoch();
+    if (!force) {
+      const cached = readCampaignPanelCache(curScope, curEpoch);
+      if (cached) {
+        if (cached.peopleData?.length) setPeople(cached.peopleData);
+        setSubtaskMap(cached.stMap);
+        setCampaignSubtasksMap(cached.cSubMap);
+        setSubtaskCommentMap(cached.cMap);
+        setSubtaskChecklistMap(cached.chkMap);
+        setHasComments(cached.commentMap);
+        setHasUnread(cached.unreadMap);
+        setCampaigns(cached.campaignsData);
+        return;
+      }
+    }
+    const notifHistory = useNotificationStore.getState().history || [];
+    const unreadCampNotifs = notifHistory.filter((n: any) => !n.is_read && n.entity_type === 'campaign');
     let query = supabase.from('campaigns').select('*, lead:lead_id(name,avatar_url), creator:created_by(name,avatar_url)').neq('status', 'archived').neq('status', 'deleted').order('created_at', { ascending: false });
     const [{ data, error }, { data: allSubtasks }, { data: canonicalTasks }, { data: members }, { data: commentsData }, { data: unreadData }, { data: peopleData }] = await Promise.all([
       query,
@@ -272,7 +315,7 @@ export const CampaignPanel: React.FC<{
       supabase.from('tasks').select('campaign_id, assignee:assignee_id(id,name,avatar_url)').not('campaign_id', 'is', null).is('project_id', null).neq('status', 'deleted').neq('status', 'archived'),
       supabase.from('campaign_members').select('campaign_id, assignee:user_id(id,name,avatar_url)'),
       supabase.from('activity_log').select('entity_id').eq('entity_type', 'campaign').eq('action', 'comment'),
-      profile?.id ? supabase.from('notifications').select('entity_id').eq('user_id', profile.id).eq('entity_type', 'campaign').is('read_at', null) : Promise.resolve({ data: [] } as any),
+      Promise.resolve({ data: unreadCampNotifs } as any),
       propPeople?.length ? Promise.resolve({ data: propPeople } as any) : supabase.from('users').select('id, name, avatar_url').eq('is_active', true)
     ]);
     if (token !== request.current) return;
@@ -297,6 +340,8 @@ export const CampaignPanel: React.FC<{
 
     // Fetch checklist items (đầu việc) for all subtasks
     const subtaskIds = (allSubtasks || []).map((s: any) => s.id);
+    let cMap: Record<string, number> = {};
+    let chkMap: Record<string, any[]> = {};
     if (subtaskIds.length > 0) {
       const [{ data: detailsData }, { data: stCommentsData }] = await Promise.all([
         supabase
@@ -314,13 +359,11 @@ export const CampaignPanel: React.FC<{
           .in('entity_id', subtaskIds),
       ]);
 
-      const cMap: Record<string, number> = {};
       (stCommentsData || []).forEach((row: any) => {
         cMap[row.entity_id] = (cMap[row.entity_id] || 0) + 1;
       });
       setSubtaskCommentMap(cMap);
 
-      const chkMap: Record<string, any[]> = {};
       (detailsData || []).forEach((row: any) => {
         if (!chkMap[row.entity_id] && row.metadata && Array.isArray(row.metadata.checklist_items)) {
           chkMap[row.entity_id] = row.metadata.checklist_items;
@@ -337,8 +380,18 @@ export const CampaignPanel: React.FC<{
     (unreadData || []).forEach((n: any) => { if (n.entity_id) unreadMap[n.entity_id] = true; });
     setHasUnread(unreadMap);
     
-    // RLS owns read scope; the directory is for labels and assignment pickers.
-    setCampaigns(data || []);
+    const campaignsData = data || [];
+    setCampaigns(campaignsData);
+    writeCampaignPanelCache(curScope, getKnownServerEpoch(), {
+      peopleData: peopleData || [],
+      stMap,
+      cSubMap,
+      cMap,
+      chkMap,
+      commentMap,
+      unreadMap,
+      campaignsData,
+    });
   };
 
   const handleQuickCreateSubtask = async (campaignId: string, customTitle: string) => {
@@ -352,7 +405,7 @@ export const CampaignPanel: React.FC<{
     if (error) { toast.error(error.message); return; }
     toast.success(lang === 'en' ? 'Subtask created' : 'Đã tạo subtask');
     setExpandedCampaigns(prev => ({ ...prev, [campaignId]: true }));
-    await load();
+    await load(true);
     window.dispatchEvent(new Event('tasks:changed'));
   };
 
@@ -388,7 +441,7 @@ export const CampaignPanel: React.FC<{
     const { error } = await supabase.from('campaign_subtasks').update({ title: editingSubtaskTitle.trim() }).eq('id', subtaskId);
     if (error) { toast.error(lang === 'en' ? 'Cannot update task title' : 'Không thể cập nhật tên task'); return; }
     setEditingSubtaskId(null);
-    await load();
+    await load(true);
     window.dispatchEvent(new Event('tasks:changed'));
   };
 
@@ -459,7 +512,7 @@ export const CampaignPanel: React.FC<{
     setNewSubtaskDue('');
     setNewSubtaskPriority('medium');
     setExpandedCampaigns(prev => ({ ...prev, [campaignId]: true }));
-    await load();
+    await load(true);
     window.dispatchEvent(new Event('tasks:changed'));
   };
 
@@ -470,7 +523,7 @@ export const CampaignPanel: React.FC<{
       return;
     }
     toast.success(lang === 'en' ? 'Task deleted' : 'Đã xóa task');
-    await load();
+    await load(true);
     window.dispatchEvent(new Event('tasks:changed'));
   };
 
@@ -481,7 +534,7 @@ export const CampaignPanel: React.FC<{
       return;
     }
     toast.success(lang === 'en' ? 'Status updated' : 'Đã cập nhật trạng thái');
-    await load();
+    await load(true);
     window.dispatchEvent(new Event('campaigns:changed'));
     window.dispatchEvent(new Event('tasks:changed'));
   };
@@ -493,7 +546,7 @@ export const CampaignPanel: React.FC<{
       return;
     }
     toast.success(lang === 'en' ? 'Status updated' : 'Đã cập nhật trạng thái');
-    await load();
+    await load(true);
     window.dispatchEvent(new Event('tasks:changed'));
   };
 
@@ -608,8 +661,8 @@ export const CampaignPanel: React.FC<{
   };
 
   useEffect(() => {
-    void load();
-    const handleChanged = () => { void load(); };
+    void load(false);
+    const handleChanged = () => { void load(true); };
     window.addEventListener('campaigns:changed', handleChanged);
     window.addEventListener('tasks:changed', handleChanged);
     return () => {
@@ -618,7 +671,7 @@ export const CampaignPanel: React.FC<{
       window.removeEventListener('tasks:changed', handleChanged);
     };
   }, [profile?.id, profile?.department_id]);
-  useWorkspaceRealtime(['campaigns', 'campaign_members', 'campaign_subtasks', 'tasks', 'workflow_phase_members', 'activity_log', 'notifications', 'users'], load, profile?.id,
+  useWorkspaceRealtime(['campaigns', 'campaign_members', 'campaign_subtasks', 'tasks', 'workflow_phase_members', 'activity_log', 'notifications', 'users'], () => void load(true), profile?.id,
     change => change.table !== 'users' || workspaceChangeRelevant('workflow',change,profile));
 
   
@@ -630,7 +683,7 @@ export const CampaignPanel: React.FC<{
     if (error || !data) {
       toast.error('Không thể ẩn Campaign');
     } else {
-      await load();
+      await load(true);
       toast.success('Đã ẩn Campaign');
     }
     setCampaignToHide(null);
@@ -657,7 +710,7 @@ export const CampaignPanel: React.FC<{
       if (!error && data) {
         await supabase.from('campaign_subtasks').update({ status: 'deleted' }).eq('campaign_id', cached.id);
         toast.success('Đã chuyển Campaign vào thùng rác');
-        await load();
+        await load(true);
         window.dispatchEvent(new Event('tasks:changed'));
       } else {
         toast.error('Lỗi khi xóa Campaign');
